@@ -3,16 +3,14 @@
 use crate::sound::Sound;
 use std::error::Error;
 use std::io::Cursor;
-use symphonia::core::audio::SampleBuffer;
-use symphonia::core::codecs::DecoderOptions;
-use symphonia::core::errors::Error as Trouble;
-use symphonia::core::formats::FormatOptions;
+use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::formats::probe::{Hint, Probe};
+use symphonia::core::formats::{FormatOptions, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::{Hint, Probe};
 
-/// Skips leading ID3v2 tags so `symphonia-metadata`'s ID3v2 reader is never invoked (its
-/// v2.4 restrictions parser panics on bit `0x40`).
+/// Skips leading ID3v2 tags: nothing in them is needed here, and the less is read of a file from elsewhere, the less can go wrong
+/// (the reader of `symphonia-metadata` 0.5.5 panicked on a tag with bit `0x40` among its restrictions).
 fn without_id3v2(mut bytes: &[u8]) -> &[u8] {
     while bytes.len() >= 10 && &bytes[..3] == b"ID3" && bytes[3] < 0xff && bytes[4] < 0xff && bytes[6..10].iter().all(|&b| b < 0x80) {
         let size = ((bytes[6] as usize) << 21) | ((bytes[7] as usize) << 14) | ((bytes[8] as usize) << 7) | (bytes[9] as usize);
@@ -28,32 +26,25 @@ fn without_id3v2(mut bytes: &[u8]) -> &[u8] {
 /// Several channels become their mean. The silence that a packer adds at both ends is taken off when the file says how long it is.
 pub fn read(file: &[u8]) -> Result<Sound, Box<dyn Error>> {
     let source = MediaSourceStream::new(Box::new(Cursor::new(without_id3v2(file).to_vec())), Default::default());
-    let options = FormatOptions { enable_gapless: true, ..Default::default() };
     let mut probe = Probe::default();
-    probe.register_all::<symphonia::default::formats::MpaReader>();
-    let mut format = probe.format(Hint::new().with_extension("mp3"), source, &options, &MetadataOptions::default())?.format;
-    let track = format.default_track().ok_or("no sound in it")?;
-    let (id, mut decoder) = (track.id, symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default())?);
-    let (mut samples, mut rate) = (vec![], 0);
-    loop {
-        let packet = match format.next_packet() {
-            Ok(p) => p,
-            Err(Trouble::IoError(e)) if e.kind() == std::io::ErrorKind::UnexpectedEof => break,
-            Err(e) => return Err(e.into()),
-        };
-        if packet.track_id() != id {
+    probe.register_format::<symphonia::default::formats::MpaReader<'static>>();
+    let mut format = probe.probe(Hint::new().with_extension("mp3"), source, FormatOptions::default(), MetadataOptions::default())?;
+    let track = format.default_track(TrackType::Audio).ok_or("no sound in it")?;
+    let params = track.codec_params.as_ref().and_then(|p| p.audio()).ok_or("no sound in it")?;
+    let (id, mut decoder) = (track.id, symphonia::default::get_codecs().make_audio_decoder(params, &AudioDecoderOptions::default().gapless(true))?);
+    let (mut samples, mut rate, mut plain) = (vec![], 0, Vec::<f32>::new());
+    while let Some(packet) = format.next_packet()? {
+        if packet.track_id != id {
             continue;
         }
         let part = decoder.decode(&packet)?;
-        let spec = *part.spec();
-        if rate != 0 && rate != spec.rate {
+        let (now, channels) = (part.spec().rate(), part.spec().channels().count());
+        if rate != 0 && rate != now {
             return Err("its rate changes".into());
         }
-        rate = spec.rate;
-        let mut plain = SampleBuffer::<f32>::new(part.capacity() as u64, spec);
-        plain.copy_interleaved_ref(part);
-        let channels = spec.channels.count();
-        samples.extend(plain.samples().chunks_exact(channels).map(|c| c.iter().sum::<f32>() / channels as f32));
+        rate = now;
+        part.copy_to_vec_interleaved(&mut plain);
+        samples.extend(plain.chunks_exact(channels).map(|c| c.iter().sum::<f32>() / channels as f32));
     }
     if samples.is_empty() {
         return Err("no samples".into());

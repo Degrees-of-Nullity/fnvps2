@@ -13,7 +13,7 @@ iso = { path = "../../converter/crates/iso" }
 lewton = "0.10"
 libfuzzer-sys = "=0.4.13"
 pack = { path = "../../converter/crates/pack" }
-symphonia = { version = "0.5", default-features = false, features = ["mp3"] }
+symphonia = { version = "0.6", default-features = false, features = ["mp3"] }
 
 [build-dependencies]
 cc = "1"

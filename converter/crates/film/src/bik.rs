@@ -15,7 +15,7 @@ const MAX_BINK_FRAMES: u32 = 200_000;
 const MAX_BINK_FRAME_BYTES: u32 = 16 * 1024 * 1024;
 
 /// Pre-validates Bink v1 header limits and frame-table/audio-length bounds before handing bytes to
-/// `infinitier_bik_decoder` 0.0.14 (guards against `Vec::with_capacity(num_tracks)` OOM abort in
+/// `infinitier_bik_decoder`, 0.0.14 and 0.1.0 alike (guards against `Vec::with_capacity(num_tracks)` OOM abort in
 /// `container.rs:188` and unchecked `packet_buf[4..4 + aud_len]` slice panic in `streaming.rs:216-226`).
 fn validate_bik_file(f: &mut File) -> Result<(), String> {
     let file_len = f.metadata().map_err(|e| format!("cannot stat Bink file: {e}"))?.len();
