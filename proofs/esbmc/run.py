@@ -12,9 +12,9 @@ import concurrent.futures, hashlib, io, os, pathlib, re, subprocess, sys, time, 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build/esbmc"
-VERSION = "8.9"
+VERSION = "9.0.3"
 SYSTEM = "windows" if os.name == "nt" else "linux"
-SHA256 = {"windows": "857b0a6f11005191c5c7ad109e313f635e720bd1d21c621ccba33fab2e37357d", "linux": "883c96da91183c53225a1b8d063e9351f8e7049c6add30d2eb6dbfe13add90c3"}
+SHA256 = {"windows": "259aa5fdf73308c2cfc4ae3dd4fbeefd7df02338f322dee33e0c2160ad9591df", "linux": "66b45210e63d6c6543895e19d21d74dd0b158f4b70a305e015f668daed81dd41"}
 URL = f"https://github.com/esbmc/esbmc/releases/download/v{VERSION}/esbmc-{SYSTEM}.zip"
 FOLDER = f"build/tools/esbmc-{VERSION}-{SYSTEM}"
 SECONDS = 300
