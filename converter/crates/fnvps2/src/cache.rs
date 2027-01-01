@@ -41,7 +41,7 @@ pub struct Cache {
 }
 
 /// What a room is made from besides its number: the game's files, the options and the converter.
-/// Loose pictures and models replace the game's own, so what mods have put there counts too, by one number for all of it.
+/// Loose pictures, models and sounds replace the game's own, so what mods have put there counts too, by one number for all of it.
 pub fn describe(root: &Path, options: &impl std::fmt::Debug, converter: &str) -> String {
     let mut files: Vec<String> = std::fs::read_dir(root.join("Data"))
         .into_iter()
@@ -57,7 +57,7 @@ pub fn describe(root: &Path, options: &impl std::fmt::Debug, converter: &str) ->
         .collect();
     for e in std::fs::read_dir(root.join("Data")).into_iter().flatten().flatten() {
         let name = e.file_name().to_string_lossy().to_lowercase();
-        let (n, sum) = if name == "meshes" || name == "textures" { loose(&e.path(), &name) } else { (0, 0) };
+        let (n, sum) = if matches!(name.as_str(), "meshes" | "textures" | "sound") { loose(&e.path(), &name) } else { (0, 0) };
         if n > 0 { files.push(format!("{name} {n} {sum:016x}")) }
     }
     files.sort();
@@ -224,9 +224,10 @@ impl Cache {
 }
 
 /// The folder to keep things in: one beside the image, or the one the player chose. If that holds other things, one of our own in it:
-/// for the player is told that they can delete the folder.
+/// for the player is told that they can delete the folder. So it is when the image itself is made in there.
 pub fn place(chosen: Option<&Path>, out: &Path) -> PathBuf {
     let Some(dir) = chosen else { return out.with_file_name(FOLDER) };
+    if crate::find::inside(out, dir) { return dir.join(FOLDER) }
     let names: Vec<String> = std::fs::read_dir(dir).into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
     let noted = || std::fs::read(dir.join("READ ME.txt")).is_ok_and(|d| d.starts_with(NOTE.lines().next().unwrap_or(NOTE).as_bytes()));
     let ours = || {
@@ -316,6 +317,11 @@ mod tests {
         std::fs::write(data.join("Textures/clay/pot.dds"), b"xy").unwrap();
         assert_ne!(modded, say(), "another picture in its place");
         std::fs::remove_dir_all(data.join("Textures")).unwrap();
+        assert_eq!(first, say());
+        std::fs::create_dir_all(data.join("Sound/voice")).unwrap();
+        std::fs::write(data.join("Sound/voice/line.ogg"), b"x").unwrap();
+        assert_ne!(first, say(), "a voice that replaces the game's");
+        std::fs::remove_dir_all(data.join("Sound")).unwrap();
         assert_eq!(first, say());
         assert_ne!(first, describe(&f.path(""), &Options::default(), "v2"));
         assert_ne!(first, describe(&f.path(""), &Options { budget: 1, ..Options::default() }, "v1"));
@@ -414,6 +420,31 @@ mod tests {
         assert!(hold(&dir).unwrap_err().contains("already at work"));
         drop(held);
         assert!(hold(&dir).unwrap().is_some() && one.get_part("a kiln").is_some());
+    }
+
+    /// Who names for the cache the folder where the image is made would be told to delete their image with it.
+    #[test]
+    fn the_folder_that_may_be_deleted_does_not_hold_the_image() {
+        let f = Folder::new("with-the-image");
+        for (disc, image) in [("new", "a.iso"), ("deeper", "more/a.iso")] {
+            let (again, disc) = (f.path(format!("other/../{disc}")), f.path(disc));
+            let image = disc.join(image);
+            // The first time the folder is new and empty; then the image lies there, and what was converted.
+            std::fs::create_dir_all(&disc).unwrap();
+            for named in [&disc, &again, &disc] {
+                let dir = place(Some(named), &image);
+                assert_eq!(dir, named.join(FOLDER));
+                Cache::open(&dir, "a").unwrap().put_part("a kiln", b"hot").unwrap();
+                std::fs::create_dir_all(image.parent().unwrap()).unwrap();
+                std::fs::write(&image, b"an image").unwrap();
+            }
+        }
+        // Beside the image it is the folder itself, also for the next run.
+        let own = f.path("own");
+        assert_eq!(place(Some(&own), &f.path("a.iso")), own);
+        // One of ours from before, with an image put into it later.
+        Cache::open(&own, "a").unwrap();
+        assert_eq!(place(Some(&own), &own.join("b.iso")), own.join(FOLDER));
     }
 
     /// The player may name a folder that holds other things: nothing of them is taken away, counted, or in the folder that they are told to delete.
@@ -550,7 +581,10 @@ mod tests {
         cache.put(&room).unwrap();
         let file = cache.file(77);
         let good = std::fs::read(&file).unwrap();
-        let mut damages: Vec<Vec<u8>> = (0..good.len()).step_by(10).map(|cut| good[..cut].to_vec()).collect();
+        // Cut short at each byte of its head and a little behind it, then at a hundred places in the rest.
+        let near = 2 * HEADER;
+        let cuts = (0..near).chain((near..good.len()).step_by(good.len() / 100)).chain([good.len() - 1]);
+        let mut damages: Vec<Vec<u8>> = cuts.map(|cut| good[..cut].to_vec()).collect();
         damages.push(Vec::new());
         for at in [8, 16, HEADER, good.len() / 2, good.len() - 1] {
             let mut bad = good.clone();

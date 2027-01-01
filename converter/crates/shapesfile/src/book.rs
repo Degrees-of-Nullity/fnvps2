@@ -6,7 +6,8 @@ use outdoors::pieces::shared::give::{Given, Listed, Named};
 use outdoors::pieces::shared::PLACE;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 
 /// Places along a side of a region, for the files of a book as for the copies on the disc.
 pub const REGION: i32 = 32;
@@ -41,6 +42,18 @@ impl Book {
         w
     }
 
+    /// What a file of the book says: nothing when there is none, and nothing when it is damaged, so that it is found out again. The PC can go off while
+    /// the disk still writes; then a file can have its name already and not yet its bytes. A whole file of another book is refused: it may still be wanted.
+    fn kept<T: Default>(&self, file: &Path, read: impl Fn(&[u8], &[u8]) -> Result<T, String>, say: &(dyn Fn(String) + Sync)) -> Result<T, String> {
+        if !file.exists() { return Ok(T::default()) }
+        let (d, head) = (std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?, self.head());
+        read(&d, &head).or_else(|e| {
+            if d.len() >= head.len() && d.starts_with(&head[..4]) && !d.starts_with(&head) { return Err(format!("{}: {e}", file.display())) }
+            say(format!("{} is damaged ({e}) and is made again", file.display()));
+            Ok(T::default())
+        })
+    }
+
     /// The lists of these places, those where nobody can stand left out. What the book has not yet is found out and kept.
     pub fn lists(&self, given: &Given, squares: &[(i32, i32)], say: &(dyn Fn(String) + Sync)) -> Result<Vec<Listed>, String> {
         std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
@@ -54,7 +67,7 @@ impl Book {
         let mut fresh: BTreeMap<(i32, i32), Option<Listed>> = BTreeMap::new();
         for (r, squares) in &regions {
             let file = of(r, "pulls");
-            let mut known: BTreeMap<(i32, i32), u8> = if file.exists() { pulls_of(&std::fs::read(&file).map_err(|e| e.to_string())?, &self.head()).map_err(|e| format!("{}: {e}", file.display()))? } else { BTreeMap::new() };
+            let mut known: BTreeMap<(i32, i32), u8> = self.kept(&file, pulls_of, say)?;
             let missing: Vec<_> = squares.iter().copied().filter(|q| !known.contains_key(q)).collect();
             if !missing.is_empty() {
                 let begun = std::time::Instant::now();
@@ -71,7 +84,7 @@ impl Book {
         say(format!("{own} places of {} are over their budget with the rings where they are, {} have them nearer with those beside them; the most {} times", pulls.len(), pulls.values().filter(|p| **p > 0).count(), pulls.values().max().unwrap_or(&0)));
         for (r, squares) in regions {
             let file = of(&r, "places");
-            let mut known = if file.exists() { read(&std::fs::read(&file).map_err(|e| e.to_string())?, &self.head()).map_err(|e| format!("{}: {e}", file.display()))? } else { Known::new() };
+            let mut known = self.kept(&file, read, say)?;
             let missing: Vec<_> = squares.iter().copied().filter(|q| known.get(q).is_none_or(|l| l.as_ref().is_some_and(|l| l.pull != pulls[q]))).collect();
             if !missing.is_empty() {
                 let begun = std::time::Instant::now();
@@ -86,10 +99,17 @@ impl Book {
     }
 }
 
-/// Never half a file, whenever this is stopped.
-fn keep(file: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+/// Never half a file, whenever this is stopped: it gets its name when all of it is on the disk.
+fn keep(file: &Path, bytes: &[u8]) -> Result<(), String> {
     let new = file.with_extension("new");
-    std::fs::write(&new, bytes).and_then(|()| std::fs::rename(&new, file)).map_err(|e| e.to_string())
+    let write = || {
+        let mut f = std::fs::File::create(&new)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&new, file)
+    };
+    write().map_err(|e| format!("{}: {e}", file.display()))
 }
 
 /// Each at least one less than the most of the eight beside it.
