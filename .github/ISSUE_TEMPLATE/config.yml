@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Something does not work
+    url: https://github.com/Degrees-of-Nullity/fnvps2/blob/main/docs/troubleshooting.md
+    about: What the program says, what it means and what helps
+  - name: What is missing in this version
+    url: https://github.com/Degrees-of-Nullity/fnvps2/blob/main/docs/release.md#what-is-not-there-or-not-right-yet
+    about: Many things are known, and need no report

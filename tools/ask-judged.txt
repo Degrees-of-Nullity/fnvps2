@@ -1,0 +1,69 @@
+# What `ask` says about the opening's story, judged on 2026-12-24: law | how many at most | cause | why it is so.
+#   storytool make <install> <out.story> <STORY.DAT of a disc>; ask <out.story> tools/ask-judged.txt
+# disc: the other half is in a place or a quest that is not on this disc. game: the game's own files say so.
+# ours: the engine does not have it. false: `ask` knows too little; scripts of things carried, which also lie about.
+# open: 76 lines, when there were 77 of 16 topics; 5 of these were for talk between two people (corrected since), the other 11 nobody has looked at one by one.
+# 25-12, story file 13 (more functions of scripts): 2 lines more under A11, 2 quests more under A13, and 14 times HasMagicEffect in quest 000038B2: what a drug leaves
+# behind for a time is not kept, so nobody is asked to do without.
+# A7 and A14 were compared with the game's files; the words of A8 and A13 come from the kind of cause, not from a look at each.
+A10 | 1 | neither completed nor failed | disc
+A11 | 8 | 000E2882 is never there | disc
+A11 | 78 | its topic is never offered | open
+A11 | 4 | nobody it could be is in the file | disc
+A11 | 7 | variable 2 of 0015FFED [0.0] == [1.0] | game
+A11 | 6 | variable 25 of 00104C66 [0.0] == [1.0] | disc
+A11 | 1 | variable 47 of 00104C66 [0.0] == [1.0] | game
+A11 | 1 | variable 5 of 000038B2 [0.0] == [1.0] | game
+A11 | 1 | variable 7 of 00117AC4 [0.0] == [1.0] | disc
+A13 | 3 | event 0 of 00000000 cannot happen | disc
+A13 | 1 | event 1 1 is not told to such | ours
+A13 | 5 | event 1 1008 is not told to such | ours
+A13 | 1 | event 1 1056 is not told to such | ours
+A13 | 1 | event 10 00000000 is not told to such | ours
+A13 | 58 | event 2 00000000 is not told to such | false
+A13 | 4 | event 22 00000000 is not told to such | ours
+A13 | 1 | event 26 00000000 is not told to such | ours
+A13 | 1 | event 27 00000000 is not told to such | ours
+A13 | 1 | event 28 00000000 is not told to such | ours
+A13 | 1 | event 3 00000000 is not told to such | false
+A13 | 1 | event 7 00000014 is not told to such | ours
+A13 | 3 | event 9 00000000 is not told to such | ours
+A14 | 1 | nothing switches 00103DFE on | disc
+A14 | 1 | nothing switches 00104DF2 on | game
+A14 | 1 | nothing switches 00104F06 on | game
+A14 | 1 | nothing switches 001084AE on | game
+A14 | 1 | nothing switches 0011F678 on | game
+A14 | 1 | nothing switches 0014F0F8 on | disc
+A14 | 1 | nothing switches 001531F1 on | game
+A14 | 1 | nothing switches 001554DB on | disc
+A14 | 1 | nothing switches 0015EFB7 on | game
+A15 | 1 | GetWeaponHealthPerc(on 00000014; ) [100.0] < [25.0] | ours
+A15 | 1 | Ignored() [0.0] == [1.0] | game
+A15 | 4 | IsDLCInstalled(0) [0.0] | disc
+A15 | 14 | Unknown(on 00000014; HasMagicEffect) [0.0] == [1.0] | ours
+A15 | 1 | Unknown(GetContainerInventoryCount) [0.0] > [0.0] | ours
+A6 | 1 | in no place that one reaches | disc
+A7 | 1 | GetObjectiveCompleted 0015EC5B 50 | game
+A7 | 1 | GetObjectiveCompleted 0015EC5B 55 | game
+A7 | 2 | GetObjectiveDisplayed 00104C1C 20 | game
+A7 | 1 | GetObjectiveDisplayed 0015EC5B 55 | game
+A7 | 1 | GetStageDone 00014E84 35 | game
+A7 | 1 | SetObjectiveCompleted 000842DD 15 | game
+A7 | 1 | SetObjectiveCompleted 00104C1C 20 | game
+A7 | 1 | SetObjectiveCompleted 00104EAE 7 | game
+A7 | 1 | SetObjectiveCompleted 0015EC5B 50 | game
+A7 | 1 | SetObjectiveDisplayed 00104EAE 7 | game
+A7 | 1 | SetObjectiveDisplayed 00104EAE 80 | game
+A7 | 1 | SetObjectiveDisplayed 0015EC5B 50 | game
+A7 | 2 | SetObjectiveDisplayed 0015EC5B 55 | game
+A8 | 1 | set only by line 00103DFC, line 0010722E | disc
+A8 | 1 | set only by package 001089EC | disc
+A8 | 1 | set only by script of 1 00059C85, event 0 | ours
+A8 | 3 | set only by script of 1 00059C85, event 1 | ours
+A8 | 1 | set only by script of 1 000842DD, event 0 | disc
+A8 | 24 | set only by script of 1 00102037, event 0 | disc
+A8 | 1 | set only by script of 1 00102037, event 0, line 00103DFA | disc
+A8 | 1 | set only by script of 1 00102037, event 0, line 00103DFB | disc
+A8 | 1 | set only by script of 1 00104C1C, event 0 | ours
+A8 | 1 | set only by script of 8 00104C10, event 0 | ours
+A9 | 2 | never done | disc

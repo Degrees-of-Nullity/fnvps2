@@ -1,0 +1,194 @@
+# What trace.py's page says in Vietnamese. Links stand elsewhere, here are only sentences: what it is of, a mark of the English one, the sentence.
+# When the English one changes its mark does too, and the page shows the English one until a line here fits again: `python tools/trace.py vi` prints those.
+law 1.4 b95b3e | Danh sách những gì nhìn thấy được trong một căn phòng có đủ mọi thứ mắt thấy
+lacks 1.4 55ec95 | được cho là đúng; đã biết là sai trong vài trường hợp hiếm
+law 5.2 ff26fe | Khi nhìn từ sau lưng, không có vật đặc nào chen giữa đầu nhân vật và máy quay, cũng không vật nào sát máy quay tới mức bị cắt lẹm
+law 5.3 a44624 | Thứ được nêu tên đúng là thứ nằm dưới dấu ngắm, và ở trong tầm với của nhân vật chứ không phải của máy quay
+law 9.1 fa93b5 | Trang nào câu chuyện mở ra cũng thoát được bằng tay cầm
+law 9.2 d0c9fc | Tạo nhân vật xong thì kết quả luôn hợp lệ
+law 9.6 6afce7 | Không khung nào đè lên chữ đã vẽ trước, không chữ nào đè lên chữ khác
+law 9.12 2ec385 | Ở trang chọn, nút TRÒN hỏi có làm lại từ đầu không và để sẵn câu trả lời Không; chọn Có thì trả lại như lúc mới vào trang, chọn Không thì giữ nguyên mọi lựa chọn
+law 9.15 99d05b | Khi chọn ngoại hình, cả người nhân vật đứng cạnh danh sách, quay mặt lại, đúng như đang chọn
+law 9.16 c39a9f | Trên trang không có nét nào mảnh hơn hai dòng hình, không chữ nào ra ngoài phần giữa 85% màn hình hay đè lên chữ khác
+law 9.17 b74122 | Chữ cần đọc có độ tương phản 4,5 : 1 trên cả nền trắng lẫn nền đen; mục chưa với tới được thì 3 : 1
+law 9.18 db6269 | Khi đi lại, giao diện che nhiều nhất 12% màn hình; thanh máu đầy thì tự ẩn
+law 9.23 524024 | Dấu trên la bàn chỉ đúng thứ đang cần tìm, hoặc cánh cửa đầu tiên trên đường ngắn nhất tới đó; không có đường tới thì không có dấu
+law 9.24 d04ba7 | Chỉ nhiệm vụ đang theo mới có dấu, và một trong các dấu là việc cần làm tiếp
+law 9.34 af3a51 | Ngoại hình nào chọn được cũng có mặt, tóc và màu da hợp nhau: da đầu và da thân là một, không bao giờ đen
+lacks 9.34 2b798e | kiểm thử có sẵn nhưng cần bản game thật, nên không chạy mỗi lần
+law 9.35 9184b6 | Mỗi món có một giá, món có trọng lượng thì không hiện số 0, và con số đi đúng với chữ kèm theo
+lacks 9.35 adb3fc | cùng một món có cùng giá trên mọi trang hay không
+law 9.38 6c6685 | Lời do FNVPS2 tự viết chỉ hứa những gì thật sự có
+lacks 9.38 4ac325 | mọi lời khác do ta viết, mới chỉ được đọc lại một lần
+law 9.40 7fd5c0 | Từ mọi chỗ người chơi tới được đều có đường trở lại một cánh cửa
+law 9.41 e26fd7 | Giữa hai việc, người chơi làm gì cũng không bị kẹt trong một trang, không làm trò chơi đứng lại
+law 9.48 58b5be | Khi trò chuyện, câu vừa nói và các câu trả lời phân biệt được mà không cần màu; khi mua bán, dấu đang mặc và dấu đang chọn có hình khác nhau
+law 9.60 868e48 | Tay của người chơi không bao giờ che tâm ngắm: luôn cách ít nhất 4 điểm ảnh, với mọi vũ khí
+lacks 9.60 c77592 | phép thử chính cần dữ liệu của trò chơi nên không tự chạy, đã đạt ngày 28 với 31 vũ khí và 46 bộ đồ
+law 10.3 08804f | Đọc đĩa ở 2,1 MB mỗi giây thì người chạy không bao giờ phải dừng chờ đất phía trước
+law 10.6 384051 | Không có hình cũ nào phủ lên mảnh đất mới, lên tay hay lên trang chọn
+lacks 10.6 63b0b3 | riêng tay và trang chọn, mới được giữ bởi quy tắc chung của máy thử
+law 10.14 3cf7cf | Ở ranh giới trong thị trấn, cây, bụi, cột, nhà hay đá gần hơn 2.000 đơn vị phải nguyên vẹn ở cả hai mảnh đất hoặc không có ở mảnh nào
+law 10.16 95a619 | Bỏ hiệu ứng mờ dần cũ không làm trận nào chạy khác đi
+lacks 10.16 6401f8 | chính phép so sánh, chỉ làm một lần khi xây; từ đó mỗi bản phát hành hỏi các trận có kết như lần trước không
+law 10.17 f53598 | Không khung hình nào bị trễ vì cách vẽ đất mới, và không thấy bóng của hình trước
+lacks 10.17 95730c | chờ PCSX2 đếm 0 khung hình trễ ở hai trận trên đĩa phát hành
+law 10.18 732ab6 | Lúc đổi mảnh đất, độ sáng chung thay đổi dưới 1 phần 255, và nửa dưới màn hình không đổi điểm nào
+law 10.24 b96895 | Phần mở đầu còn nguyên (hai phe của trận đánh, lưu, dấu la bàn), bản lưu không quá 64 KiB, đi thật xa cũng không lỗi
+lacks 10.24 a6291c | chờ lần chuyển đổi đầy đủ
+law 11.1 e7f4b7 | Một phát trúng gây đúng mức sát thương theo luật của NVForever
+law 11.6 2a0e0f | Kẻ đang đánh sẽ thôi trong khoảng 14 giây khi không còn thấy đối thủ, và thôi ngay khi có cánh cửa ngăn giữa
+lacks 11.6 0baa41 | chữ "ngay" khi có cửa ngăn: kiểm thử vẫn cho phép 15,5 giây
+law 11.10 72846e | Phát bắn đi từ đầu nhân vật tới đúng thứ dưới dấu ngắm, kể cả khi nhìn từ sau lưng
+law 11.28 a000c4 | Vụ nổ gây đúng mức sát thương của NVForever ở mọi khoảng cách, có tính giáp
+law 11.32 c652bb | Người khác chỉ ném khi có đồ trong tay, thấy mục tiêu, khoảng cách vừa phải, và không trúng bạn mình
+lacks 11.32 bdb559 | việc phải thấy mục tiêu, và không ném từ quá xa
+law 11.33 ba2fd4 | Không ai bắn khi có bạn, tường hay đồ vật chắn đường đạn; ai không bắn được thì đi tới chỗ bắn được
+law 11.34 27f544 | Người bắn không đứng mãi một chỗ trống, và nấp giữa hai loạt bắn nếu có chỗ nấp
+law 11.35 140795 | Hai người cùng phe không chọn chỗ bắn cách nhau dưới 130 đơn vị
+lacks 11.35 0f4a90 | các con số 130 và 110, mới hỏi là hiếm khi đứng sát nhau
+law 11.36 c63596 | Người đang tiến lại gần sẽ dừng để bắn khi thấy địch trong tầm súng
+law 11.37 fd01b0 | Ai có chỗ nấp thì nạp đạn sau chỗ nấp
+law 11.42 5b0d4c | Khi tường che ngực địch mà không che đầu thì họ ngắm đầu
+law 11.44 d7f0e1 | Đạn nổ bay theo đường cong, làm bị thương những ai ở gần chỗ rơi, và không được bắn vào chỗ có bạn mình
+law 12.2 7aace6 | Lưu lại, khởi động lại rồi chơi tiếp thì đi tới đúng một kết cục
+law 12.3 c6ac1a | Tải lên đúng y những gì đã lưu
+law 12.4 3ea319 | Bản lưu hỏng, bị cắt ngang, ghép từ hai bản hoặc của câu chuyện khác đều bị từ chối
+law 12.5 669a2c | Mất điện lúc nào trong khi lưu thì vẫn còn bản lưu cũ hoặc bản mới
+law 12.8 d2d0fb | Chỉ báo "đã lưu" sau khi đọc lại được trọn bản lưu từ thẻ
+law 12.9 fc3cc6 | Thẻ ở khe nào cũng được tìm thấy, bản mới nhất được nhận đúng, và thẻ có vấn đề gì thì nói rõ
+law 12.10 8a76b4 | Mọi việc lưu và tải đều làm được chỉ bằng nút bấm
+law 12.21 808560 | Đang định dạng thẻ mà bị cắt ngang thì không mất bản lưu nào, và máy lại đề nghị định dạng
+law 14.13 3f3e83 | Nhạc không bao giờ làm lời thoại, căn phòng hay mảnh đất phải chờ quá một lần đọc 34 KiB
+law 17.3 b816cc | Không khung hình nào trễ, chừng nào dựng một khung và vẽ một khung đều mất dưới 95% thời gian của nó
+law 17.4 c63543 | Chỉ dựng hình trước khi sắp thiếu thời gian, và không bật tắt liên tục
+law 18.3 795d83 | Hình vẽ trên PS2 giống hình mà máy tính vẽ từ cùng một tệp
+lacks 18.3 2f7add | chưa có kiểm thử nào so hình của PS2 với hình của máy tính
+law 19.13 d658d5 | Cùng một người của cùng một bản game luôn chuyển ra đúng một tệp, giống từng bit
+law 19.15 8089f4 | Ngoại hình nào chọn được cũng có thân người lành lặn: không thủng, không lệch xa mẫu của game
+lacks 19.15 6d1663 | kiểm thử có sẵn nhưng cần bản game thật; hai phần phụ thì có kiểm thử thường
+law 19.18 1a8aee | Người có tên và có lời thoại ở ngoài trời được dùng thân 1.000 tam giác, người khác 600
+lacks 19.18 102078 | số tam giác, mới hỏi là ai được chọn
+law 19.27 d1c1bc | Xác khi nằm yên không có đoạn nào xuyên qua vật đặc; lúc đang ngã thì nhiều nhất ba bước
+law 19.28 fd64cc | Khi nằm yên, không điểm nào trên da lún quá 6 đơn vị vào tường hay sàn
+law 19.29 3ae879 | Xác nằm yên hẳn trong 8 giây, có ít nhất ba điểm chạm, không rung, và sau đó không tốn sức máy
+law 19.30 ae415c | Khi nằm yên, tay chân giữ đúng chiều dài, gối và khuỷu không gập ngược, người không co cụm và không đứng thẳng
+law 20.1 368ceb | Khoá chỉ mở bằng chìa hoặc khi đã nạy được, và mở rồi thì mở luôn, kể cả sau khi lưu
+law 20.5 16b8da | Khoá xoay, kẹt và làm gãy kẹp đúng như NVForever
+law 20.6 2e0cab | Máy tính cho vào ai đủ kỹ năng, và mỗi mục làm đúng việc của nó
+law 21.1 b62416 | Perk đổi các con số đúng như NVForever, và chỉ với đúng loại vũ khí của nó
+law 21.6 5383df | Đặc điểm nào không chỉ là con số thì có trên đĩa nhiệm vụ làm phần còn lại
+lacks 21.6 cdfa7f | kiểm thử có sẵn nhưng cần bản game thật
+law 21.7 d73c85 | Cứ hai cấp được chọn một perk; chưa chọn thì nó đợi, kể cả qua bản lưu, không mất cái nào
+law 21.8 ae7f09 | Danh sách perk được mời chọn giống NVForever với cùng nhân vật, cùng cấp
+lacks 21.8 3bc614 | kiểm thử có sẵn nhưng cần bản game thật
+law 21.11 6a3e44 | Đi qua các trang chỉnh nhân vật ở rìa thị trấn mà không đổi gì thì nhân vật vẫn y nguyên
+lacks 21.11 cf8d12 | kiểm thử có sẵn nhưng cần bản game thật
+law 21.20 269ef2 | Đồ nhiệm vụ cần thì ở lại với người chơi: không vứt, không cất, không bán được, và mỗi lần đều có một câu nói rõ. Nó không nặng
+law 21.21 6ad37a | Mang quá sức thì chỉ đi bộ được, không chạy, và được báo một lần khi bắt đầu
+law 21.22 62ac4a | Rơi sâu hơn 600 đơn vị thì mất máu theo NVForever, giáp không giúp. Ai được đưa tới chỗ khác hay vừa tải bản lưu thì không bị tính
+law 21.23 7d4397 | Trúng vào phần nào của cơ thể thì phần đó hỏng dần, tới 0 là gãy
+law 21.24 1bf623 | Gãy tay chân có tác dụng thật: đầu thì kém tinh, tay thì ngắm kém và đánh yếu, chân thì chậm, thân thì dễ loạng choạng; có một câu báo cho người chơi
+law 21.26 3548ce | Người chơi trúng ở phần nào là theo độ cao và phía của cú đánh
+law 21.30 3f9c33 | Người đang sống chỉ mất tay chân bởi đòn kết liễu; phần đã mất thì không tính lại
+law 21.31 677484 | Khả năng đứt hay nổ tung giống NVForever trong 10.000 lần thử
+law 21.32 56a26b | Mất một phần thì các phần dính theo cũng mất đúng; thân nổ thì xác vẫn va chạm và vẫn lục đồ được
+lacks 21.32 89d0a9 | phần nào dính theo phần nào, và xác nổ có còn va chạm và lục đồ được không
+law 21.33 94e4ed | Mẫu người có sẵn các phần tách rời và nắp che chỗ đứt; mũ, kính và tóc đi theo đầu
+lacks 21.33 95596a | mũ, kính và tóc có đi theo đầu không
+law 21.34 3ab67c | Phần bị đứt bay riêng, mỗi lúc một phần
+law 21.36 4b1a82 | Những phần đã mất vẫn mất sau khi lưu và tải
+law 21.37 6ce3a2 | Trận nào không ai bị đứt tay chân thì chạy y như trước khi có tính năng này
+lacks 21.37 6401f8 | chính phép so sánh, chỉ làm một lần khi xây; từ đó mỗi bản phát hành hỏi các trận có kết như lần trước không
+law 23.2 c07951 | Mỗi phát ngắm VATS dùng đúng tỉ lệ đã hiện lúc chọn, và về lâu dài trúng đúng tỉ lệ đó
+law 23.3 a85186 | Tỉ lệ, giá, hàng chờ, loạt đạn, điểm hồi lại và chí mạng của VATS giống NVForever
+law 23.6 8ed912 | Bấm gì hay chuyện gì xảy ra thì VATS cũng kết thúc trong thời gian đếm được, rồi tốc độ, góc nhìn và nút bấm trở lại như cũ
+law 23.7 1a6f38 | Phát ngắm VATS không xuyên tường, cửa đóng hay người khác; phần bị che hiện số 0
+lacks 23.7 0ebe57 | cánh cửa đóng và mép của vùng đất đã nạp
+law 23.8 f4669d | Phát trúng thì trúng đúng người và đúng phần đã chọn; phát trượt không bao giờ trúng người đó
+law 23.9 d9b213 | Cùng các nút bấm thì trận đánh như nhau ở cả hai góc nhìn
+law 23.15 da2144 | Mỗi lần ném trong VATS tốn một món, không chọn được nhiều hơn số đang có, bay theo đường thấp và nổ như ném tay
+lacks 23.15 8ae616 | có đúng là đường thấp trong hai đường cong không
+law 23.22 a6341d | Lúc VATS bắn, thời gian chạy nửa tốc độ; phát cuối và phát kết liễu được chiếu chậm 1,8 giây; trong lúc đó người chơi không mất máu
+law 23.24 f48fdd | Trong cảnh trúng đạn, kẻ địch chiếm 0,6 chiều cao hình, cảnh cuối 0,7; ai ngã và phần nào đứt đều còn trong hình
+law 24.3 e64f47 | Đòn chí mạng và đòn lén hiện chữ cạnh tên mục tiêu trong 1,5 giây
+lacks 24.3 906230 | con số 1,5 giây
+law 24.4 fbd5b1 | Tay cầm rung khi bắn, khi trúng đòn và khi có nổ; mặc định bật, và lựa chọn được lưu
+lacks 24.4 1fda35 | phát bắn, cú trúng và vụ nổ thật có làm rung không: kiểm thử tự gọi lệnh rung
+law 24.5 28d3a5 | Tay cầm không rung quá 0,6 giây, không rung tiếp khi mở trang, tạm dừng, rút tay cầm hay tải bản lưu
+lacks 24.5 a17e36 | lúc rút tay cầm ra
+law 24.6 8f584d | Giữ L1 để khoá mục tiêu theo đúng mô hình đã chứng minh, và chuyển mục tiêu đó sang VATS
+lacks 24.6 47864d | các danh sách tự chơi có chạy với kiểu khoá tắt không
+law 24.7 f33c8d | Năm mức độ khó chỉ đổi sát thương người chơi gây ra và chịu; người khác và điểm kinh nghiệm giữ nguyên; mức đã chọn được lưu
+law 24.8 68d7b7 | Ở mức khó bình thường mọi trận chạy y như trước khi có năm mức
+lacks 24.8 6401f8 | chính phép so sánh, chỉ làm một lần khi xây; từ đó mỗi bản phát hành hỏi các trận có kết như lần trước không
+law 24.9 20da17 | Gợi ý phím (bốn lúc đánh nhau, hai cho chờ và ngủ) hiện đúng lúc, thôi hiện khi người chơi đã biết, nhường chỗ cho thông tin gấp hơn, và được lưu
+law 24.11 141090 | Xong trận giành thị trấn ở phe nào cũng có một trang kết, một lần mỗi ván, sau 20 giây yên
+lacks 24.11 93b5fe | nhiệm vụ của phe bên kia, mới hỏi phe của thị trấn
+law 24.12 e884ac | Tệp phim hỏng thì bị từ chối; tiếng dẫn nhịp cho hình, và phim dừng gọn
+law 24.13 3132bd | Ván mới nào cũng chiếu phim mở đầu; bấm lần đầu hiện lời nhắc 3 giây, bấm lần hai thì bỏ qua
+lacks 24.13 4ecf84 | ván mới nào cũng chiếu phim hay không, mới hỏi hai lần bấm
+law 24.14 833067 | Phim chuyển từ cùng một tệp luôn ra cùng một kết quả
+law 24.15 5d1ee1 | Xem xong phim mở đầu, bộ nhớ trở về đúng như trước đó
+lacks 24.15 cab224 | chỉ chạy trên máy PS2, mới đo trong PCSX2
+law 25.1 8e0cec | Màn chờ không làm đổi điều gì trong trò chơi, bản lưu vẫn đọc được
+lacks 25.1 6401f8 | chính phép so sánh, chỉ làm một lần khi xây; từ đó mỗi bản phát hành hỏi các trận có kết như lần trước không
+law 25.2 612ca4 | Màn chờ theo đúng thứ tự, và không hình nào bị ghi đè khi đang được vẽ
+law 25.4 dc9dd4 | Mỗi lời mách nằm gọn trong khung chữ; lời nào không vừa thì bỏ và có đếm
+law 25.5 a21164 | Nơi nào trên đĩa cũng có ít nhất một màn chờ, và không hiện một màn hai lần liền
+law 26.1 41066f | Mỗi phát bắn làm mòn súng, đòn đánh chỉ mòn khi trúng; trúng vào đâu thì đồ che chỗ đó mòn
+law 26.2 730eb2 | Vũ khí dưới ba phần tư thì yếu đi; quần áo dưới một nửa thì che kém đi, nhưng không dưới 60% so với mới
+law 26.3 54894f | Vũ khí mòn hết thì rời tay và không cầm lại được; món cùng loại sửa được nó, và có câu báo
+law 26.7 7a51c6 | Đĩa không có bảng hao mòn thì chơi y như trước khi có hao mòn
+lacks 26.7 6401f8 | chính phép so sánh, chỉ làm một lần khi xây; từ đó mỗi bản phát hành hỏi các trận có kết như lần trước không
+law 27.1 16bb12 | Đồ vứt ra rời túi và nằm trên đất đúng số lượng, nhặt lên thì hết trên đất; không thêm, không mất, kể cả qua bản lưu
+law 27.2 2d7a8b | Ở gần thì đồ nằm đó bao lâu cũng được; đi xa năm giờ trong truyện (mười phút thật) thì mất
+law 27.6 3add80 | Đồ vứt ra nhìn thấy được, dưới dấu ngắm có tên, và nút X nhặt cả đống
+law 28.1 d33aac | Lịch không mất phút nào, trôi theo từng hình hay từng giờ, ngày đầu cũng như ngày thứ một nghìn; kịch bản có đặt giờ thế nào thì đó vẫn là một giờ trong ngày
+law 28.2 6d5b0c | Mỗi nửa đêm chỉ tính một lần, dù bước nhảy qua nó dài bao nhiêu
+law 28.3 949747 | Nghỉ bấy nhiêu giờ thì giống chơi bấy nhiêu giờ: hàng hóa, tác dụng của thuốc, việc của mọi người theo từng giờ, đồ để lại nơi khác; khác một điều: ai làm việc theo giờ thì cả ở nơi không nhìn thấy cũng làm
+law 28.4 123e48 | Những gì đếm giây chơi thì đứng yên trong lúc nghỉ rồi đi tiếp từ đó: kịch bản, lời nói, những gì chúng chờ
+law 28.5 dbee7e | Không nghỉ được khi bị giữ, đang nói chuyện, đang rơi hay đánh nhau, khi có vật đang bay hay người đang ngã, khi kẻ thù ở gần, hoặc trên giường của người khác; có báo lý do, và hỏi lại trước mỗi giờ
+law 28.6 8d259a | Ngủ một giờ thì lành máu và tay chân; chờ thì không, và ở chế độ khó (hardcore) ngủ cũng không
+law 28.7 668122 | Nghỉ không bỏ sót và không làm gì hai lần: truyện vẫn tới cùng một kết, ai đang đi thì tới nơi một lần và ở đúng chỗ của giờ đó, người ngã nằm nguyên chỗ, một ghế chỉ một người
+law 28.8 412725 | Lần nghỉ được lưu lại, và bản lưu từ trước khi có nghỉ vẫn chơi tiếp được
+words REQ-03 b1bbcf | đoạn phim đổi từ góc nhìn này sang góc nhìn kia
+words REQ-04 302580 | các trang lần lượt đặt cạnh bản gốc; chưa luật nào giữ thứ tự của chúng
+words REQ-06 2f473e | đoạn phim về phát bắn cuối
+words REQ-08 b05f56 | đoạn phim một trận đánh, để xem chỗ đứt và phần bay ra
+words REQ-09 680d51 | đoạn phim có người ngã trên dốc và trên cầu thang
+words REQ-16 ee7372 | phim trên đĩa đặt cạnh phim của bản gốc
+words REQ-17 d28b0d | màn chờ đặt cạnh màn chờ của bản gốc
+words REQ-18 30f540 | dấu báo đang được làm; luật của nó sẽ là: dấu nói đúng điều những người chung quanh đang biết
+words REQ-19 61e16e | trộm cắp, radio
+words REQ-20 58a168 | bắt đầu sau bản 0.1.0
+words REQ-30 2dbf38 | đo trên máy PS2 thật
+words REQ-31 6efc0f | cảm giác khi chơi
+words REQ-32 485fb9 | đoạn phim một trận đánh đặt cạnh trận của trò kia; luật chỉ giữ cho không ai hành động ngớ ngẩn
+words REQ-33 b0083f | cùng một chỗ, cùng một vật, đặt cạnh hình của bản gốc; không luật nào nói được thế nào là nét
+words REQ-34 a4df84 | từng trang đặt cạnh bản vẽ của hướng A
+words REQ-35 7e710c | đoạn phim đi bộ qua thị trấn
+words REQ-41 a1c19c | chưa có máy PS2 nào chạy thử
+words REQ-42 e925f1 | hai lần chuyển đổi trọn vẹn rồi so với nhau
+words REQ-43 11956f | một lần chuyển đổi bắt đầu từ chính thư mục đó
+words REQ-44 3f1a78 | dòng đầu của chương trình, màn hình mở đầu và trang tải về
+words REQ-45 b1de71 | tự phát hành cả hai
+words REQ-46 342f44 | đoạn phim đặt cạnh cùng một phút đang chơi
+words REQ-52 f149ab | chưa ai tìm những kiểm thử hỏi trùng nhau
+words REQ-55 abdda8 | nhận ra khi máy bị chậm
+law 20.7 2a3682 | Máy tính bị khóa mở trang đoán từ (`Page::HACK`) khi không cần chìa, chưa mở và Science đủ mức `lock_needs(lock)` (giữ nguyên `Story::activate` và 20.6); máy mở sẵn hoặc dùng chìa đi thẳng qua
+law 20.8 ae9a14 | `Page::HACK` cho 4 lần đoán kèm số chữ trùng vị trí (`0..len`); cặp ngoặc loại từ nhiễu hoặc hồi lượt không tốn lượt; nhấn `CIRCLE` thoát trước khi khóa cứng sẽ đặt lại số lượt mà không bật `HACK_LOCKED`
+law 20.9 d87da9 | 4 lần đoán sai bật vĩnh viễn `HACK_LOCKED` (`0x8000`) và từ chối vào lại (hiện `"Locked out"`, không gợi ý `CROSS`); đoán đúng bật `OPEN`, thưởng `PICKED + lock_class(lock)` XP, mở máy ngay và lưu qua save/load (`SAVE_VERSION = 10`, không thêm byte lưu)
+law 30.1 64ddeb | `LOADS.DAT` nhận bản v1 (`map_sector == 0`, `map_bytes == 0`) và v2 (đuôi `WMAP` v1 căn sector, `<= 24,576` B); `wmap_check()` kiểm mã nhận diện, phiên bản, CRC-32, biên hữu hạn, kích thước lũy thừa 2, căn lề/biên mục, bảng mốc và tên kết thúc NUL; thiếu hoặc hỏng sẽ lui về lưới tọa độ không dừng game
+law 30.2 59813e | Không giữ RAM cố định ngoài trời khi đóng bản đồ; khi mở dùng `<= 24,576` B ở `region_top_take()` và nén còn `<= 5,120` B sau khi đẩy từng dải lên VRAM qua `room_address`; khi đóng chờ `renderer_wait()` trước khi trả VRAM và `region_top_free()`
+law 30.3 2d141d | `wmap_project()` ánh xạ `(x, y)` thế giới đơn điệu ra điểm ảnh (`+X` phải, `+Y` lên), kẹp trong biên và từ chối biên suy biến; trong nhà lấy tọa độ cửa ngoài; mốc hiện là đã khám phá khi `flags & 2` hoặc trong bán kính `4,096` đơn vị
+law 30.4 64d347 | Mở, phóng to/thu nhỏ hoặc đóng tab Bản đồ không thêm byte vào bản lưu và giữ nguyên trạng thái truyện, RNG, `play_digest`; truyện không có ngoài trời giữ nguyên số tab cũ
+law 34.1 1ed634 | Ở `15:30`, khi tắt tùy chọn hoặc khi ở trong nhà (`0..10`), chuỗi DMA, màu nền, bầu trời và ánh sáng nhân vật giống hệt từng byte như trước
+law 34.2 15cb95 | Sắc độ ngoài trời đổi liên tục theo `HOUR`, luôn hữu hạn và bị chặn (`land <= 1.0`, `sky <= 1.99`, `actor <= 1.75`), không đẩy màu đỉnh nào vượt `255`
+law 34.3 c050ca | Khi `HOUR` nhảy quá `0.25` giờ sẽ chạy một nhịp tối màn, đổi giờ ở đỉnh tối và kết thúc hữu hạn; tắt tùy chọn, vào nhà hoặc nạp bản lưu không bao giờ kẹt màn tối
+law 34.4 f60704 | Đuôi quầng đèn tùy chọn sau `STORY.DAT` thắp đèn `night_only` (`00171CDF`/`RGB < 0.02`) ban đêm và ẩn ban ngày cũng như ở `15:30`; tệp không có đuôi chạy với `0` quầng đèn
+lacks 34.4 a6fe40 | chưa làm: đuôi `LAMP` tùy chọn sau `STORY.DAT` ở Commit 2 hoãn đến đợt nâng phiên bản `STORY.DAT` chung
+law 34.5 706776 | Cả 30 danh sách giữ nguyên digest, `ROOM11` còn `>= 2,560 KiB`, và hai trận lúc `00:00` thêm `0` khung hình trễ
+words REQ-21 ebe8d7 | chưa có: mặc định đĩa hai lớp bắt đầu sau bản 0.1.0
+words REQ-22 5f7811 | chưa có: luật chặn 1 MiB và ngân sách ghi 50 KB/s trong `docs/saving.md` dành cho bản 0.2.0
+words REQ-36 22979c | xem bằng mắt: một lượt chạy qua thị trấn, đặt cạnh GTA San Andreas

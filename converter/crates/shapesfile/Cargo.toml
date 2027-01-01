@@ -1,0 +1,18 @@
+[package]
+name = "shapesfile"
+description = "Writes, checks and shows TERRAIN.DAT (format/shapes.md): the land with every shape once"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+convert = { path = "../convert" }
+gamedata = { path = "../gamedata", default-features = false }
+outdoors = { path = "../outdoors" }
+pack = { path = "../pack" }
+rayon = "1"
+room = { path = "../room" }
+
+[build-dependencies]
+cc = "1"

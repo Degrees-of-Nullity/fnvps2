@@ -1,0 +1,13 @@
+[package]
+name = "storytool"
+description = "Makes the story file of the opening from the player's own copy, and compares how it goes with the trace of a walkthrough."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gamedata = { path = "../gamedata" }
+serde_json = "1"
+story = { path = "../story" }
+storycheck = { path = "../storycheck" }

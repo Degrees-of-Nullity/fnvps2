@@ -1,0 +1,33 @@
+[package]
+name = "fnvps2"
+description = "Makes a PS2 disc image from the player's own game install, or of the demo. Only reads the install."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+actor = { path = "../actor" }
+bank = { path = "../bank" }
+convert = { path = "../convert" }
+film = { path = "../film" }
+gamedata = { path = "../gamedata" }
+iso = { path = "../iso" }
+outdoors = { path = "../outdoors" }
+pack = { path = "../pack" }
+playcheck = { path = "../playcheck" }
+rayon = "1"
+room = { path = "../room" }
+roomtool = { path = "../roomtool" }
+shapesfile = { path = "../shapesfile" }
+speech = { path = "../speech" }
+story = { path = "../story" }
+storycheck = { path = "../storycheck" }
+ways = { path = "../ways" }
+
+[dev-dependencies]
+kilnlight = { path = "../kilnlight" }
+png = "0.18"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

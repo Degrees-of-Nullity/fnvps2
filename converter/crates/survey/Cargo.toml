@@ -1,0 +1,11 @@
+[package]
+name = "survey"
+description = "Read-only survey of a game install: triangles, textures and object counts per cell, against a PS2 budget"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gamedata = { path = "../gamedata" }
+rayon = "1"

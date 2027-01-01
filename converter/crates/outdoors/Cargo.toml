@@ -1,0 +1,19 @@
+[package]
+name = "outdoors"
+description = "Measures what the outdoor world costs on a PS2 and converts one trial cell, on the player's PC. Only reads the install."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+convert = { path = "../convert" }
+gamedata = { path = "../gamedata", default-features = false }
+meshopt = "0.7"
+pack = { path = "../pack" }
+png = "0.18"
+rayon = "1"
+room = { path = "../room" }
+
+[dev-dependencies]
+corecheck = { path = "../corecheck" }

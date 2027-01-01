@@ -1,0 +1,22 @@
+[package]
+name = "actor"
+description = "Turns one person or creature of the player's own game install into a skinned PS2 actor, on the player's PC. Only reads the install."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "fnvactor"
+path = "src/main.rs"
+
+[dependencies]
+corecheck = { path = "../corecheck" }
+gamedata = { path = "../gamedata" }
+meshopt = "0.7"
+png = "0.18"
+room = { path = "../room" }
+roomtool = { path = "../roomtool" }
+
+[dev-dependencies]
+story = { path = "../story" }

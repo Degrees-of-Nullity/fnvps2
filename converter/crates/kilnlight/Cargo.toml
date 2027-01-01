@@ -1,0 +1,16 @@
+[package]
+name = "kilnlight"
+description = "Kilnlight, the project's own small game about a pottery: its people, places and story, all made by code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+actor = { path = "../actor" }
+iso = { path = "../iso" }
+playcheck = { path = "../playcheck" }
+png = "0.18"
+room = { path = "../room" }
+roomtool = { path = "../roomtool" }
+story = { path = "../story" }

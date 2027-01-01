@@ -1,0 +1,19 @@
+[package]
+name = "corecheck"
+description = "Tests of the engine's platform-free C++ on the PC"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+film = { path = "../film" }
+iso = { path = "../iso" }
+kilnlight = { path = "../kilnlight" }
+pack = { path = "../pack" }
+room = { path = "../room" }
+roomtool = { path = "../roomtool" }
+ways = { path = "../ways" }
+
+[build-dependencies]
+cc = "1"

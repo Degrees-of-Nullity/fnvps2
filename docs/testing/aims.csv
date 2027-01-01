@@ -1,0 +1,16 @@
+technique,lines
+structure of the story's file (Alloy or a plain question),19 21 96 97 99
+"search through the story's states, dead ends",21 97 99 100 101
+traces against a TLA+ model,8 9 24 25 64 102 118
+bounded checking of small C++ functions,2 3 4 30 47 55 93
+Kani on the converter,30
+"static analysis (cl /analyze, clang-tidy)",
+"sanitizers and fuzzing",3 4 50 53 55 86 93
+pairs of options (PICT),
+relations between two runs,13 22 35 36 52 54 61 62 67 68 69 70 71 74 88 89 98 100 101 102 116
+laws watched while a game runs,25 34 42 47 69 73 85 97 101
+statistics of chance,61 89 98 116
+a bot that explores,5 16 43 45 76 84 92 97 113
+pictures against the original's models,12 23 39 75 104 105 110 112
+making a failing run small,
+"(no technique: somebody, or the story, cannot go on)",19 21 45 47 69 70 73 84 85 92 93 97 99 101 113

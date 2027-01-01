@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FNVPS2: điều bạn muốn và thứ cho thấy nó</title>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #fff; --ink: #1b222c; --muted: #5b6675; --line: #d9dfe8; --accent: #1d4ed8; --soft: #e8eefc;
+  --bad: #b91c1c; --bad-soft: #feecec; --half: #92400e; --half-soft: #fef3c7; --ok: #166534; --ok-soft: #dcfce7;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #11161d; --panel: #18202a; --ink: #e5ecf4; --muted: #9aa7b8; --line: #2b3746; --accent: #7db4fb; --soft: #1b2b42;
+  --bad: #fca5a5; --bad-soft: #3a1c1e; --half: #fcd34d; --half-soft: #3b2f13; --ok: #86efac; --ok-soft: #133122;
+} }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+header b { font-size: 17px; margin-right: 6px; }
+nav { display: flex; flex-wrap: wrap; gap: 6px; }
+nav a, select, input { font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; text-decoration: none; }
+nav a.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+input { flex: 1 1 220px; max-width: 380px; }
+main { max-width: 1180px; margin: 0 auto; padding: 18px 20px 60px; }
+h1 { font-size: 22px; line-height: 1.3; margin: 6px 0 10px; }
+h2 { font-size: 17px; margin: 26px 0 8px; }
+h3 { font-size: 15px; margin: 16px 0 6px; }
+p { margin: 6px 0 10px; max-width: 80ch; }
+a { color: var(--accent); }
+.no { white-space: nowrap; }
+.muted { color: var(--muted); font-size: 13px; }
+.chip { display: inline-block; font-size: 12px; line-height: 1.4; padding: 1px 8px; border-radius: 99px; background: var(--soft); color: var(--accent); white-space: nowrap; }
+.chip.bad { background: var(--bad-soft); color: var(--bad); } .chip.half { background: var(--half-soft); color: var(--half); } .chip.ok { background: var(--ok-soft); color: var(--ok); }
+.boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin: 14px 0; }
+.boxes a { display: block; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--bad); border-radius: 8px; padding: 8px 12px; text-decoration: none; color: var(--ink); font-size: 13px; }
+.boxes a.none { border-left-color: var(--ok); }
+.boxes b { display: block; font-size: 24px; line-height: 1.2; }
+table { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); }
+th { text-align: left; font-size: 13px; font-weight: 600; color: var(--muted); }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td:first-child { width: 40%; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 10px 0; }
+.law { border-top: 1px solid var(--line); padding: 10px 0; } .law:first-of-type { border-top: 0; }
+.tests { margin: 4px 0 0; font-size: 13px; line-height: 1.8; }
+.tests a, .many a { margin-right: 12px; overflow-wrap: anywhere; }
+.many { font-size: 14px; line-height: 1.8; }
+details { margin: 8px 0; } summary { cursor: pointer; }
+dl { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; margin: 8px 0; } dt { color: var(--muted); } dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 700px) {
+  main { padding: 12px 12px 40px; } dl { grid-template-columns: 1fr; gap: 0 0; } dd { margin-bottom: 8px; }
+  table, tbody, tr, td { display: block; border: 0; } thead { display: none; } tr { border-bottom: 1px solid var(--line); padding: 8px 0; } td, td:first-child { width: auto; padding: 2px 10px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <b>FNVPS2</b>
+  <nav id="nav"></nav>
+  <input id="search" type="search" placeholder="Tìm: xác ngã, REQ-09, 19.27, tên tệp" aria-label="Tìm">
+</header>
+<main id="view"></main>
+<script id="trace-data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById('trace-data').textContent);
+const N = Object.create(null), OUT = Object.create(null), IN = Object.create(null);
+D.nodes.forEach(n => { N[n.id] = n; });
+for (const [s, d, rel, sure] of D.edges) {
+  const a = D.nodes[s].id, b = D.nodes[d].id;
+  (OUT[a] ||= []).push({id: b, rel, sure}); (IN[b] ||= []).push({id: a, rel, sure});
+}
+const view = document.getElementById('view'), search = document.getElementById('search');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
+const key = id => id.slice(id.indexOf(':') + 1);
+const vi = (kind, id) => D.vi[kind + ' ' + key(id)];
+const uniq = a => [...new Set(a)];
+const ids = kind => D.nodes.filter(n => n.kind === kind).map(n => n.id);
+const byNumber = (a, b) => { const x = key(a).split('.'), y = key(b).split('.'); return x[0] - y[0] || (x[1] || 0) - (y[1] || 0); };
+
+const GAPS = [
+  ['wishes_lacking', 'điều bạn muốn còn thiếu một phần'],
+  ['laws_without_test', 'luật chưa có gì kiểm'],
+  ['laws_in_part', 'luật mới được kiểm một phần'],
+  ['tests_without_law', 'kiểm thử chưa nêu luật nào'],
+  ['sources_unreached', 'tệp mã chưa luật nào chạm tới'],
+  ['wishes_unaccepted', 'điều bạn chưa duyệt'],
+];
+const WORDS = {'By eye': 'Xem bằng mắt', 'Owner': 'Chỉ bạn nói được', 'Nothing yet': 'Còn thiếu'};
+const TEST_CAUSES = {
+  game: ['Trò chơi có làm, có kiểm thử, nhưng chưa luật nào nói ra', 'Đáng xem trước. Có thể thiếu một luật, hoặc luật đã có mà kiểm thử quên ghi số.'],
+  damage: ['Tệp hỏng bị từ chối', 'Mỗi dạng tệp có vài kiểm thử như vậy; ý chung nằm ở luật 6.'],
+  fault: ['Giữ cho một lỗi đã sửa không quay lại', 'Lý do của chúng là dòng lỗi trong bảng lỗi.'],
+  convert: ['Từng bước nhỏ của bộ chuyển đổi', 'Chúng kiểm một phép tính bên trong; người chơi không thấy trực tiếp.'],
+  tool: ['Công cụ làm việc của đội', 'Không thuộc về trò chơi.'],
+};
+const SOURCE_CAUSES = {
+  game: ['Mã của trò chơi', 'Đáng xem trước. Tệp bị sửa nhiều lần nhất đứng đầu.'],
+  beside: ['Mã của trò chơi, tệp đi đôi đã có luật', 'Thường là phần thân của một tệp khai báo đã được nối.'],
+  console: ['Chỉ chạy trên máy PS2', 'Kiểm thử trên máy tính không chạm tới được; PCSX2 cho thấy.'],
+  convert: ['Bộ chuyển đổi', 'Lấy dữ liệu từ bản game của bạn.'],
+  tool: ['Công cụ và chương trình thử', 'Không nằm trên đĩa.'],
+};
+const FIELDS = {path: 'Tệp', since: 'Từ', model_kind: 'Loại', lines: 'Số việc', date: 'Ngày', when: 'Quay lúc', folder: 'Thư mục', speed: 'Tốc độ', note: 'Xem gì', sha: 'Mã', state: 'Đã xử lý thế nào', meta_text: 'Ghi chú'};
+const RELS = {changed: 'sửa', built_from: 'làm từ', recorded_at: 'quay ở', recorded_on: 'quay trên', caught_by: 'giữ lỗi', evidenced_by: 'cho thấy', tested_by: 'kiểm', ignored_test: 'cần bản game', checks_law: 'nêu số luật'};
+
+function wishTitle(id) { return N[id].meta.vi || N[id].title; }
+function lawTitle(id) { return vi('law', id) || N[id].title; }
+function title(id) {
+  const n = N[id];
+  if (n.kind === 'wish') return key(id) + ' ' + wishTitle(id);
+  if (n.kind === 'law') return 'Luật ' + key(id) + ' ' + lawTitle(id);
+  if (n.kind === 'commit') return n.meta.short + ' ' + n.title;
+  if (n.kind === 'fault') return 'Lỗi ở dòng ' + n.meta.line + ': ' + n.title;
+  return n.title;
+}
+const link = (id, text) => `<a href="#${encodeURIComponent(id)}">${esc(text ?? title(id))}</a>`;
+function lawTests(id) {
+  const out = (OUT[id] || []).filter(e => ['tested_by', 'verified_by'].includes(e.rel)).map(e => e.id);
+  const said = (IN[id] || []).filter(e => e.rel === 'checks_law' && !N[e.id].meta.ignored).map(e => e.id);
+  return uniq([...out, ...said]);
+}
+const asleep = id => uniq([...(OUT[id] || []), ...(IN[id] || [])].filter(e => N[e.id].kind === 'test' && N[e.id].meta.ignored).map(e => e.id));
+function lawChip(id) {
+  const m = N[id].meta;
+  if (m.law_kind === 'undone' && asleep(id).length) return '<span class="chip bad">chỉ kiểm khi có bản game</span>';
+  if (m.law_kind === 'undone' || m.law_kind === 'assumed') return '<span class="chip bad">chưa có gì kiểm</span>';
+  if (m.not_asked) return '<span class="chip half">kiểm một phần</span>';
+  return `<span class="chip ok">${m.law_kind.startsWith('proved') ? 'có chứng minh' : 'có kiểm thử'}</span>`;
+}
+function lacks(id) {
+  const m = N[id].meta;
+  if (m.law_kind === 'undone' || m.law_kind === 'assumed') return 'Vì sao: ' + esc(vi('lacks', id) || m.status);
+  return m.not_asked ? 'Chưa hỏi: ' + esc(vi('lacks', id) || m.not_asked) : '';
+}
+const wishLaws = id => (OUT[id] || []).filter(e => e.rel === 'specified_by').map(e => e.id).sort(byNumber);
+const wishShown = id => (OUT[id] || []).filter(e => e.rel === 'evidenced_by').map(e => e.id);
+function wishWords(id) {
+  const w = N[id].meta.words || [];
+  if (!w.length) return [];
+  const own = vi('words', id);
+  return own ? [[w[0][0], own]] : w;
+}
+function plural(n, what) { return n ? `${n} ${what}` : ''; }
+
+function home(only) {
+  const all = ids('wish').filter(id => !only || !N[id].meta.accepted), heads = uniq(all.map(id => N[id].meta.section_vi || N[id].meta.section));
+  const yes = ids('wish').filter(id => N[id].meta.accepted).length;
+  let h = `<h1>${ids('wish').length} điều bạn muốn, ${yes ? yes + ' đã được bạn duyệt' : 'bạn chưa duyệt điều nào'}</h1>
+    <p>Bấm vào một điều để xem những gì phải đúng thì nó mới thành, và thứ gì cho thấy như vậy.${D.ownList ? ' Để duyệt, ghi <b>được</b> vào cột cuối của <code>reports/yeu-cau.md</code>.' : ''}</p>
+    <p class="muted"><b>Luật</b> là một câu nói điều lúc nào cũng phải đúng. <b>Kiểm thử</b> là chương trình nhỏ tự hỏi điều đó mỗi lần mã thay đổi. <b>Danh sách tự chơi</b> là những việc mà máy tự chơi từ đầu tới cuối.</p>` + boxes();
+  for (const s of heads) {
+    h += `<h2>${esc(s)}</h2><table><thead><tr><th>Bạn muốn</th><th>Có chưa</th><th>Cái gì cho thấy</th><th>Bạn duyệt</th></tr></thead><tbody>`;
+    for (const id of all.filter(i => (N[i].meta.section_vi || N[i].meta.section) === s)) {
+      const laws = wishLaws(id), bad = laws.filter(l => ['undone', 'assumed'].includes(N[l].meta.law_kind)).length, half = laws.filter(l => N[l].meta.not_asked).length;
+      const shown = wishShown(id), direct = shown.filter(i => N[i].kind === 'test').length;
+      const what = [plural(laws.length, 'luật'), plural(uniq([...laws.flatMap(lawTests), ...shown].filter(i => N[i].kind === 'test')).length, 'kiểm thử'), plural(shown.filter(i => N[i].kind === 'errands').length, 'danh sách tự chơi')].filter(Boolean).join(', ');
+      const words = wishWords(id).map(([k]) => k === 'Nothing yet' ? '<span class="chip bad">còn thiếu</span>' : `<span class="chip">${k === 'By eye' ? 'xem bằng mắt' : 'bạn nói'}</span>`).join(' ');
+      h += `<tr><td>${link(id, wishTitle(id))} <span class="muted no">${key(id)}</span></td><td>${esc(N[id].meta.vi_state || N[id].meta.status)}</td>
+        <td>${what || 'tài liệu, công cụ'} ${bad ? `<span class="chip bad">${bad} chưa kiểm</span>` : ''} ${half ? `<span class="chip half">${half} kiểm một phần</span>` : ''} ${words}</td>
+        <td>${N[id].meta.accepted ? '<span class="chip ok">được</span>' : esc(N[id].meta.accept_word || 'chưa')}</td></tr>`;
+    }
+    h += '</tbody></table>';
+  }
+  return h + `<p class="muted">Bản mã ${esc(D.head)}, lập lúc ${esc(D.stamp)}. ${D.films ? 'Có kèm danh sách phim của máy này.' : 'Không tìm thấy danh sách phim trên máy này.'} Trang này không cần mạng.</p>`;
+}
+function boxes() {
+  return '<div class="boxes">' + GAPS.map(([k, t]) => `<a class="${D.gaps[k].length ? '' : 'none'}" href="#${k === 'wishes_unaccepted' ? 'unaccepted' : 'gaps/' + k}"><b>${D.gaps[k].length}</b>${t}</a>`).join('') + '</div>';
+}
+function lawRow(id) {
+  const t = lawTests(id), s = asleep(id), first = t.slice(0, 4);
+  return `<div class="law">${lawChip(id)} ${link(id, lawTitle(id))} <span class="muted no">luật ${key(id)}</span>
+    ${lacks(id) ? `<div class="muted">${lacks(id)}</div>` : ''}
+    <div class="tests">${first.length ? 'Kiểm thử: ' + first.map(i => link(i, N[i].title)).join(' ') : ''}${t.length > 4 ? link(id, `và ${t.length - 4} nữa`) : ''}${s.length ? ` <span class="muted">Cần bản game mới chạy:</span> ` + s.map(i => link(i, N[i].title)).join(' ') : ''}</div></div>`;
+}
+function gapsPage(which) {
+  const g = D.gaps, near = p => (D.why.beside[p] || []).slice(0, 6);
+  let h = `<h1>Chỗ còn thiếu</h1>` + boxes();
+  const part = (k, head, body) => { if (!which || which === k) h += `<h2 id="${k}">${head}</h2>` + body; };
+  part('wishes_lacking', `Điều bạn muốn còn thiếu một phần (${g.wishes_lacking.length})`, '<div class="card">' + g.wishes_lacking.map(id =>
+    `<div class="law">${link(id, wishTitle(id))}<div class="muted">${wishWords(id).map(([k, w]) => (WORDS[k] || k) + ': ' + esc(w)).join('. ')}</div></div>`).join('') + '</div>');
+  part('laws_without_test', `Luật chưa có gì kiểm (${g.laws_without_test.length})`, '<div class="card">' + g.laws_without_test.sort(byNumber).map(lawRow).join('') + '</div>');
+  part('laws_in_part', `Luật mới được kiểm một phần (${g.laws_in_part.length})`, '<p>Luật nói nhiều hơn những gì kiểm thử của nó hỏi. Mỗi dòng ghi phần chưa hỏi.</p><div class="card">' + g.laws_in_part.sort(byNumber).map(lawRow).join('') + '</div>');
+  part('tests_without_law', `Kiểm thử chưa nêu luật nào (${g.tests_without_law.length})`, Object.entries(TEST_CAUSES).map(([c, [t, why]], i) => {
+    const files = {};
+    for (const id of D.why.tests[c]) (files[N[id].meta.path] ||= []).push(id);
+    const rows = Object.entries(files).sort((a, b) => near(a[0]).length - near(b[0]).length || b[1].length - a[1].length).map(([p, list]) =>
+      `<div class="law"><code>${esc(p.replace('converter/crates/', ''))}</code>${near(p).length ? ` <span class="muted">luật cạnh đó: ${near(p).map(l => link(l, key(l))).join(', ')}</span>` : ''}<div class="tests">${list.map(id => link(id, N[id].title)).join(' ')}</div></div>`);
+    const rest = rows.slice(5);
+    return `<details ${i ? '' : 'open'}><summary><b>${t} (${D.why.tests[c].length})</b> <span class="muted">${why}</span></summary><div class="card">${i ? rows.join('') : rows.slice(0, 5).join('') + (rest.length ? `<details><summary>${rest.length} tệp nữa</summary>${rest.join('')}</details>` : '')}</div></details>`;
+  }).join(''));
+  part('sources_unreached', `Tệp mã chưa luật nào chạm tới (${g.sources_unreached.length})`, Object.entries(SOURCE_CAUSES).map(([c, [t, why]], i) => {
+    const row = id => `<div>${link(id, key(id))} <span class="muted">${D.why.changed[id] ? 'sửa ' + D.why.changed[id] + ' lần' : ''}</span></div>`, list = D.why.sources[c], n = i ? 0 : 10;
+    return `<details ${i ? '' : 'open'}><summary><b>${t} (${list.length})</b> <span class="muted">${why}</span></summary><div class="card many">${(n ? list.slice(0, n) : list).map(row).join('')}${n && list.length > n ? `<details><summary>${list.length - n} tệp nữa</summary>${list.slice(n).map(row).join('')}</details>` : ''}</div></details>`;
+  }).join(''));
+  return h;
+}
+function kindPage(kind) {
+  const list = ids(kind);
+  if (kind === 'law') list.sort(byNumber);
+  if (kind === 'commit') list.sort((a, b) => N[b].meta.date.localeCompare(N[a].meta.date));
+  const row = id => kind === 'law' ? lawRow(id) : kind === 'film' ? `<div class="law">${link(id)} <span class="muted">${esc(N[id].meta.when)}</span><div class="muted">${esc(N[id].meta.note)}</div></div>` : `<div>${link(id, ['test', 'source', 'doc', 'format', 'model', 'errands'].includes(kind) ? (N[id].meta.path || '') + (kind === 'test' ? ' ' + N[id].title : '') : title(id))}</div>`;
+  return `<h1>${esc(D.kinds[kind])} (${list.length})</h1>${kind === 'law' ? '<p>Luật nào chưa có câu tiếng Việt thì hiện nguyên câu tiếng Anh trong <code>docs/invariants.md</code>.</p>' : ''}<div class="card many">${list.slice(0, 600).map(row).join('')}${list.length > 600 ? `<p class="muted">${list.length - 600} mục nữa: dùng ô tìm.</p>` : ''}</div>`;
+}
+function groups(list, sure) {
+  const by = {};
+  for (const e of list) if (!!e.sure === sure) (by[N[e.id].kind] ||= new Map()).set(e.id, e.rel);
+  return Object.entries(by).map(([k, m]) => {
+    const all = [...m], few = all.slice(0, 12), rest = all.slice(12), one = ([i, rel]) => `<div>${link(i)}${RELS[rel] ? ` <span class="muted">${RELS[rel]}</span>` : ''}</div>`;
+    return `<h3>${esc(D.kinds[k])} (${all.length})</h3><div class="many">${few.map(one).join('')}${rest.length ? `<details><summary>${rest.length} nữa</summary>${rest.map(one).join('')}</details>` : ''}</div>`;
+  }).join('');
+}
+function detail(id) {
+  const n = N[id], m = n.meta, near = [...(OUT[id] || []), ...(IN[id] || [])];
+  let h = '', used = new Set();
+  if (n.kind === 'wish') {
+    const laws = wishLaws(id), shown = wishShown(id);
+    used = new Set([...laws, ...shown]);
+    h = `<p class="muted">${esc(m.section_vi || m.section)}, ${key(id)}</p><h1>${esc(wishTitle(id))}</h1><div class="card"><dl>
+      <dt>Có chưa</dt><dd>${esc(m.vi_state || m.status)}</dd><dt>Bạn duyệt</dt><dd>${m.accepted ? '<span class="chip ok">được</span>' : esc(m.accept_word || 'chưa')}</dd>
+      ${wishWords(id).map(([k, w]) => `<dt>${WORDS[k] || k}</dt><dd>${esc(w)}</dd>`).join('')}</dl></div>
+      <h2>Phải đúng thì điều này mới thành (${laws.length} luật)</h2>` + (laws.length ? `<div class="card">${laws.map(lawRow).join('')}</div>` : '<p>Không luật nào giữ được điều này. Thứ cho thấy nó nằm ở trên và ở dưới.</p>')
+      + (shown.length ? `<h2>Thứ khác cho thấy điều này</h2><div class="card">${groups(shown.map(i => ({id: i, rel: '', sure: 1})), true)}</div>` : '');
+  } else if (n.kind === 'law') {
+    const wishes = (IN[id] || []).filter(e => e.rel === 'specified_by').map(e => e.id), t = lawTests(id), s = asleep(id);
+    used = new Set([...wishes, ...t, ...s]);
+    h = `<p class="muted">Luật ${key(id)}</p><h1>${esc(lawTitle(id))}</h1><div class="card">${lawChip(id)} ${lacks(id)}
+      ${vi('law', id) ? `<p class="muted">Nguyên văn: ${esc(n.title)}</p>` : ''}<p class="muted">Ghi trong bảng luật: ${esc(m.status.replace(/\s*Test:.*$/, ''))}</p></div>`
+      + (wishes.length ? `<h2>Cần cho điều bạn muốn</h2><div class="card many">${wishes.map(i => `<div>${link(i, wishTitle(i))}</div>`).join('')}</div>` : '')
+      + `<h2>Kiểm thử hỏi điều này (${t.length})</h2><div class="card many">${t.map(i => `<div>${link(i, N[i].title)} <span class="muted">${esc(N[i].meta.path)}</span></div>`).join('') || 'Chưa có.'}${s.length ? '<h3>Cần bản game mới chạy</h3>' + s.map(i => `<div>${link(i, N[i].title)}</div>`).join('') : ''}</div>`;
+  } else {
+    h = `<p class="muted">${esc(D.kinds[n.kind])}</p><h1>${esc(n.title)}</h1><div class="card"><dl>${Object.entries(FIELDS).filter(([k]) => m[k]).map(([k, t]) => `<dt>${t}</dt><dd>${esc(m[k])}${k === 'path' && m.line ? ', dòng ' + m.line : ''}</dd>`).join('')}${m.ignored ? '<dt>Khi nào chạy</dt><dd>chỉ khi có bản game</dd>' : ''}</dl></div>`;
+  }
+  const rest = near.filter(e => !used.has(e.id)), sure = groups(rest, true), perhaps = groups(rest, false);
+  if (sure) h += `<h2>Nối với</h2><div class="card">${sure}</div>`;
+  if (perhaps) h += `<details><summary><b>Có thể liên quan</b> <span class="muted">chỉ vì trùng tên hàm, không tính là bằng chứng</span></summary><div class="card">${perhaps}</div></details>`;
+  if (!near.length) h += '<p>Chưa nối với gì.</p>';
+  return h;
+}
+function found(q) {
+  q = q.toLowerCase();
+  const hit = D.nodes.filter(n => (title(n.id) + ' ' + n.id + ' ' + (n.kind === 'commit' ? n.meta.sha : n.title)).toLowerCase().includes(q)).map(n => n.id);
+  const order = Object.keys(D.kinds), by = k => hit.filter(i => N[i].kind === k);
+  return `<h1>Tìm thấy ${hit.length} mục</h1>` + order.filter(k => by(k).length).map(k => `<h2>${esc(D.kinds[k])} (${by(k).length})</h2><div class="card many">${by(k).slice(0, 40).map(i => `<div>${link(i)}</div>`).join('')}${by(k).length > 40 ? `<p class="muted">${by(k).length - 40} nữa: gõ thêm chữ.</p>` : ''}</div>`).join('');
+}
+function show() {
+  const at = decodeURIComponent(location.hash.slice(1)), kind = at.startsWith('kind/') ? at.slice(5) : '';
+  document.getElementById('nav').innerHTML = [['', 'Điều bạn muốn'], ['gaps', 'Chỗ còn thiếu'], ['kind/law', 'Luật']].map(([h, t]) => `<a href="#${h}" class="${at === h || (h === 'gaps' && at.startsWith('gaps')) ? 'on' : ''}">${t}</a>`).join('')
+    + `<select aria-label="Xem loại khác"><option value="">Loại khác</option>${Object.keys(D.kinds).filter(k => !['wish', 'law'].includes(k) && ids(k).length).map(k => `<option value="${k}" ${k === kind ? 'selected' : ''}>${esc(D.kinds[k])} (${ids(k).length})</option>`).join('')}</select>`;
+  document.querySelector('nav select').onchange = e => { if (e.target.value) location.hash = 'kind/' + e.target.value; };
+  view.innerHTML = search.value.trim().length > 1 ? found(search.value.trim()) : N[at] ? detail(at) : at.startsWith('gaps') ? gapsPage(at.slice(5)) : D.kinds[kind] ? kindPage(kind) : home(at === 'unaccepted');
+  window.scrollTo(0, 0);
+}
+search.oninput = show;
+window.onhashchange = () => { search.value = ''; show(); };
+show();
+</script>
+</body>
+</html>

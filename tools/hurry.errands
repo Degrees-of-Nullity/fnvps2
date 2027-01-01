@@ -1,0 +1,21 @@
+# The opening for somebody in a hurry: CROSS and START once too often wherever a page comes or goes (law 9.10). It must end as opening.errands does.
+#   playcheck <folder made with --files> tools/hurry.errands
+
+hurry 1
+
+# The doctor's house: name, looks, attributes, the questions on the couch, skills, traits, goodbye.
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# Out of the house, over the land and into the saloon, to somebody there, by the walking maps (format/ways.md).
+use 00104E85
+stage 0010A214 10

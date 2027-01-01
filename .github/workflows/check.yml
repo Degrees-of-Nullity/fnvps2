@@ -1,0 +1,46 @@
+# What GitHub asks of every change: the tests that need neither the game nor an emulator, and that the engine builds.
+# The longer checks run on the author's PC: docs/quality.md.
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pc:
+    name: PC program and tests
+    runs-on: windows-latest
+    timeout-minutes: 240 # a machine with few cores; no run there has been timed yet
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true # NVForever
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Tests
+        run: cargo test --release --workspace --no-fail-fast
+      - name: Documents, borders between the parts, and the scripts
+        if: ${{ !cancelled() }}
+        run: python tools/check.py full "only=test_|modules|drive paths|has its test|names what shows|ruff"
+
+  engine:
+    name: Engine for the PlayStation 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - name: ps2dev v2.0.0
+        run: |
+          sudo apt-get update && sudo apt-get install -y libgmp10 libisl23 libmpc3 libmpfr6
+          curl -fsSLo ps2dev.tar.gz https://github.com/ps2dev/ps2dev/releases/download/v2.0.0/ps2dev-ubuntu-latest.tar.gz
+          echo "c8e5dedccf62084d476894e88cd0451b57f1ed288e741eb3c1263010aaffc028  ps2dev.tar.gz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/unpacked" && tar -xzf ps2dev.tar.gz -C "$RUNNER_TEMP/unpacked"
+          found=$(find "$RUNNER_TEMP/unpacked" -type d -path "*/ee/bin" -print -quit)
+          echo "PS2DEV=${found%/ee/bin}" >> "$GITHUB_ENV"
+      - name: Build
+        run: . tools/ps2env.sh && make -j4 -C runtime

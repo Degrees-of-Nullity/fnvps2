@@ -1,0 +1,14 @@
+[package]
+name = "film"
+description = "Converts the opening Bink film into the engine's FILM v1 container (MPEG-2 I-frame or still cuts, stereo SPU2 ADPCM)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["bik"]
+bik = ["dep:infinitier_bik_decoder"]
+
+[dependencies]
+infinitier_bik_decoder = { version = "=0.0.14", optional = true }

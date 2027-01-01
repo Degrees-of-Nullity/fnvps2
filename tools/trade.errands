@@ -1,0 +1,28 @@
+# Buys and sells with the two people of the opening who trade (docs/belongings.md, 2). By the numbers of the game's own records, see opening.errands.
+
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# With the doctor: one of the things that lie about is sold, and one of his bought.
+use 001062BF
+use 001062C0
+use 00104C0F
+answer 000B7615
+sell 0001B01F 2
+buy 0002210C 1
+
+# In the shop, for the money that is left: rounds, some of them sold again.
+use 00104C79
+answer 00104C2F
+buy 0007EA27 5
+sell 0007EA27 2
+wait 20

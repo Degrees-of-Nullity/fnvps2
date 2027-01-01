@@ -1,0 +1,25 @@
+/target/
+/reports/
+/build/
+__pycache__/
+# Never commit game data, converted data, disc images or console firmware.
+*.esm
+*.esp
+*.bsa
+*.nif
+*.kf
+*.dds
+*.ogg
+*.wav
+*.mp3
+*.lip
+*.bik
+*.fos
+*.iso
+*.bin
+*.exe
+*.elf
+*.room
+*.actor
+*.orig
+*.rej

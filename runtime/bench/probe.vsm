@@ -1,0 +1,347 @@
+; Asks VU1 how late its results are (runtime/bench/answer.cpp). Made by hand from three patterns: set the old value and
+; let it settle, start the new one, and read after 1, 2, 3 ... pairs. What was read goes to memory from quadword 960 on.
+; Loaded at pair 512. VF01 = 2 2 2 2, VF02 = 4 4 4 4 from quadwords 958 and 959. Nothing here changes what world.vsm uses.
+
+        .vu
+        .align 4
+        .global Probe_CodeStart
+        .global Probe_CodeEnd
+        .global Probe_Chain
+        .global Probe_Free
+        .global Probe_Load
+Probe_CodeStart:
+        NOP                             lq          VF01,958(VI00)  
+        NOP                             lq          VF02,959(VI00)  
+        NOP                             iaddiu      VI10,VI00,15    
+        NOP                             div         Q,VF00w,VF01x   ; Q after 1: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,960(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 2: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 1
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,961(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 3: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 2
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,962(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 4: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 3
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,963(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 5: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 4
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,964(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 6: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 5
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,965(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 7: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 6
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,966(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 8: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,967(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 9: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 8
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,968(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 10: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 9
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,969(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 11: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 10
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,970(VI00)  
+        NOP                             div         Q,VF00w,VF01x   ; Q after 12: the old one is 1/2
+        NOP                             waitq                       
+        NOP                             div         Q,VF00w,VF02x   ; the new one 1/4
+        .rept 11
+        NOP                             NOP                         
+        .endr
+        addq.x      VF03,VF00,Q         NOP                         
+        NOP                             waitq                       
+        NOP                             sq          VF03,971(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 1: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,972(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 2: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 1
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,973(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 3: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 2
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,974(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 4: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 3
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,975(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 5: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 4
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,976(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 6: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 5
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,977(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 7: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 6
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,978(VI00)  
+        add         VF04,VF01,VF02      NOP                         ; MAC flags after 8: the old ones say not zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        sub         VF04,VF01,VF01      NOP                         ; the new ones zero
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             fmand       VI01,VI10       
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,979(VI00)  
+        NOP                             fcset       0               ; clip flags after 1: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,980(VI00)  
+        NOP                             fcset       0               ; clip flags after 2: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 1
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,981(VI00)  
+        NOP                             fcset       0               ; clip flags after 3: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 2
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,982(VI00)  
+        NOP                             fcset       0               ; clip flags after 4: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 3
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,983(VI00)  
+        NOP                             fcset       0               ; clip flags after 5: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 4
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,984(VI00)  
+        NOP                             fcset       0               ; clip flags after 6: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 5
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,985(VI00)  
+        NOP                             fcset       0               ; clip flags after 7: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 6
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,986(VI00)  
+        NOP                             fcset       0               ; clip flags after 8: the old ones say inside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        clipw.xyz   VF01xyz,VF00w       NOP                         ; the new ones outside
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             fcget       VI01            
+        .rept 7
+        NOP                             NOP                         
+        .endr
+        NOP                             isw.x       VI01,987(VI00)  
+        NOP[E]                          NOP                         
+        NOP                             NOP                         
+Probe_Chain:            ; each sum needs the one before
+        .rept 64
+        add         VF05,VF05,VF01      NOP                         
+        add         VF05,VF05,VF01      NOP                         
+        .endr
+        NOP[E]                          NOP                         
+        NOP                             NOP                         
+Probe_Free:             ; no sum needs another
+        .rept 64
+        add         VF05,VF06,VF01      NOP                         
+        add         VF05,VF06,VF01      NOP                         
+        .endr
+        NOP[E]                          NOP                         
+        NOP                             NOP                         
+Probe_Load:             ; each sum needs the load before it
+        .rept 64
+        NOP                             lq          VF07,958(VI00)  
+        add         VF05,VF07,VF01      NOP                         
+        .endr
+        NOP[E]                          NOP                         
+        NOP                             NOP                         
+        .align 4
+Probe_CodeEnd:

@@ -1,0 +1,45 @@
+# Takes things that lie about, which are part of a room's or a piece of land's picture (docs/belongings.md, 1), leaves, and comes back.
+# By the numbers of the game's own records, see opening.errands.
+
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# In the doctor's house and in the saloon.
+use 001062BF
+use 001062C0
+put 00105C96
+use 00105C96
+use 00105C65
+put 00107D7A
+use 00107D7A
+put 0016B87C
+use 0016B87C
+
+# Outdoors: in three squares, the first two seen from afar before.
+put 0017B412
+use 0017B412
+put 0017B413
+use 0017B413
+put 00171CB6
+use 00171CB6
+put 00171CC3
+use 00171CC3
+
+# Everywhere once more: nothing of it is there again.
+put 0017B412
+wait 40
+put 0017B413
+wait 40
+put 00107D7A
+wait 20
+put 001062BF
+wait 20

@@ -1,0 +1,29 @@
+# The fuzz targets for our Rust readers: fuzz/run.py builds them, with the ordinary compiler. A workspace of its own, so that nothing else is compiled with a fuzzer in it.
+[workspace]
+
+[package]
+name = "fuzzed"
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+iso = { path = "../../converter/crates/iso" }
+lewton = "0.10"
+libfuzzer-sys = "=0.4.13"
+pack = { path = "../../converter/crates/pack" }
+symphonia = { version = "0.5", default-features = false, features = ["mp3"] }
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+debug = 1
+debug-assertions = true
+overflow-checks = true
+codegen-units = 1
+
+# As in the converter. Its demuxer takes the silence at both ends from the length that the file says, and goes below 0 when that is less: 2^64 then, and nothing is taken off.
+[profile.release.package.symphonia-bundle-mp3]
+overflow-checks = false

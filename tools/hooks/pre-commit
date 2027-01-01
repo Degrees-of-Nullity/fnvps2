@@ -1,0 +1,12 @@
+#!/bin/sh
+# Refuses a join into `joined` unless `tools/check.py full` held for exactly these sources: docs/quality.md. Switched on for all copies by
+# `python tools/check.py guard`. On every other branch, and for a commit that joins nothing, it ends after reading one line.
+folder=${GIT_DIR:-$(git rev-parse --git-dir)}
+read -r head < "$folder/HEAD"
+[ "$head" = "ref: refs/heads/joined" ] || exit 0
+[ "$1" = merge ] || [ -f "$folder/MERGE_HEAD" ] || exit 0
+tree=$(git write-tree) || exit 1
+[ -f "$(git rev-parse --git-common-dir)/checked/$tree" ] && exit 0
+echo "REFUSED: nothing says that \`python tools/check.py full\` held for these sources (tree $tree)." >&2
+echo "Run it in this copy as it is now, then commit. If it did hold: something was changed since, or is not added yet." >&2
+exit 1

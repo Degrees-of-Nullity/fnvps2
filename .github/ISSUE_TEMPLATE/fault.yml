@@ -1,0 +1,49 @@
+name: Something is wrong
+description: The program does not make a disc, or the game does something it should not
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Many things are known to be missing: see [docs/release.md](https://github.com/Degrees-of-Nullity/fnvps2/blob/main/docs/release.md#what-is-not-there-or-not-right-yet).
+        If the disc cannot be made, [docs/troubleshooting.md](https://github.com/Degrees-of-Nullity/fnvps2/blob/main/docs/troubleshooting.md) may help sooner than we can.
+
+        **Do not attach the disc image, files of the game or a BIOS.**
+  - type: input
+    id: version
+    attributes:
+      label: Version of FNVPS2
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - In the program on the PC, while it makes the disc
+        - In the game, in PCSX2
+        - In the game, on a real console
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, and what happened?
+      description: In the game, say also where you were and what you were doing. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: words
+    attributes:
+      label: What did the program or the screen say?
+      description: Copy the text if there is any. Take out your name if a path has it.
+  - type: input
+    id: copy
+    attributes:
+      label: Your copy of the game
+      placeholder: Steam, English, no mods
+  - type: input
+    id: system
+    attributes:
+      label: Your PC, and the version of PCSX2
+      placeholder: Windows 11, 16 GB of memory, PCSX2 2.8

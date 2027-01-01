@@ -1,0 +1,12 @@
+[package]
+name = "room"
+description = "PS2 room file: format, mesh reduction and palette conversion. Knows nothing about any game."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rayon = "1"
+meshopt = "0.7"
+num-traits = { version = "0.2", default-features = false, features = ["std"] } # not used here: meshopt has it with fewer features than the tests of `gamedata`, see there

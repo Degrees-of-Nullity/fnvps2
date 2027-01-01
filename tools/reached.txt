@@ -1,0 +1,9 @@
+# What the tests of the engine show of its conditions: part, kind, shown, of all. `check.py full` fails when a share is lower; `check.py unrun` writes this file.
+core branches 3672 3906
+core mcdc 908 1053
+play branches 6950 8108
+play mcdc 1333 1996
+story branches 3322 3808
+story mcdc 639 908
+story/run.cpp branches 1753 1906
+story/run.cpp mcdc 325 394

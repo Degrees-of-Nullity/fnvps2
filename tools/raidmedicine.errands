@@ -1,0 +1,108 @@
+# The other side of the fight for the town: the same way as tools/town.errands up to the quarrel, then with the six, until all four who defend the town are dead.
+# Sticks and buttons only, no `put`. As raid.errands, by somebody who knows Medicine: the doctor gives what helps against wounds too.
+
+skill 4 # Medicine
+skill 10 # Speech
+
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 30
+go 0011E660
+wait 10
+go 00104E85
+answer 0010A1E1
+stage 0010A214 10
+wait 20
+go 0010A206
+stage 0010A214 20
+wait 30
+hit 0010A202
+hit 0010A203
+hit 0010A204
+stage 0010A214 25
+go 0010A200
+stage 0010A214 30
+stage 0010A214 35
+go 0010A1FF
+stage 0010A214 40
+kill 0010A1FD
+kill 0010A1FE
+stage 0010A214 50
+use 00104E85
+go 0010A1FC
+kill 0010A20F
+kill 0010A210
+kill 0010ABB0
+go 0010B3DE
+kill 0010A211
+kill 0010A212
+kill 0010A213
+goal 0010A214 60
+go 00104E85
+use 00104E85
+stage 0015D912 10
+wait 20
+go 0010A1FF
+go 0015D982
+use 0015D982
+go 0010A206
+go 0015D981
+use 0015D981
+go 0010B3A8
+wait 100
+goal 0015D912 20
+go 0010A206
+go 0010A200
+go 00104E85
+use 00104E85
+goal 0015D912 30
+use 000CDB95
+answer 0013B2C2
+goal 0015D912 40
+wait 20
+go 0010A200
+go 0010A206
+go 00104C6D
+use 00104C6D
+wait 40
+# in that talk she tells what the quarrel was about
+stage 00104EAE 5
+# the one who quarrelled: why not help them, then
+use 00104C68
+answer 0010656D
+answer 0015EC52
+answer 00106A74
+stage 0015EC5B 10
+# the one who hides in the filling station
+kill 00104C7D
+goal 0015EC5B 10
+use 00104C68
+answer 0015ED41
+stage 0015EC5B 30
+# who sells arms three of the six when one talks well: Speech from 25, which this player has
+use 00104C79
+answer 0015ED49
+answer 0015ED47
+# the doctor gives what helps against wounds to who has Medicine from 25
+use 00104C0F
+answer 0015ED45
+answer 0015ED43
+use 00104C68
+answer 0015EF96
+goal 0015EC5B 45
+answer 0015ED42
+stage 0015EC5B 70
+kill 00104E85
+kill 00104C80
+kill 00104C6D
+kill 00104C0F
+stage 0015EC5B 100
+wait 50

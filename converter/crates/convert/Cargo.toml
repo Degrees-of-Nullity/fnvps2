@@ -1,0 +1,20 @@
+[package]
+name = "convert"
+description = "Turns one interior cell of the player's own game install into a PS2 room, on the player's PC. Only reads the install."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "fnvroom"
+path = "src/main.rs"
+
+[dependencies]
+gamedata = { path = "../gamedata", default-features = false }
+rayon = "1"
+room = { path = "../room" }
+
+[dev-dependencies]
+playcheck = { path = "../playcheck" }
+story = { path = "../story" }

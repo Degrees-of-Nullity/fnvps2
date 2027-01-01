@@ -1,0 +1,21 @@
+# What the scripted player does at the opening (runtime/play/bot.h), by the numbers of the game's own records.
+#   playcheck <folder made with --files> tools/opening.errands
+#   fnvps2 opening <out.iso> --errands tools/opening.errands, then tools/playthrough.py <out.iso>
+# It answers, names and chooses by itself. A number of a stage or goal is waited for.
+
+# The doctor's house: name, looks, attributes, the questions on the couch, skills, traits, goodbye.
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# Out of the house, over the land and into the saloon, to somebody there, by the walking maps (format/ways.md).
+use 00104E85
+stage 0010A214 10

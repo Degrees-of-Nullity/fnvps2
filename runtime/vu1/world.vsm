@@ -1,0 +1,1294 @@
+; Transforms one batch of lit, textured triangles and sends it to the GS.
+;
+; Constants (quadwords)          Batch, from TOP
+;   0-3  matrix columns            0        GIF tag, NLOOP = number of vertices, a multiple of 3
+;   4    screen scale              1-72     positions   x y z -
+;   5    screen offset             73-144   texture     u v - -
+;   6    haze constants 255 0 16 0  145-216  colour      r g b a (integers)
+;   7    tint r g b 1              218-434  output: GIF tag, then ST RGBAQ XYZ2 per vertex
+;
+; The clip volume is the GS's whole drawing area (4096 x 4096), not the screen. A triangle that
+; leaves it or crosses the near plane is dropped whole, not cut.
+;
+; Colours are multiplied by the tint, for things that move. The product must stay below 256.
+; A tint of exactly 1 1 1 takes the loop that copies the colours.
+;
+; For people the program starts at people_start (PEOPLE_PROGRAM in core/skin.h): the fourth number of a position is
+; then the light on it, 0 to 1, and the colour is multiplied by that too. Their loop is "tinted" and three pairs more.
+;
+; For what lies in files as packets (core/writer.h) it starts at packed_start (PACKED_PROGRAM there). Places and u v are then whole
+; numbers and there is one quadword more at the front, so that everything after it lies one farther:
+;   0 GIF tag    1 - - whole step    2-73 positions    74-145 texture    146-217 colour    218-434 output
+; "step" is what 1 means in a place; the matrix is multiplied by it. "whole" is how many steps of u v a whole picture has: it
+; stands where the other programs have their 1, and the GS divides by it. packed and packed_tinted are white and tinted
+; with six itof0 more.
+;
+; Each round of a loop finishes one triangle and starts the next one: "clip 1" is for vertex 1 of
+; the triangle being finished, "transform 1+" for the next one. The last round starts a triangle
+; that is not there and stores nothing of it. Nothing here waits: Q and the flags are read by
+; counting cycles, so moving a line can break it. tools/test_world_vsm.py checks every distance;
+; docs/vu1.md explains the schedule.
+;
+; VF01-07 constants. For vertex 0 1 2 of a triangle: VF08-10 position, VF11-13 transformed,
+; VF14-16 u v 1, VF17-19 the same / w, VF20-22 screen position, VF23-25 colour.
+; VF26 and VF27 are used once, before the loops. VF28-30 tint x light, for people.
+;
+; "tint - 1" stands where nothing else sets the MAC flags for the next two pairs, so that FMAND is right whether the
+; flags take 3, 4 or 5 cycles. Which it is on a console nobody has measured (docs/vu1.md).
+; VI02 output - 218, VI03 input, VI07 end of input, VI08 what to kick.
+
+        .vu
+        .align 4
+        .global World_CodeStart
+        .global World_CodeEnd
+World_CodeStart:
+        minix.w     VF20,VF00,VF00x     lq          VF07,7(VI00)            ;  0  w = 0 | tint
+        maxw.z      VF16,VF00,VF00w     xtop        VI02                    ;  1  uv z = 1 2 | -
+        minix.w     VF21,VF00,VF00x     lq          VF08,1(VI02)            ;  2  w = 0 | load position 0
+        maxw.z      VF14,VF00,VF00w     lq          VF01,0(VI00)            ;  3  uv z = 1 0 | matrix 0
+        subw        VF27,VF07,VF00w     lq          VF02,1(VI00)            ;  4  tint - 1 | matrix 1
+        maxw.z      VF15,VF00,VF00w     lq          VF03,2(VI00)            ;  5  uv z = 1 1 | matrix 2
+        NOP                             lq          VF04,3(VI00)            ;  6  - | matrix 3
+        mulax       ACC,VF01,VF08x      iaddiu      VI10,VI00,15            ;  7  transform 0 | tint white?
+        madday      ACC,VF02,VF08y      lq          VF09,2(VI02)            ;  8  transform 0 | load position 1
+        maddaz      ACC,VF03,VF08z      fmand       VI01,VI10               ;  9  transform 0 | tint white?
+        maddw       VF11,VF04,VF00w     lq          VF26,0(VI02)            ; 10  transform 0 | GIF tag
+        NOP                             lq          VF06,5(VI00)            ; 11  - | offset
+        NOP                             iaddiu      VI09,VI00,0x7fff        ; 12  - | count
+        mulax       ACC,VF01,VF09x      lq          VF10,3(VI02)            ; 13  transform 1 | load position 2
+        madday      ACC,VF02,VF09y      div         Q,VF00w,VF11w           ; 14  transform 1 | 1 / w 0
+        maddaz      ACC,VF03,VF09z      iaddiu      VI03,VI02,0             ; 15  transform 1 | input
+        maddw       VF12,VF04,VF00w     sq          VF26,218(VI02)          ; 16  transform 1 | GIF tag
+        mulax       ACC,VF01,VF10x      ilw.x       VI07,0(VI02)            ; 17  transform 2 | count
+        madday      ACC,VF02,VF10y      lq.xy       VF14,73(VI03)           ; 18  transform 2 | load uv 0
+        maddaz      ACC,VF03,VF10z      iaddiu      VI08,VI02,218           ; 19  transform 2 | what to kick
+        maddw       VF13,VF04,VF00w     lq          VF05,4(VI00)            ; 20  transform 2 | scale
+        NOP                             iand        VI07,VI07,VI09          ; 21  - | count
+        mulq.xyz    VF17,VF14,Q         div         Q,VF00w,VF12w           ; 22  uv / w 0 | 1 / w 1
+        mulq.xyz    VF20,VF11,Q         iadd        VI07,VI07,VI03          ; 23  position / w 0 | end of input
+        NOP                             NOP                                 ; 24  - | -
+        NOP                             ibne        VI01,VI10,tinted        ; 25  - | tint white?
+        NOP                             NOP                                 ; 26  - | -
+white:
+        clipw.xyz   VF11xyz,VF11w       lq          VF08,4(VI03)        ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  1  clip 1 | load colour 0
+        clipw.xyz   VF13xyz,VF13w       lq          VF09,5(VI03)        ;  2  clip 2 | load position 1+
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  3  position / w 1 | 1 / w 2
+        mulax       ACC,VF01,VF08x      lq.xy       VF14,76(VI03)       ;  4  transform 0+ | load uv 0+
+        madday      ACC,VF02,VF08y      lq.xy       VF15,74(VI03)       ;  5  transform 0+ | load uv 1
+        maddaz      ACC,VF03,VF08z      lq          VF25,147(VI03)      ;  6  transform 0+ | load colour 2
+        maddw       VF11,VF04,VF00w     iaddiu      VI02,VI02,9         ;  7  transform 0+ | next output
+        mulaw.xyz   ACC,VF06,VF00w      fcand       VI01,0x3ffff        ;  8  screen offset | drop?
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  9  uv / w 1 | load uv 2
+        madd.xyz    VF20,VF20,VF05      sq.xyz      VF17,210(VI02)      ; 10  to screen 0 | store uv 0
+        mulq.xyz    VF22,VF13,Q         div         Q,VF00w,VF11w       ; 11  position / w 2 | 1 / w 0+
+        madd.xyz    VF21,VF21,VF05      lq          VF24,146(VI03)      ; 12  to screen 1 | load colour 1
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,213(VI02)      ; 13  uv / w 2 | store uv 1
+        ftoi4.xyz   VF20,VF20           iaddiu      VI03,VI03,3         ; 14  to integer 0 | next input
+        madd.xyz    VF22,VF22,VF05      lq          VF10,3(VI03)        ; 15  to screen 2 | load position 2+
+        mulax       ACC,VF01,VF09x      sq          VF24,214(VI02)      ; 16  transform 1+ | store colour 1
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,216(VI02)      ; 17  transform 1+ | store uv 2
+        maddaz      ACC,VF03,VF09z      sq          VF20,212(VI02)      ; 18  transform 1+ | store position 0
+        maddw       VF12,VF04,VF00w     iaddiu      VI01,VI01,0x7fff    ; 19  transform 1+ | drop?
+        ftoi4.xyz   VF22,VF22           isw.w       VI01,218(VI02)      ; 20  to integer 2 | drop?
+        ftoi4.xyz   VF21,VF21           sq          VF23,211(VI02)      ; 21  to integer 1 | store colour 0
+        mulax       ACC,VF01,VF10x      sq          VF25,217(VI02)      ; 22  transform 2+ | store colour 2
+        madday      ACC,VF02,VF10y      div         Q,VF00w,VF12w       ; 23  transform 2+ | 1 / w 1+
+        maddaz      ACC,VF03,VF10z      sq.xyz      VF22,218(VI02)      ; 24  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     sq          VF21,215(VI02)      ; 25  transform 2+ | store position 1
+        mulq.xyz    VF20,VF11,Q         ibne        VI03,VI07,white     ; 26  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 27  uv / w 0+ | -
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+tinted:
+        mulaw.xyz   ACC,VF06,VF00w      lq          VF25,147(VI03)      ;  0  screen offset | load colour 2
+        clipw.xyz   VF11xyz,VF11w       lq.xy       VF15,74(VI03)       ;  1  clip 0 | load uv 1
+        clipw.xyz   VF13xyz,VF13w       lq          VF24,146(VI03)      ;  2  clip 2 | load colour 1
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  3  clip 1 | load colour 0
+        itof0       VF25,VF25           NOP                             ;  4  colour to float 2 | -
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  5  position / w 1 | 1 / w 2
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  6  uv / w 1 | load uv 2
+        itof0       VF23,VF23           lq          VF08,4(VI03)        ;  7  colour to float 0 | load position 0+
+        mul.xyz     VF25,VF25,VF07      sq.xyz      VF17,219(VI02)      ;  8  colour x tint 2 | store uv 0
+        madd.xyz    VF21,VF21,VF05      fcand       VI01,0x3ffff        ;  9  to screen 1 | drop?
+        itof0       VF24,VF24           iaddiu      VI01,VI01,0x7fff    ; 10  colour to float 1 | drop?
+        mul.xyz     VF23,VF23,VF07      lq          VF09,5(VI03)        ; 11  colour x tint 0 | load position 1+
+        madd.xyz    VF20,VF20,VF05      NOP                             ; 12  to screen 0 | -
+        mulq.xyz    VF22,VF13,Q         isw.w       VI01,227(VI02)      ; 13  position / w 2 | drop?
+        ftoi0       VF25,VF25           NOP                             ; 14  colour to integer 2 | -
+        mul.xyz     VF24,VF24,VF07      lq          VF10,6(VI03)        ; 15  colour x tint 1 | load position 2+
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,222(VI02)      ; 16  uv / w 2 | store uv 1
+        madd.xyz    VF22,VF22,VF05      iaddiu      VI03,VI03,3         ; 17  to screen 2 | next input
+        mulax       ACC,VF01,VF08x      NOP                             ; 18  transform 0+ | -
+        madday      ACC,VF02,VF08y      NOP                             ; 19  transform 0+ | -
+        maddaz      ACC,VF03,VF08z      lq.xy       VF14,73(VI03)       ; 20  transform 0+ | load uv 0+
+        maddw       VF11,VF04,VF00w     sq          VF25,226(VI02)      ; 21  transform 0+ | store colour 2
+        mulax       ACC,VF01,VF09x      NOP                             ; 22  transform 1+ | -
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,225(VI02)      ; 23  transform 1+ | store uv 2
+        ftoi4.xyz   VF20,VF20           NOP                             ; 24  to integer 0 | -
+        maddaz      ACC,VF03,VF09z      div         Q,VF00w,VF11w       ; 25  transform 1+ | 1 / w 0+
+        ftoi4.xyz   VF21,VF21           NOP                             ; 26  to integer 1 | -
+        ftoi0       VF23,VF23           iaddiu      VI02,VI02,9         ; 27  colour to integer 0 | next output
+        ftoi0       VF24,VF24           sq          VF20,212(VI02)      ; 28  colour to integer 1 | store position 0
+        ftoi4.xyz   VF22,VF22           NOP                             ; 29  to integer 2 | -
+        maddw       VF12,VF04,VF00w     sq          VF21,215(VI02)      ; 30  transform 1+ | store position 1
+        mulax       ACC,VF01,VF10x      sq          VF23,211(VI02)      ; 31  transform 2+ | store colour 0
+        madday      ACC,VF02,VF10y      sq          VF24,214(VI02)      ; 32  transform 2+ | store colour 1
+        maddaz      ACC,VF03,VF10z      sq.xyz      VF22,218(VI02)      ; 33  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     div         Q,VF00w,VF12w       ; 34  transform 2+ | 1 / w 1+
+        mulq.xyz    VF20,VF11,Q         ibne        VI03,VI07,tinted    ; 35  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 36  uv / w 0+ | -
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+people_start:
+        minix.w     VF20,VF00,VF00x     lq          VF07,7(VI00)        ;  0  w = 0 | tint
+        maxw.z      VF16,VF00,VF00w     xtop        VI02                ;  1  uv z = 1 2 | -
+        minix.w     VF21,VF00,VF00x     lq          VF08,1(VI02)        ;  2  w = 0 | load position 0
+        maxw.z      VF14,VF00,VF00w     lq          VF01,0(VI00)        ;  3  uv z = 1 0 | matrix 0
+        NOP                             lq          VF02,1(VI00)        ;  4  - | matrix 1
+        maxw.z      VF15,VF00,VF00w     lq          VF03,2(VI00)        ;  5  uv z = 1 1 | matrix 2
+        mulw.xyz    VF28,VF07,VF08w     lq          VF04,3(VI00)        ;  6  tint x light 0 | matrix 3
+        mulax       ACC,VF01,VF08x      NOP                             ;  7  transform 0 | -
+        madday      ACC,VF02,VF08y      lq          VF09,2(VI02)        ;  8  transform 0 | load position 1
+        maddaz      ACC,VF03,VF08z      NOP                             ;  9  transform 0 | -
+        maddw       VF11,VF04,VF00w     lq          VF26,0(VI02)        ; 10  transform 0 | GIF tag
+        NOP                             lq          VF06,5(VI00)        ; 11  - | offset
+        mulw.xyz    VF29,VF07,VF09w     iaddiu      VI09,VI00,0x7fff    ; 12  tint x light 1 | count
+        mulax       ACC,VF01,VF09x      lq          VF10,3(VI02)        ; 13  transform 1 | load position 2
+        madday      ACC,VF02,VF09y      div         Q,VF00w,VF11w       ; 14  transform 1 | 1 / w 0
+        maddaz      ACC,VF03,VF09z      iaddiu      VI03,VI02,0         ; 15  transform 1 | input
+        maddw       VF12,VF04,VF00w     sq          VF26,218(VI02)      ; 16  transform 1 | GIF tag
+        mulax       ACC,VF01,VF10x      ilw.x       VI07,0(VI02)        ; 17  transform 2 | count
+        madday      ACC,VF02,VF10y      lq.xy       VF14,73(VI03)       ; 18  transform 2 | load uv 0
+        maddaz      ACC,VF03,VF10z      iaddiu      VI08,VI02,218       ; 19  transform 2 | what to kick
+        maddw       VF13,VF04,VF00w     lq          VF05,4(VI00)        ; 20  transform 2 | scale
+        mulw.xyz    VF30,VF07,VF10w     iand        VI07,VI07,VI09      ; 21  tint x light 2 | count
+        mulq.xyz    VF17,VF14,Q         div         Q,VF00w,VF12w       ; 22  uv / w 0 | 1 / w 1
+        mulq.xyz    VF20,VF11,Q         iadd        VI07,VI07,VI03      ; 23  position / w 0 | end of input
+        NOP                             NOP                             ; 24  - | -
+people:
+        mulaw.xyz   ACC,VF06,VF00w      lq          VF25,147(VI03)      ;  0  screen offset | load colour 2
+        clipw.xyz   VF11xyz,VF11w       lq.xy       VF15,74(VI03)       ;  1  clip 0 | load uv 1
+        clipw.xyz   VF13xyz,VF13w       lq          VF24,146(VI03)      ;  2  clip 2 | load colour 1
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  3  clip 1 | load colour 0
+        itof0       VF25,VF25           NOP                             ;  4  colour to float 2 | -
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  5  position / w 1 | 1 / w 2
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  6  uv / w 1 | load uv 2
+        itof0       VF23,VF23           lq          VF08,4(VI03)        ;  7  colour to float 0 | load position 0+
+        mul.xyz     VF25,VF25,VF30      sq.xyz      VF17,219(VI02)      ;  8  colour x both 2 | store uv 0
+        madd.xyz    VF21,VF21,VF05      fcand       VI01,0x3ffff        ;  9  to screen 1 | drop?
+        itof0       VF24,VF24           iaddiu      VI01,VI01,0x7fff    ; 10  colour to float 1 | drop?
+        mul.xyz     VF23,VF23,VF28      lq          VF09,5(VI03)        ; 11  colour x both 0 | load position 1+
+        madd.xyz    VF20,VF20,VF05      NOP                             ; 12  to screen 0 | -
+        mulq.xyz    VF22,VF13,Q         isw.w       VI01,227(VI02)      ; 13  position / w 2 | drop?
+        ftoi0       VF25,VF25           NOP                             ; 14  colour to integer 2 | -
+        mul.xyz     VF24,VF24,VF29      lq          VF10,6(VI03)        ; 15  colour x both 1 | load position 2+
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,222(VI02)      ; 16  uv / w 2 | store uv 1
+        madd.xyz    VF22,VF22,VF05      iaddiu      VI03,VI03,3         ; 17  to screen 2 | next input
+        mulax       ACC,VF01,VF08x      NOP                             ; 18  transform 0+ | -
+        madday      ACC,VF02,VF08y      NOP                             ; 19  transform 0+ | -
+        maddaz      ACC,VF03,VF08z      lq.xy       VF14,73(VI03)       ; 20  transform 0+ | load uv 0+
+        maddw       VF11,VF04,VF00w     sq          VF25,226(VI02)      ; 21  transform 0+ | store colour 2
+        mulax       ACC,VF01,VF09x      NOP                             ; 22  transform 1+ | -
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,225(VI02)      ; 23  transform 1+ | store uv 2
+        mulw.xyz    VF28,VF07,VF08w     NOP                             ; 24  tint x light 0+ | -
+        mulw.xyz    VF29,VF07,VF09w     NOP                             ; 25  tint x light 1+ | -
+        mulw.xyz    VF30,VF07,VF10w     NOP                             ; 26  tint x light 2+ | -
+        ftoi4.xyz   VF20,VF20           NOP                             ; 27  to integer 0 | -
+        maddaz      ACC,VF03,VF09z      div         Q,VF00w,VF11w       ; 28  transform 1+ | 1 / w 0+
+        ftoi4.xyz   VF21,VF21           NOP                             ; 29  to integer 1 | -
+        ftoi0       VF23,VF23           iaddiu      VI02,VI02,9         ; 30  colour to integer 0 | next output
+        ftoi0       VF24,VF24           sq          VF20,212(VI02)      ; 31  colour to integer 1 | store position 0
+        ftoi4.xyz   VF22,VF22           NOP                             ; 32  to integer 2 | -
+        maddw       VF12,VF04,VF00w     sq          VF21,215(VI02)      ; 33  transform 1+ | store position 1
+        mulax       ACC,VF01,VF10x      sq          VF23,211(VI02)      ; 34  transform 2+ | store colour 0
+        madday      ACC,VF02,VF10y      sq          VF24,214(VI02)      ; 35  transform 2+ | store colour 1
+        maddaz      ACC,VF03,VF10z      sq.xyz      VF22,218(VI02)      ; 36  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     div         Q,VF00w,VF12w       ; 37  transform 2+ | 1 / w 1+
+        mulq.xyz    VF20,VF11,Q         ibne        VI03,VI07,people    ; 38  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 39  uv / w 0+ | -
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+packed_start:
+        minix.w     VF20,VF00,VF00x xtop        VI02                    ;  0  w = 0 | -
+        minix.w     VF21,VF00,VF00x lq          VF07,7(VI00)            ;  1  w = 0 | tint
+        NOP                         lq          VF27,1(VI02)            ;  2  - | - - whole step
+        NOP                         lq          VF08,2(VI02)            ;  3  - | load position 0
+        NOP                         lq          VF01,0(VI00)            ;  4  - | matrix 0
+        subw        VF26,VF07,VF00w lq          VF02,1(VI00)            ;  5  tint - 1 | matrix 1
+        NOP                         lq          VF03,2(VI00)            ;  6  - | matrix 2
+        itof0.xyz   VF08,VF08       lq          VF09,3(VI02)            ;  7  to float 0 | load position 1
+        mulw        VF01,VF01,VF27w lq          VF10,4(VI02)            ;  8  matrix x step 0 | load position 2
+        mulw        VF02,VF02,VF27w iaddiu      VI10,VI00,15            ;  9  matrix x step 1 | tint white?
+        mulw        VF03,VF03,VF27w fmand       VI01,VI10               ; 10  matrix x step 2 | tint white?
+        itof0.xyz   VF09,VF09       lq          VF04,3(VI00)            ; 11  to float 1 | matrix 3
+        mulax       ACC,VF01,VF08x  lq          VF26,0(VI02)            ; 12  transform 0 | GIF tag
+        madday      ACC,VF02,VF08y  iaddiu      VI09,VI00,0x7fff        ; 13  transform 0 | count
+        maddaz      ACC,VF03,VF08z  ilw.x       VI07,0(VI02)            ; 14  transform 0 | count
+        maddw       VF11,VF04,VF00w lq.xy       VF14,74(VI02)           ; 15  transform 0 | load uv 0
+        mulax       ACC,VF01,VF09x  lq.xy       VF15,75(VI02)           ; 16  transform 1 | load uv 1
+        madday      ACC,VF02,VF09y  lq.xy       VF16,76(VI02)           ; 17  transform 1 | load uv 2
+        maddaz      ACC,VF03,VF09z  iand        VI07,VI07,VI09          ; 18  transform 1 | count
+        maddw       VF12,VF04,VF00w div         Q,VF00w,VF11w           ; 19  transform 1 | 1 / w 0
+        itof0.xyz   VF10,VF10       lq.z        VF14,1(VI02)            ; 20  to float 2 | uv z = whole 0
+        itof0.xy    VF14,VF14       sq          VF26,218(VI02)          ; 21  uv to float 0 | GIF tag
+        itof0.xy    VF15,VF15       iaddiu      VI03,VI02,0             ; 22  uv to float 1 | input
+        itof0.xy    VF16,VF16       iaddiu      VI08,VI02,218           ; 23  uv to float 2 | what to kick
+        mulax       ACC,VF01,VF10x  lq          VF06,5(VI00)            ; 24  transform 2 | offset
+        madday      ACC,VF02,VF10y  lq          VF05,4(VI00)            ; 25  transform 2 | scale
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 26  transform 2 | 1 / w 1
+        maddw       VF13,VF04,VF00w iadd        VI07,VI07,VI03          ; 27  transform 2 | end of input
+        NOP                         lq.z        VF15,1(VI02)            ; 28  - | uv z = whole 1
+        mulq.xyz    VF20,VF11,Q     ibne        VI01,VI10,packed_tinted ; 29  position / w 0 | tint white?
+        mulq.xyz    VF17,VF14,Q     lq.z        VF16,1(VI02)            ; 30  uv / w 0 | uv z = whole 2
+packed:
+        clipw.xyz   VF11xyz,VF11w   lq          VF08,5(VI03)            ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w   lq          VF09,6(VI03)            ;  1  clip 1 | load position 1+
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,7(VI03)            ;  2  clip 2 | load position 2+
+        mulq.xyz    VF21,VF12,Q     div         Q,VF00w,VF13w           ;  3  position / w 1 | 1 / w 2
+        itof0.xyz   VF08,VF08       sq.xyz      VF17,219(VI02)          ;  4  to float 0+ | store uv 0
+        mulq.xyz    VF18,VF15,Q     lq          VF23,146(VI03)          ;  5  uv / w 1 | load colour 0
+        itof0.xyz   VF09,VF09       lq          VF24,147(VI03)          ;  6  to float 1+ | load colour 1
+        itof0.xyz   VF10,VF10       fcand       VI01,0x3ffff            ;  7  to float 2+ | drop?
+        mulax       ACC,VF01,VF08x  lq          VF25,148(VI03)          ;  8  transform 0+ | load colour 2
+        madday      ACC,VF02,VF08y  sq.xyz      VF18,222(VI02)          ;  9  transform 0+ | store uv 1
+        maddaz      ACC,VF03,VF08z  sq          VF23,220(VI02)          ; 10  transform 0+ | store colour 0
+        maddw       VF11,VF04,VF00w sq          VF24,223(VI02)          ; 11  transform 0+ | store colour 1
+        mulaw.xyz   ACC,VF06,VF00w  sq          VF25,226(VI02)          ; 12  screen offset | store colour 2
+        madd.xyz    VF20,VF20,VF05  iaddiu      VI01,VI01,0x7fff        ; 13  to screen 0 | drop?
+        madd.xyz    VF21,VF21,VF05  isw.w       VI01,227(VI02)          ; 14  to screen 1 | drop?
+        mulq.xyz    VF22,VF13,Q     div         Q,VF00w,VF11w           ; 15  position / w 2 | 1 / w 0+
+        mulq.xyz    VF19,VF16,Q     lq.xy       VF14,77(VI03)           ; 16  uv / w 2 | load uv 0+
+        ftoi4.xyz   VF20,VF20       lq.xy       VF15,78(VI03)           ; 17  to integer 0 | load uv 1+
+        ftoi4.xyz   VF21,VF21       lq.xy       VF16,79(VI03)           ; 18  to integer 1 | load uv 2+
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 19  to screen 2 | next input
+        mulax       ACC,VF01,VF09x  sq.xyz      VF19,225(VI02)          ; 20  transform 1+ | store uv 2
+        madday      ACC,VF02,VF09y  sq          VF20,221(VI02)          ; 21  transform 1+ | store position 0
+        maddaz      ACC,VF03,VF09z  sq          VF21,224(VI02)          ; 22  transform 1+ | store position 1
+        maddw       VF12,VF04,VF00w NOP                                 ; 23  transform 1+ | -
+        ftoi4.xyz   VF22,VF22       iaddiu      VI02,VI02,9             ; 24  to integer 2 | next output
+        mulax       ACC,VF01,VF10x  NOP                                 ; 25  transform 2+ | -
+        madday      ACC,VF02,VF10y  NOP                                 ; 26  transform 2+ | -
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 27  transform 2+ | 1 / w 1+
+        maddw       VF13,VF04,VF00w sq.xyz      VF22,218(VI02)          ; 28  transform 2+ | store position 2
+        itof0.xy    VF14,VF14       NOP                                 ; 29  uv to float 0+ | -
+        itof0.xy    VF15,VF15       NOP                                 ; 30  uv to float 1+ | -
+        itof0.xy    VF16,VF16       NOP                                 ; 31  uv to float 2+ | -
+        mulq.xyz    VF20,VF11,Q     ibne        VI03,VI07,packed        ; 32  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 33  uv / w 0+ | -
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+packed_tinted:
+        clipw.xyz   VF11xyz,VF11w   lq          VF08,5(VI03)            ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w   lq          VF09,6(VI03)            ;  1  clip 1 | load position 1+
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,7(VI03)            ;  2  clip 2 | load position 2+
+        mulq.xyz    VF21,VF12,Q     div         Q,VF00w,VF13w           ;  3  position / w 1 | 1 / w 2
+        itof0.xyz   VF08,VF08       sq.xyz      VF17,219(VI02)          ;  4  to float 0+ | store uv 0
+        mulq.xyz    VF18,VF15,Q     lq          VF23,146(VI03)          ;  5  uv / w 1 | load colour 0
+        itof0.xyz   VF09,VF09       lq          VF24,147(VI03)          ;  6  to float 1+ | load colour 1
+        itof0.xyz   VF10,VF10       fcand       VI01,0x3ffff            ;  7  to float 2+ | drop?
+        mulax       ACC,VF01,VF08x  lq          VF25,148(VI03)          ;  8  transform 0+ | load colour 2
+        madday      ACC,VF02,VF08y  sq.xyz      VF18,222(VI02)          ;  9  transform 0+ | store uv 1
+        maddaz      ACC,VF03,VF08z  NOP                                 ; 10  transform 0+ | -
+        maddw       VF11,VF04,VF00w NOP                                 ; 11  transform 0+ | -
+        mulaw.xyz   ACC,VF06,VF00w  NOP                                 ; 12  screen offset | -
+        madd.xyz    VF20,VF20,VF05  iaddiu      VI01,VI01,0x7fff        ; 13  to screen 0 | drop?
+        madd.xyz    VF21,VF21,VF05  isw.w       VI01,227(VI02)          ; 14  to screen 1 | drop?
+        mulq.xyz    VF22,VF13,Q     div         Q,VF00w,VF11w           ; 15  position / w 2 | 1 / w 0+
+        mulq.xyz    VF19,VF16,Q     lq.xy       VF14,77(VI03)           ; 16  uv / w 2 | load uv 0+
+        ftoi4.xyz   VF20,VF20       lq.xy       VF15,78(VI03)           ; 17  to integer 0 | load uv 1+
+        ftoi4.xyz   VF21,VF21       lq.xy       VF16,79(VI03)           ; 18  to integer 1 | load uv 2+
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 19  to screen 2 | next input
+        itof0       VF23,VF23       sq.xyz      VF19,225(VI02)          ; 20  colour to float 0 | store uv 2
+        itof0       VF24,VF24       sq          VF20,221(VI02)          ; 21  colour to float 1 | store position 0
+        itof0       VF25,VF25       sq          VF21,224(VI02)          ; 22  colour to float 2 | store position 1
+        mulax       ACC,VF01,VF09x  NOP                                 ; 23  transform 1+ | -
+        madday      ACC,VF02,VF09y  iaddiu      VI02,VI02,9             ; 24  transform 1+ | next output
+        maddaz      ACC,VF03,VF09z  NOP                                 ; 25  transform 1+ | -
+        maddw       VF12,VF04,VF00w NOP                                 ; 26  transform 1+ | -
+        mul.xyz     VF23,VF23,VF07  NOP                                 ; 27  colour x tint 0 | -
+        mul.xyz     VF24,VF24,VF07  NOP                                 ; 28  colour x tint 1 | -
+        mul.xyz     VF25,VF25,VF07  NOP                                 ; 29  colour x tint 2 | -
+        ftoi4.xyz   VF22,VF22       NOP                                 ; 30  to integer 2 | -
+        ftoi0       VF23,VF23       NOP                                 ; 31  colour to integer 0 | -
+        ftoi0       VF24,VF24       NOP                                 ; 32  colour to integer 1 | -
+        ftoi0       VF25,VF25       NOP                                 ; 33  colour to integer 2 | -
+        mulax       ACC,VF01,VF10x  sq.xyz      VF22,218(VI02)          ; 34  transform 2+ | store position 2
+        madday      ACC,VF02,VF10y  sq          VF23,211(VI02)          ; 35  transform 2+ | store colour 0
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 36  transform 2+ | 1 / w 1+
+        maddw       VF13,VF04,VF00w sq          VF24,214(VI02)          ; 37  transform 2+ | store colour 1
+        itof0.xy    VF14,VF14       sq          VF25,217(VI02)          ; 38  uv to float 0+ | store colour 2
+        itof0.xy    VF15,VF15       NOP                                 ; 39  uv to float 1+ | -
+        itof0.xy    VF16,VF16       NOP                                 ; 40  uv to float 2+ | -
+        mulq.xyz    VF20,VF11,Q     ibne        VI03,VI07,packed_tinted ; 41  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 42  uv / w 0+ | -
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+        .align 4
+World_OldEnd:
+; ---- Haze entries and loops, appended behind the old program ----
+haze_start:
+        minix.w     VF20,VF00,VF00x     lq          VF07,7(VI00)            ;  0  w = 0 | tint
+        maxw.z      VF16,VF00,VF00w     xtop        VI02                    ;  1  uv z = 1 2 | -
+        minix.w     VF21,VF00,VF00x     lq          VF08,1(VI02)            ;  2  w = 0 | load position 0
+        maxw.z      VF14,VF00,VF00w     lq          VF01,0(VI00)            ;  3  uv z = 1 0 | matrix 0
+        subw        VF27,VF07,VF00w     lq          VF02,1(VI00)            ;  4  tint - 1 | matrix 1
+        maxw.z      VF15,VF00,VF00w     lq          VF03,2(VI00)            ;  5  uv z = 1 1 | matrix 2
+        NOP                             lq          VF04,3(VI00)            ;  6  - | matrix 3
+        mulax       ACC,VF01,VF08x      iaddiu      VI10,VI00,15            ;  7  transform 0 | tint white?
+        madday      ACC,VF02,VF08y      lq          VF09,2(VI02)            ;  8  transform 0 | load position 1
+        maddaz      ACC,VF03,VF08z      fmand       VI01,VI10               ;  9  transform 0 | tint white?
+        maddw       VF11,VF04,VF00w     lq          VF26,0(VI02)            ; 10  transform 0 | GIF tag
+        NOP                             lq          VF06,5(VI00)            ; 11  - | offset
+        NOP                             iaddiu      VI09,VI00,0x7fff        ; 12  - | count
+        mulax       ACC,VF01,VF09x      lq          VF10,3(VI02)            ; 13  transform 1 | load position 2
+        madday      ACC,VF02,VF09y      div         Q,VF00w,VF11w           ; 14  transform 1 | 1 / w 0
+        maddaz      ACC,VF03,VF09z      iaddiu      VI03,VI02,0             ; 15  transform 1 | input
+        maddw       VF12,VF04,VF00w     sq          VF26,218(VI02)          ; 16  transform 1 | GIF tag
+        mulax       ACC,VF01,VF10x      ilw.x       VI07,0(VI02)            ; 17  transform 2 | count
+        madday      ACC,VF02,VF10y      lq.xy       VF14,73(VI03)           ; 18  transform 2 | load uv 0
+        maddaz      ACC,VF03,VF10z      iaddiu      VI08,VI02,218           ; 19  transform 2 | what to kick
+        maddw       VF13,VF04,VF00w     lq          VF05,4(VI00)            ; 20  transform 2 | scale
+        NOP                             iand        VI07,VI07,VI09          ; 21  - | count
+        mulq.xyz    VF17,VF14,Q         div         Q,VF00w,VF12w           ; 22  uv / w 0 | 1 / w 1
+        mulq.xyz    VF20,VF11,Q         iadd        VI07,VI07,VI03          ; 23  position / w 0 | end of input
+        NOP                             NOP                                 ; 24  - | -
+        NOP                             ibne        VI01,VI10,tinted_haze_setup        ; 25  - | tint white?
+        NOP                             NOP                                 ; 26  - | -
+white_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,500(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+white_haze:
+        clipw.xyz   VF11xyz,VF11w       lq          VF08,4(VI03)        ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  1  clip 1 | load colour 0
+        clipw.xyz   VF13xyz,VF13w       lq          VF09,5(VI03)        ;  2  clip 2 | load position 1+
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  3  position / w 1 | 1 / w 2
+        mulax       ACC,VF01,VF08x      lq.xy       VF14,76(VI03)       ;  4  transform 0+ | load uv 0+
+        madday      ACC,VF02,VF08y      lq.xy       VF15,74(VI03)       ;  5  transform 0+ | load uv 1
+        maddaz      ACC,VF03,VF08z      lq          VF25,147(VI03)      ;  6  transform 0+ | load colour 2
+        maddw       VF11,VF04,VF00w     iaddiu      VI02,VI02,9         ;  7  transform 0+ | next output
+        mulaw.xyz   ACC,VF06,VF00w      fcand       VI01,0x3ffff        ;  8  screen offset | drop?
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  9  uv / w 1 | load uv 2
+        madd.xyz    VF20,VF20,VF05      sq.xyz      VF17,210(VI02)      ; 10  to screen 0 | store uv 0
+        mulq.xyz    VF22,VF13,Q         div         Q,VF00w,VF11w       ; 11  position / w 2 | 1 / w 0+
+        madd.xyz    VF21,VF21,VF05      lq          VF24,146(VI03)      ; 12  to screen 1 | load colour 1
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,213(VI02)      ; 13  uv / w 2 | store uv 1
+        ftoi4       VF20,VF20           iaddiu      VI03,VI03,3         ; 14  to integer 0 | next input
+        madd.xyz    VF22,VF22,VF05      lq          VF10,3(VI03)        ; 15  to screen 2 | load position 2+
+        mulax       ACC,VF01,VF09x      sq          VF24,214(VI02)      ; 16  transform 1+ | store colour 1
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,216(VI02)      ; 17  transform 1+ | store uv 2
+        maddaz      ACC,VF03,VF09z      sq          VF20,212(VI02)      ; 18  transform 1+ | store position 0
+        maddw       VF12,VF04,VF00w     iaddiu      VI01,VI01,0x7fff    ; 19  transform 1+ | drop?
+        ftoi4       VF22,VF22           iand        VI01,VI01,VI11      ; 20  to integer 2 | drop?
+        ftoi4       VF21,VF21           sq          VF23,211(VI02)      ; 21  to integer 1 | store colour 0
+        mulax       ACC,VF01,VF10x      sq          VF25,217(VI02)      ; 22  transform 2+ | store colour 2
+        madday      ACC,VF02,VF10y      div         Q,VF00w,VF12w       ; 23  transform 2+ | 1 / w 1+
+        maddaz      ACC,VF03,VF10z      sq      VF22,218(VI02)      ; 24  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     sq          VF21,215(VI02)      ; 25  transform 2+ | store position 1
+        mulq.xyz    VF20,VF11,Q         NOP     ; 26  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 27  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,white_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+tinted_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,500(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+tinted_haze:
+        mulaw.xyz   ACC,VF06,VF00w      lq          VF25,147(VI03)      ;  0  screen offset | load colour 2
+        clipw.xyz   VF11xyz,VF11w       lq.xy       VF15,74(VI03)       ;  1  clip 0 | load uv 1
+        clipw.xyz   VF13xyz,VF13w       lq          VF24,146(VI03)      ;  2  clip 2 | load colour 1
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  3  clip 1 | load colour 0
+        itof0       VF25,VF25           NOP                             ;  4  colour to float 2 | -
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  5  position / w 1 | 1 / w 2
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  6  uv / w 1 | load uv 2
+        itof0       VF23,VF23           lq          VF08,4(VI03)        ;  7  colour to float 0 | load position 0+
+        mul.xyz     VF25,VF25,VF07      sq.xyz      VF17,219(VI02)      ;  8  colour x tint 2 | store uv 0
+        madd.xyz    VF21,VF21,VF05      fcand       VI01,0x3ffff        ;  9  to screen 1 | drop?
+        itof0       VF24,VF24           iaddiu      VI01,VI01,0x7fff    ; 10  colour to float 1 | drop?
+        mul.xyz     VF23,VF23,VF07      lq          VF09,5(VI03)        ; 11  colour x tint 0 | load position 1+
+        madd.xyz    VF20,VF20,VF05      NOP                             ; 12  to screen 0 | -
+        mulq.xyz    VF22,VF13,Q         iand        VI01,VI01,VI11      ; 13  position / w 2 | drop?
+        ftoi0       VF25,VF25           NOP                             ; 14  colour to integer 2 | -
+        mul.xyz     VF24,VF24,VF07      lq          VF10,6(VI03)        ; 15  colour x tint 1 | load position 2+
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,222(VI02)      ; 16  uv / w 2 | store uv 1
+        madd.xyz    VF22,VF22,VF05      iaddiu      VI03,VI03,3         ; 17  to screen 2 | next input
+        mulax       ACC,VF01,VF08x      NOP                             ; 18  transform 0+ | -
+        madday      ACC,VF02,VF08y      NOP                             ; 19  transform 0+ | -
+        maddaz      ACC,VF03,VF08z      lq.xy       VF14,73(VI03)       ; 20  transform 0+ | load uv 0+
+        maddw       VF11,VF04,VF00w     sq          VF25,226(VI02)      ; 21  transform 0+ | store colour 2
+        mulax       ACC,VF01,VF09x      NOP                             ; 22  transform 1+ | -
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,225(VI02)      ; 23  transform 1+ | store uv 2
+        ftoi4       VF20,VF20           NOP                             ; 24  to integer 0 | -
+        maddaz      ACC,VF03,VF09z      div         Q,VF00w,VF11w       ; 25  transform 1+ | 1 / w 0+
+        ftoi4       VF21,VF21           NOP                             ; 26  to integer 1 | -
+        ftoi0       VF23,VF23           iaddiu      VI02,VI02,9         ; 27  colour to integer 0 | next output
+        ftoi0       VF24,VF24           sq          VF20,212(VI02)      ; 28  colour to integer 1 | store position 0
+        ftoi4       VF22,VF22           NOP                             ; 29  to integer 2 | -
+        maddw       VF12,VF04,VF00w     sq          VF21,215(VI02)      ; 30  transform 1+ | store position 1
+        mulax       ACC,VF01,VF10x      sq          VF23,211(VI02)      ; 31  transform 2+ | store colour 0
+        madday      ACC,VF02,VF10y      sq          VF24,214(VI02)      ; 32  transform 2+ | store colour 1
+        maddaz      ACC,VF03,VF10z      sq      VF22,218(VI02)      ; 33  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     div         Q,VF00w,VF12w       ; 34  transform 2+ | 1 / w 1+
+        mulq.xyz    VF20,VF11,Q         NOP    ; 35  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 36  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,tinted_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+haze_blend_start:
+        minix.w     VF20,VF00,VF00x     lq          VF07,7(VI00)            ;  0  w = 0 | tint
+        maxw.z      VF16,VF00,VF00w     xtop        VI02                    ;  1  uv z = 1 2 | -
+        minix.w     VF21,VF00,VF00x     lq          VF08,1(VI02)            ;  2  w = 0 | load position 0
+        maxw.z      VF14,VF00,VF00w     lq          VF01,0(VI00)            ;  3  uv z = 1 0 | matrix 0
+        subw        VF27,VF07,VF00w     lq          VF02,1(VI00)            ;  4  tint - 1 | matrix 1
+        maxw.z      VF15,VF00,VF00w     lq          VF03,2(VI00)            ;  5  uv z = 1 1 | matrix 2
+        NOP                             lq          VF04,3(VI00)            ;  6  - | matrix 3
+        mulax       ACC,VF01,VF08x      iaddiu      VI10,VI00,15            ;  7  transform 0 | tint white?
+        madday      ACC,VF02,VF08y      lq          VF09,2(VI02)            ;  8  transform 0 | load position 1
+        maddaz      ACC,VF03,VF08z      fmand       VI01,VI10               ;  9  transform 0 | tint white?
+        maddw       VF11,VF04,VF00w     lq          VF26,0(VI02)            ; 10  transform 0 | GIF tag
+        NOP                             lq          VF06,5(VI00)            ; 11  - | offset
+        NOP                             iaddiu      VI09,VI00,0x7fff        ; 12  - | count
+        mulax       ACC,VF01,VF09x      lq          VF10,3(VI02)            ; 13  transform 1 | load position 2
+        madday      ACC,VF02,VF09y      div         Q,VF00w,VF11w           ; 14  transform 1 | 1 / w 0
+        maddaz      ACC,VF03,VF09z      iaddiu      VI03,VI02,0             ; 15  transform 1 | input
+        maddw       VF12,VF04,VF00w     sq          VF26,218(VI02)          ; 16  transform 1 | GIF tag
+        mulax       ACC,VF01,VF10x      ilw.x       VI07,0(VI02)            ; 17  transform 2 | count
+        madday      ACC,VF02,VF10y      lq.xy       VF14,73(VI03)           ; 18  transform 2 | load uv 0
+        maddaz      ACC,VF03,VF10z      iaddiu      VI08,VI02,218           ; 19  transform 2 | what to kick
+        maddw       VF13,VF04,VF00w     lq          VF05,4(VI00)            ; 20  transform 2 | scale
+        NOP                             iand        VI07,VI07,VI09          ; 21  - | count
+        mulq.xyz    VF17,VF14,Q         div         Q,VF00w,VF12w           ; 22  uv / w 0 | 1 / w 1
+        mulq.xyz    VF20,VF11,Q         iadd        VI07,VI07,VI03          ; 23  position / w 0 | end of input
+        NOP                             NOP                                 ; 24  - | -
+        NOP                             ibne        VI01,VI10,tinted_blend_haze_setup        ; 25  - | tint white?
+        NOP                             NOP                                 ; 26  - | -
+white_blend_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,501(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+white_blend_haze:
+        clipw.xyz   VF11xyz,VF11w       lq          VF08,4(VI03)        ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  1  clip 1 | load colour 0
+        clipw.xyz   VF13xyz,VF13w       lq          VF09,5(VI03)        ;  2  clip 2 | load position 1+
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  3  position / w 1 | 1 / w 2
+        mulax       ACC,VF01,VF08x      lq.xy       VF14,76(VI03)       ;  4  transform 0+ | load uv 0+
+        madday      ACC,VF02,VF08y      lq.xy       VF15,74(VI03)       ;  5  transform 0+ | load uv 1
+        maddaz      ACC,VF03,VF08z      lq          VF25,147(VI03)      ;  6  transform 0+ | load colour 2
+        maddw       VF11,VF04,VF00w     iaddiu      VI02,VI02,9         ;  7  transform 0+ | next output
+        mulaw.xyz   ACC,VF06,VF00w      fcand       VI01,0x3ffff        ;  8  screen offset | drop?
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  9  uv / w 1 | load uv 2
+        madd.xyz    VF20,VF20,VF05      sq.xyz      VF17,210(VI02)      ; 10  to screen 0 | store uv 0
+        mulq.xyz    VF22,VF13,Q         div         Q,VF00w,VF11w       ; 11  position / w 2 | 1 / w 0+
+        madd.xyz    VF21,VF21,VF05      lq          VF24,146(VI03)      ; 12  to screen 1 | load colour 1
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,213(VI02)      ; 13  uv / w 2 | store uv 1
+        ftoi4       VF20,VF20           iaddiu      VI03,VI03,3         ; 14  to integer 0 | next input
+        madd.xyz    VF22,VF22,VF05      lq          VF10,3(VI03)        ; 15  to screen 2 | load position 2+
+        mulax       ACC,VF01,VF09x      sq          VF24,214(VI02)      ; 16  transform 1+ | store colour 1
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,216(VI02)      ; 17  transform 1+ | store uv 2
+        maddaz      ACC,VF03,VF09z      sq          VF20,212(VI02)      ; 18  transform 1+ | store position 0
+        maddw       VF12,VF04,VF00w     iaddiu      VI01,VI01,0x7fff    ; 19  transform 1+ | drop?
+        ftoi4       VF22,VF22           iand        VI01,VI01,VI11      ; 20  to integer 2 | drop?
+        ftoi4       VF21,VF21           sq          VF23,211(VI02)      ; 21  to integer 1 | store colour 0
+        mulax       ACC,VF01,VF10x      sq          VF25,217(VI02)      ; 22  transform 2+ | store colour 2
+        madday      ACC,VF02,VF10y      div         Q,VF00w,VF12w       ; 23  transform 2+ | 1 / w 1+
+        maddaz      ACC,VF03,VF10z      sq      VF22,218(VI02)      ; 24  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     sq          VF21,215(VI02)      ; 25  transform 2+ | store position 1
+        mulq.xyz    VF20,VF11,Q         NOP     ; 26  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 27  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,white_blend_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+tinted_blend_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,501(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+tinted_blend_haze:
+        mulaw.xyz   ACC,VF06,VF00w      lq          VF25,147(VI03)      ;  0  screen offset | load colour 2
+        clipw.xyz   VF11xyz,VF11w       lq.xy       VF15,74(VI03)       ;  1  clip 0 | load uv 1
+        clipw.xyz   VF13xyz,VF13w       lq          VF24,146(VI03)      ;  2  clip 2 | load colour 1
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  3  clip 1 | load colour 0
+        itof0       VF25,VF25           NOP                             ;  4  colour to float 2 | -
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  5  position / w 1 | 1 / w 2
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  6  uv / w 1 | load uv 2
+        itof0       VF23,VF23           lq          VF08,4(VI03)        ;  7  colour to float 0 | load position 0+
+        mul.xyz     VF25,VF25,VF07      sq.xyz      VF17,219(VI02)      ;  8  colour x tint 2 | store uv 0
+        madd.xyz    VF21,VF21,VF05      fcand       VI01,0x3ffff        ;  9  to screen 1 | drop?
+        itof0       VF24,VF24           iaddiu      VI01,VI01,0x7fff    ; 10  colour to float 1 | drop?
+        mul.xyz     VF23,VF23,VF07      lq          VF09,5(VI03)        ; 11  colour x tint 0 | load position 1+
+        madd.xyz    VF20,VF20,VF05      NOP                             ; 12  to screen 0 | -
+        mulq.xyz    VF22,VF13,Q         iand        VI01,VI01,VI11      ; 13  position / w 2 | drop?
+        ftoi0       VF25,VF25           NOP                             ; 14  colour to integer 2 | -
+        mul.xyz     VF24,VF24,VF07      lq          VF10,6(VI03)        ; 15  colour x tint 1 | load position 2+
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,222(VI02)      ; 16  uv / w 2 | store uv 1
+        madd.xyz    VF22,VF22,VF05      iaddiu      VI03,VI03,3         ; 17  to screen 2 | next input
+        mulax       ACC,VF01,VF08x      NOP                             ; 18  transform 0+ | -
+        madday      ACC,VF02,VF08y      NOP                             ; 19  transform 0+ | -
+        maddaz      ACC,VF03,VF08z      lq.xy       VF14,73(VI03)       ; 20  transform 0+ | load uv 0+
+        maddw       VF11,VF04,VF00w     sq          VF25,226(VI02)      ; 21  transform 0+ | store colour 2
+        mulax       ACC,VF01,VF09x      NOP                             ; 22  transform 1+ | -
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,225(VI02)      ; 23  transform 1+ | store uv 2
+        ftoi4       VF20,VF20           NOP                             ; 24  to integer 0 | -
+        maddaz      ACC,VF03,VF09z      div         Q,VF00w,VF11w       ; 25  transform 1+ | 1 / w 0+
+        ftoi4       VF21,VF21           NOP                             ; 26  to integer 1 | -
+        ftoi0       VF23,VF23           iaddiu      VI02,VI02,9         ; 27  colour to integer 0 | next output
+        ftoi0       VF24,VF24           sq          VF20,212(VI02)      ; 28  colour to integer 1 | store position 0
+        ftoi4       VF22,VF22           NOP                             ; 29  to integer 2 | -
+        maddw       VF12,VF04,VF00w     sq          VF21,215(VI02)      ; 30  transform 1+ | store position 1
+        mulax       ACC,VF01,VF10x      sq          VF23,211(VI02)      ; 31  transform 2+ | store colour 0
+        madday      ACC,VF02,VF10y      sq          VF24,214(VI02)      ; 32  transform 2+ | store colour 1
+        maddaz      ACC,VF03,VF10z      sq      VF22,218(VI02)      ; 33  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     div         Q,VF00w,VF12w       ; 34  transform 2+ | 1 / w 1+
+        mulq.xyz    VF20,VF11,Q         NOP    ; 35  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 36  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,tinted_blend_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+people_haze_start:
+        minix.w     VF20,VF00,VF00x     lq          VF07,7(VI00)        ;  0  w = 0 | tint
+        maxw.z      VF16,VF00,VF00w     xtop        VI02                ;  1  uv z = 1 2 | -
+        minix.w     VF21,VF00,VF00x     lq          VF08,1(VI02)        ;  2  w = 0 | load position 0
+        maxw.z      VF14,VF00,VF00w     lq          VF01,0(VI00)        ;  3  uv z = 1 0 | matrix 0
+        NOP                             lq          VF02,1(VI00)        ;  4  - | matrix 1
+        maxw.z      VF15,VF00,VF00w     lq          VF03,2(VI00)        ;  5  uv z = 1 1 | matrix 2
+        mulw.xyz    VF28,VF07,VF08w     lq          VF04,3(VI00)        ;  6  tint x light 0 | matrix 3
+        mulax       ACC,VF01,VF08x      NOP                             ;  7  transform 0 | -
+        madday      ACC,VF02,VF08y      lq          VF09,2(VI02)        ;  8  transform 0 | load position 1
+        maddaz      ACC,VF03,VF08z      NOP                             ;  9  transform 0 | -
+        maddw       VF11,VF04,VF00w     lq          VF26,0(VI02)        ; 10  transform 0 | GIF tag
+        NOP                             lq          VF06,5(VI00)        ; 11  - | offset
+        mulw.xyz    VF29,VF07,VF09w     iaddiu      VI09,VI00,0x7fff    ; 12  tint x light 1 | count
+        mulax       ACC,VF01,VF09x      lq          VF10,3(VI02)        ; 13  transform 1 | load position 2
+        madday      ACC,VF02,VF09y      div         Q,VF00w,VF11w       ; 14  transform 1 | 1 / w 0
+        maddaz      ACC,VF03,VF09z      iaddiu      VI03,VI02,0         ; 15  transform 1 | input
+        maddw       VF12,VF04,VF00w     sq          VF26,218(VI02)      ; 16  transform 1 | GIF tag
+        mulax       ACC,VF01,VF10x      ilw.x       VI07,0(VI02)        ; 17  transform 2 | count
+        madday      ACC,VF02,VF10y      lq.xy       VF14,73(VI03)       ; 18  transform 2 | load uv 0
+        maddaz      ACC,VF03,VF10z      iaddiu      VI08,VI02,218       ; 19  transform 2 | what to kick
+        maddw       VF13,VF04,VF00w     lq          VF05,4(VI00)        ; 20  transform 2 | scale
+        mulw.xyz    VF30,VF07,VF10w     iand        VI07,VI07,VI09      ; 21  tint x light 2 | count
+        mulq.xyz    VF17,VF14,Q         div         Q,VF00w,VF12w       ; 22  uv / w 0 | 1 / w 1
+        mulq.xyz    VF20,VF11,Q         iadd        VI07,VI07,VI03      ; 23  position / w 0 | end of input
+        NOP                             NOP                             ; 24  - | -
+people_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,500(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+people_haze:
+        mulaw.xyz   ACC,VF06,VF00w      lq          VF25,147(VI03)      ;  0  screen offset | load colour 2
+        clipw.xyz   VF11xyz,VF11w       lq.xy       VF15,74(VI03)       ;  1  clip 0 | load uv 1
+        clipw.xyz   VF13xyz,VF13w       lq          VF24,146(VI03)      ;  2  clip 2 | load colour 1
+        clipw.xyz   VF12xyz,VF12w       lq          VF23,145(VI03)      ;  3  clip 1 | load colour 0
+        itof0       VF25,VF25           NOP                             ;  4  colour to float 2 | -
+        mulq.xyz    VF21,VF12,Q         div         Q,VF00w,VF13w       ;  5  position / w 1 | 1 / w 2
+        mulq.xyz    VF18,VF15,Q         lq.xy       VF16,75(VI03)       ;  6  uv / w 1 | load uv 2
+        itof0       VF23,VF23           lq          VF08,4(VI03)        ;  7  colour to float 0 | load position 0+
+        mul.xyz     VF25,VF25,VF30      sq.xyz      VF17,219(VI02)      ;  8  colour x both 2 | store uv 0
+        madd.xyz    VF21,VF21,VF05      fcand       VI01,0x3ffff        ;  9  to screen 1 | drop?
+        itof0       VF24,VF24           iaddiu      VI01,VI01,0x7fff    ; 10  colour to float 1 | drop?
+        mul.xyz     VF23,VF23,VF28      lq          VF09,5(VI03)        ; 11  colour x both 0 | load position 1+
+        madd.xyz    VF20,VF20,VF05      NOP                             ; 12  to screen 0 | -
+        mulq.xyz    VF22,VF13,Q         iand        VI01,VI01,VI11      ; 13  position / w 2 | drop?
+        ftoi0       VF25,VF25           NOP                             ; 14  colour to integer 2 | -
+        mul.xyz     VF24,VF24,VF29      lq          VF10,6(VI03)        ; 15  colour x both 1 | load position 2+
+        mulq.xyz    VF19,VF16,Q         sq.xyz      VF18,222(VI02)      ; 16  uv / w 2 | store uv 1
+        madd.xyz    VF22,VF22,VF05      iaddiu      VI03,VI03,3         ; 17  to screen 2 | next input
+        mulax       ACC,VF01,VF08x      NOP                             ; 18  transform 0+ | -
+        madday      ACC,VF02,VF08y      NOP                             ; 19  transform 0+ | -
+        maddaz      ACC,VF03,VF08z      lq.xy       VF14,73(VI03)       ; 20  transform 0+ | load uv 0+
+        maddw       VF11,VF04,VF00w     sq          VF25,226(VI02)      ; 21  transform 0+ | store colour 2
+        mulax       ACC,VF01,VF09x      NOP                             ; 22  transform 1+ | -
+        madday      ACC,VF02,VF09y      sq.xyz      VF19,225(VI02)      ; 23  transform 1+ | store uv 2
+        mulw.xyz    VF28,VF07,VF08w     NOP                             ; 24  tint x light 0+ | -
+        mulw.xyz    VF29,VF07,VF09w     NOP                             ; 25  tint x light 1+ | -
+        mulw.xyz    VF30,VF07,VF10w     NOP                             ; 26  tint x light 2+ | -
+        ftoi4       VF20,VF20           NOP                             ; 27  to integer 0 | -
+        maddaz      ACC,VF03,VF09z      div         Q,VF00w,VF11w       ; 28  transform 1+ | 1 / w 0+
+        ftoi4       VF21,VF21           NOP                             ; 29  to integer 1 | -
+        ftoi0       VF23,VF23           iaddiu      VI02,VI02,9         ; 30  colour to integer 0 | next output
+        ftoi0       VF24,VF24           sq          VF20,212(VI02)      ; 31  colour to integer 1 | store position 0
+        ftoi4       VF22,VF22           NOP                             ; 32  to integer 2 | -
+        maddw       VF12,VF04,VF00w     sq          VF21,215(VI02)      ; 33  transform 1+ | store position 1
+        mulax       ACC,VF01,VF10x      sq          VF23,211(VI02)      ; 34  transform 2+ | store colour 0
+        madday      ACC,VF02,VF10y      sq          VF24,214(VI02)      ; 35  transform 2+ | store colour 1
+        maddaz      ACC,VF03,VF10z      sq      VF22,218(VI02)      ; 36  transform 2+ | store position 2
+        maddw       VF13,VF04,VF00w     div         Q,VF00w,VF12w       ; 37  transform 2+ | 1 / w 1+
+        mulq.xyz    VF20,VF11,Q         NOP    ; 38  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q         NOP                             ; 39  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,people_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                             xgkick      VI08
+        NOP[E]                          NOP
+        NOP                             NOP
+packed_haze_start:
+        minix.w     VF20,VF00,VF00x xtop        VI02                    ;  0  w = 0 | -
+        minix.w     VF21,VF00,VF00x lq          VF07,7(VI00)            ;  1  w = 0 | tint
+        NOP                         lq          VF27,1(VI02)            ;  2  - | - - whole step
+        NOP                         lq          VF08,2(VI02)            ;  3  - | load position 0
+        NOP                         lq          VF01,0(VI00)            ;  4  - | matrix 0
+        subw        VF26,VF07,VF00w lq          VF02,1(VI00)            ;  5  tint - 1 | matrix 1
+        NOP                         lq          VF03,2(VI00)            ;  6  - | matrix 2
+        itof0.xyz   VF08,VF08       lq          VF09,3(VI02)            ;  7  to float 0 | load position 1
+        mulw        VF01,VF01,VF27w lq          VF10,4(VI02)            ;  8  matrix x step 0 | load position 2
+        mulw        VF02,VF02,VF27w iaddiu      VI10,VI00,15            ;  9  matrix x step 1 | tint white?
+        mulw        VF03,VF03,VF27w fmand       VI01,VI10               ; 10  matrix x step 2 | tint white?
+        itof0.xyz   VF09,VF09       lq          VF04,3(VI00)            ; 11  to float 1 | matrix 3
+        mulax       ACC,VF01,VF08x  lq          VF26,0(VI02)            ; 12  transform 0 | GIF tag
+        madday      ACC,VF02,VF08y  iaddiu      VI09,VI00,0x7fff        ; 13  transform 0 | count
+        maddaz      ACC,VF03,VF08z  ilw.x       VI07,0(VI02)            ; 14  transform 0 | count
+        maddw       VF11,VF04,VF00w lq.xy       VF14,74(VI02)           ; 15  transform 0 | load uv 0
+        mulax       ACC,VF01,VF09x  lq.xy       VF15,75(VI02)           ; 16  transform 1 | load uv 1
+        madday      ACC,VF02,VF09y  lq.xy       VF16,76(VI02)           ; 17  transform 1 | load uv 2
+        maddaz      ACC,VF03,VF09z  iand        VI07,VI07,VI09          ; 18  transform 1 | count
+        maddw       VF12,VF04,VF00w div         Q,VF00w,VF11w           ; 19  transform 1 | 1 / w 0
+        itof0.xyz   VF10,VF10       lq.z        VF14,1(VI02)            ; 20  to float 2 | uv z = whole 0
+        itof0.xy    VF14,VF14       sq          VF26,218(VI02)          ; 21  uv to float 0 | GIF tag
+        itof0.xy    VF15,VF15       iaddiu      VI03,VI02,0             ; 22  uv to float 1 | input
+        itof0.xy    VF16,VF16       iaddiu      VI08,VI02,218           ; 23  uv to float 2 | what to kick
+        mulax       ACC,VF01,VF10x  lq          VF06,5(VI00)            ; 24  transform 2 | offset
+        madday      ACC,VF02,VF10y  lq          VF05,4(VI00)            ; 25  transform 2 | scale
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 26  transform 2 | 1 / w 1
+        maddw       VF13,VF04,VF00w iadd        VI07,VI07,VI03          ; 27  transform 2 | end of input
+        NOP                         lq.z        VF15,1(VI02)            ; 28  - | uv z = whole 1
+        mulq.xyz    VF20,VF11,Q     ibne        VI01,VI10,packed_tinted_haze_setup ; 29  position / w 0 | tint white?
+        mulq.xyz    VF17,VF14,Q     lq.z        VF16,1(VI02)            ; 30  uv / w 0 | uv z = whole 2
+packed_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,500(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+packed_haze:
+        clipw.xyz   VF11xyz,VF11w   lq          VF08,5(VI03)            ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w   lq          VF09,6(VI03)            ;  1  clip 1 | load position 1+
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,7(VI03)            ;  2  clip 2 | load position 2+
+        mulq.xyz    VF21,VF12,Q     div         Q,VF00w,VF13w           ;  3  position / w 1 | 1 / w 2
+        itof0.xyz   VF08,VF08       sq.xyz      VF17,219(VI02)          ;  4  to float 0+ | store uv 0
+        mulq.xyz    VF18,VF15,Q     lq          VF23,146(VI03)          ;  5  uv / w 1 | load colour 0
+        itof0.xyz   VF09,VF09       lq          VF24,147(VI03)          ;  6  to float 1+ | load colour 1
+        itof0.xyz   VF10,VF10       fcand       VI01,0x3ffff            ;  7  to float 2+ | drop?
+        mulax       ACC,VF01,VF08x  lq          VF25,148(VI03)          ;  8  transform 0+ | load colour 2
+        madday      ACC,VF02,VF08y  sq.xyz      VF18,222(VI02)          ;  9  transform 0+ | store uv 1
+        maddaz      ACC,VF03,VF08z  sq          VF23,220(VI02)          ; 10  transform 0+ | store colour 0
+        maddw       VF11,VF04,VF00w sq          VF24,223(VI02)          ; 11  transform 0+ | store colour 1
+        mulaw.xyz   ACC,VF06,VF00w  sq          VF25,226(VI02)          ; 12  screen offset | store colour 2
+        madd.xyz    VF20,VF20,VF05  iaddiu      VI01,VI01,0x7fff        ; 13  to screen 0 | drop?
+        madd.xyz    VF21,VF21,VF05  iand        VI01,VI01,VI11          ; 14  to screen 1 | drop?
+        mulq.xyz    VF22,VF13,Q     div         Q,VF00w,VF11w           ; 15  position / w 2 | 1 / w 0+
+        mulq.xyz    VF19,VF16,Q     lq.xy       VF14,77(VI03)           ; 16  uv / w 2 | load uv 0+
+        ftoi4       VF20,VF20       lq.xy       VF15,78(VI03)           ; 17  to integer 0 | load uv 1+
+        ftoi4       VF21,VF21       lq.xy       VF16,79(VI03)           ; 18  to integer 1 | load uv 2+
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 19  to screen 2 | next input
+        mulax       ACC,VF01,VF09x  sq.xyz      VF19,225(VI02)          ; 20  transform 1+ | store uv 2
+        madday      ACC,VF02,VF09y  sq          VF20,221(VI02)          ; 21  transform 1+ | store position 0
+        maddaz      ACC,VF03,VF09z  sq          VF21,224(VI02)          ; 22  transform 1+ | store position 1
+        maddw       VF12,VF04,VF00w NOP                                 ; 23  transform 1+ | -
+        ftoi4       VF22,VF22       iaddiu      VI02,VI02,9             ; 24  to integer 2 | next output
+        mulax       ACC,VF01,VF10x  NOP                                 ; 25  transform 2+ | -
+        madday      ACC,VF02,VF10y  NOP                                 ; 26  transform 2+ | -
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 27  transform 2+ | 1 / w 1+
+        maddw       VF13,VF04,VF00w sq      VF22,218(VI02)          ; 28  transform 2+ | store position 2
+        itof0.xy    VF14,VF14       NOP                                 ; 29  uv to float 0+ | -
+        itof0.xy    VF15,VF15       NOP                                 ; 30  uv to float 1+ | -
+        itof0.xy    VF16,VF16       NOP                                 ; 31  uv to float 2+ | -
+        mulq.xyz    VF20,VF11,Q     NOP        ; 32  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 33  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,packed_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+packed_tinted_haze_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,500(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+packed_tinted_haze:
+        clipw.xyz   VF11xyz,VF11w   lq          VF08,5(VI03)            ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w   lq          VF09,6(VI03)            ;  1  clip 1 | load position 1+
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,7(VI03)            ;  2  clip 2 | load position 2+
+        mulq.xyz    VF21,VF12,Q     div         Q,VF00w,VF13w           ;  3  position / w 1 | 1 / w 2
+        itof0.xyz   VF08,VF08       sq.xyz      VF17,219(VI02)          ;  4  to float 0+ | store uv 0
+        mulq.xyz    VF18,VF15,Q     lq          VF23,146(VI03)          ;  5  uv / w 1 | load colour 0
+        itof0.xyz   VF09,VF09       lq          VF24,147(VI03)          ;  6  to float 1+ | load colour 1
+        itof0.xyz   VF10,VF10       fcand       VI01,0x3ffff            ;  7  to float 2+ | drop?
+        mulax       ACC,VF01,VF08x  lq          VF25,148(VI03)          ;  8  transform 0+ | load colour 2
+        madday      ACC,VF02,VF08y  sq.xyz      VF18,222(VI02)          ;  9  transform 0+ | store uv 1
+        maddaz      ACC,VF03,VF08z  NOP                                 ; 10  transform 0+ | -
+        maddw       VF11,VF04,VF00w NOP                                 ; 11  transform 0+ | -
+        mulaw.xyz   ACC,VF06,VF00w  NOP                                 ; 12  screen offset | -
+        madd.xyz    VF20,VF20,VF05  iaddiu      VI01,VI01,0x7fff        ; 13  to screen 0 | drop?
+        madd.xyz    VF21,VF21,VF05  iand        VI01,VI01,VI11          ; 14  to screen 1 | drop?
+        mulq.xyz    VF22,VF13,Q     div         Q,VF00w,VF11w           ; 15  position / w 2 | 1 / w 0+
+        mulq.xyz    VF19,VF16,Q     lq.xy       VF14,77(VI03)           ; 16  uv / w 2 | load uv 0+
+        ftoi4       VF20,VF20       lq.xy       VF15,78(VI03)           ; 17  to integer 0 | load uv 1+
+        ftoi4       VF21,VF21       lq.xy       VF16,79(VI03)           ; 18  to integer 1 | load uv 2+
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 19  to screen 2 | next input
+        itof0       VF23,VF23       sq.xyz      VF19,225(VI02)          ; 20  colour to float 0 | store uv 2
+        itof0       VF24,VF24       sq          VF20,221(VI02)          ; 21  colour to float 1 | store position 0
+        itof0       VF25,VF25       sq          VF21,224(VI02)          ; 22  colour to float 2 | store position 1
+        mulax       ACC,VF01,VF09x  NOP                                 ; 23  transform 1+ | -
+        madday      ACC,VF02,VF09y  iaddiu      VI02,VI02,9             ; 24  transform 1+ | next output
+        maddaz      ACC,VF03,VF09z  NOP                                 ; 25  transform 1+ | -
+        maddw       VF12,VF04,VF00w NOP                                 ; 26  transform 1+ | -
+        mul.xyz     VF23,VF23,VF07  NOP                                 ; 27  colour x tint 0 | -
+        mul.xyz     VF24,VF24,VF07  NOP                                 ; 28  colour x tint 1 | -
+        mul.xyz     VF25,VF25,VF07  NOP                                 ; 29  colour x tint 2 | -
+        ftoi4       VF22,VF22       NOP                                 ; 30  to integer 2 | -
+        ftoi0       VF23,VF23       NOP                                 ; 31  colour to integer 0 | -
+        ftoi0       VF24,VF24       NOP                                 ; 32  colour to integer 1 | -
+        ftoi0       VF25,VF25       NOP                                 ; 33  colour to integer 2 | -
+        mulax       ACC,VF01,VF10x  sq      VF22,218(VI02)          ; 34  transform 2+ | store position 2
+        madday      ACC,VF02,VF10y  sq          VF23,211(VI02)          ; 35  transform 2+ | store colour 0
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 36  transform 2+ | 1 / w 1+
+        maddw       VF13,VF04,VF00w sq          VF24,214(VI02)          ; 37  transform 2+ | store colour 1
+        itof0.xy    VF14,VF14       sq          VF25,217(VI02)          ; 38  uv to float 0+ | store colour 2
+        itof0.xy    VF15,VF15       NOP                                 ; 39  uv to float 1+ | -
+        itof0.xy    VF16,VF16       NOP                                 ; 40  uv to float 2+ | -
+        mulq.xyz    VF20,VF11,Q     NOP ; 41  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 42  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,packed_tinted_haze   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+packed_blend_haze_start:
+        minix.w     VF20,VF00,VF00x xtop        VI02                    ;  0  w = 0 | -
+        minix.w     VF21,VF00,VF00x lq          VF07,7(VI00)            ;  1  w = 0 | tint
+        NOP                         lq          VF27,1(VI02)            ;  2  - | - - whole step
+        NOP                         lq          VF08,2(VI02)            ;  3  - | load position 0
+        NOP                         lq          VF01,0(VI00)            ;  4  - | matrix 0
+        subw        VF26,VF07,VF00w lq          VF02,1(VI00)            ;  5  tint - 1 | matrix 1
+        NOP                         lq          VF03,2(VI00)            ;  6  - | matrix 2
+        itof0.xyz   VF08,VF08       lq          VF09,3(VI02)            ;  7  to float 0 | load position 1
+        mulw        VF01,VF01,VF27w lq          VF10,4(VI02)            ;  8  matrix x step 0 | load position 2
+        mulw        VF02,VF02,VF27w iaddiu      VI10,VI00,15            ;  9  matrix x step 1 | tint white?
+        mulw        VF03,VF03,VF27w fmand       VI01,VI10               ; 10  matrix x step 2 | tint white?
+        itof0.xyz   VF09,VF09       lq          VF04,3(VI00)            ; 11  to float 1 | matrix 3
+        mulax       ACC,VF01,VF08x  lq          VF26,0(VI02)            ; 12  transform 0 | GIF tag
+        madday      ACC,VF02,VF08y  iaddiu      VI09,VI00,0x7fff        ; 13  transform 0 | count
+        maddaz      ACC,VF03,VF08z  ilw.x       VI07,0(VI02)            ; 14  transform 0 | count
+        maddw       VF11,VF04,VF00w lq.xy       VF14,74(VI02)           ; 15  transform 0 | load uv 0
+        mulax       ACC,VF01,VF09x  lq.xy       VF15,75(VI02)           ; 16  transform 1 | load uv 1
+        madday      ACC,VF02,VF09y  lq.xy       VF16,76(VI02)           ; 17  transform 1 | load uv 2
+        maddaz      ACC,VF03,VF09z  iand        VI07,VI07,VI09          ; 18  transform 1 | count
+        maddw       VF12,VF04,VF00w div         Q,VF00w,VF11w           ; 19  transform 1 | 1 / w 0
+        itof0.xyz   VF10,VF10       lq.z        VF14,1(VI02)            ; 20  to float 2 | uv z = whole 0
+        itof0.xy    VF14,VF14       sq          VF26,218(VI02)          ; 21  uv to float 0 | GIF tag
+        itof0.xy    VF15,VF15       iaddiu      VI03,VI02,0             ; 22  uv to float 1 | input
+        itof0.xy    VF16,VF16       iaddiu      VI08,VI02,218           ; 23  uv to float 2 | what to kick
+        mulax       ACC,VF01,VF10x  lq          VF06,5(VI00)            ; 24  transform 2 | offset
+        madday      ACC,VF02,VF10y  lq          VF05,4(VI00)            ; 25  transform 2 | scale
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 26  transform 2 | 1 / w 1
+        maddw       VF13,VF04,VF00w iadd        VI07,VI07,VI03          ; 27  transform 2 | end of input
+        NOP                         lq.z        VF15,1(VI02)            ; 28  - | uv z = whole 1
+        mulq.xyz    VF20,VF11,Q     ibne        VI01,VI10,packed_tinted_haze_blend_setup ; 29  position / w 0 | tint white?
+        mulq.xyz    VF17,VF14,Q     lq.z        VF16,1(VI02)            ; 30  uv / w 0 | uv z = whole 2
+packed_haze_blend_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,501(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+packed_haze_blend:
+        clipw.xyz   VF11xyz,VF11w   lq          VF08,5(VI03)            ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w   lq          VF09,6(VI03)            ;  1  clip 1 | load position 1+
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,7(VI03)            ;  2  clip 2 | load position 2+
+        mulq.xyz    VF21,VF12,Q     div         Q,VF00w,VF13w           ;  3  position / w 1 | 1 / w 2
+        itof0.xyz   VF08,VF08       sq.xyz      VF17,219(VI02)          ;  4  to float 0+ | store uv 0
+        mulq.xyz    VF18,VF15,Q     lq          VF23,146(VI03)          ;  5  uv / w 1 | load colour 0
+        itof0.xyz   VF09,VF09       lq          VF24,147(VI03)          ;  6  to float 1+ | load colour 1
+        itof0.xyz   VF10,VF10       fcand       VI01,0x3ffff            ;  7  to float 2+ | drop?
+        mulax       ACC,VF01,VF08x  lq          VF25,148(VI03)          ;  8  transform 0+ | load colour 2
+        madday      ACC,VF02,VF08y  sq.xyz      VF18,222(VI02)          ;  9  transform 0+ | store uv 1
+        maddaz      ACC,VF03,VF08z  sq          VF23,220(VI02)          ; 10  transform 0+ | store colour 0
+        maddw       VF11,VF04,VF00w sq          VF24,223(VI02)          ; 11  transform 0+ | store colour 1
+        mulaw.xyz   ACC,VF06,VF00w  sq          VF25,226(VI02)          ; 12  screen offset | store colour 2
+        madd.xyz    VF20,VF20,VF05  iaddiu      VI01,VI01,0x7fff        ; 13  to screen 0 | drop?
+        madd.xyz    VF21,VF21,VF05  iand        VI01,VI01,VI11          ; 14  to screen 1 | drop?
+        mulq.xyz    VF22,VF13,Q     div         Q,VF00w,VF11w           ; 15  position / w 2 | 1 / w 0+
+        mulq.xyz    VF19,VF16,Q     lq.xy       VF14,77(VI03)           ; 16  uv / w 2 | load uv 0+
+        ftoi4       VF20,VF20       lq.xy       VF15,78(VI03)           ; 17  to integer 0 | load uv 1+
+        ftoi4       VF21,VF21       lq.xy       VF16,79(VI03)           ; 18  to integer 1 | load uv 2+
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 19  to screen 2 | next input
+        mulax       ACC,VF01,VF09x  sq.xyz      VF19,225(VI02)          ; 20  transform 1+ | store uv 2
+        madday      ACC,VF02,VF09y  sq          VF20,221(VI02)          ; 21  transform 1+ | store position 0
+        maddaz      ACC,VF03,VF09z  sq          VF21,224(VI02)          ; 22  transform 1+ | store position 1
+        maddw       VF12,VF04,VF00w NOP                                 ; 23  transform 1+ | -
+        ftoi4       VF22,VF22       iaddiu      VI02,VI02,9             ; 24  to integer 2 | next output
+        mulax       ACC,VF01,VF10x  NOP                                 ; 25  transform 2+ | -
+        madday      ACC,VF02,VF10y  NOP                                 ; 26  transform 2+ | -
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 27  transform 2+ | 1 / w 1+
+        maddw       VF13,VF04,VF00w sq      VF22,218(VI02)          ; 28  transform 2+ | store position 2
+        itof0.xy    VF14,VF14       NOP                                 ; 29  uv to float 0+ | -
+        itof0.xy    VF15,VF15       NOP                                 ; 30  uv to float 1+ | -
+        itof0.xy    VF16,VF16       NOP                                 ; 31  uv to float 2+ | -
+        mulq.xyz    VF20,VF11,Q     NOP        ; 32  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 33  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,packed_haze_blend   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+packed_tinted_haze_blend_setup:
+        mulaw.w     ACC,VF00,VF06w     lq          VF27,6(VI00)        ;  S0 ACC.w=b | haze constants
+        maddw.w     VF20,VF11,VF05w    lq          VF26,501(VI00)       ;  S1 haze v0 | tag constants
+        maddw.w     VF21,VF12,VF05w    lq.x        VF26,0(VI02)        ;  S2 haze v1 | NLOOP
+        maddw.w     VF22,VF13,VF05w    iaddiu      VI11,VI00,0x7fff    ;  S3 haze v2 | mask
+        mul.z       VF06,VF06,VF27     iaddiu      VI11,VI11,1         ;  S4 depth offset x16 | mask=0x8000
+        maxw.w      VF20,VF20,VF27w    NOP                             ;  S5 clamp 0 | -
+        maxw.w      VF21,VF21,VF27w    sq.xyz      VF26,218(VI02)      ;  S6 clamp 0 | haze tag
+        maxw.w      VF22,VF22,VF27w    NOP                             ;  S7 clamp 0 | -
+        mul.z       VF05,VF05,VF27     NOP                             ;  S8 depth scale x16 | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  S9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    NOP                             ; S10 clamp 255 | -
+        minix.w     VF22,VF22,VF27x    NOP                             ; S11 clamp 255 | -
+packed_tinted_haze_blend:
+        clipw.xyz   VF11xyz,VF11w   lq          VF08,5(VI03)            ;  0  clip 0 | load position 0+
+        clipw.xyz   VF12xyz,VF12w   lq          VF09,6(VI03)            ;  1  clip 1 | load position 1+
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,7(VI03)            ;  2  clip 2 | load position 2+
+        mulq.xyz    VF21,VF12,Q     div         Q,VF00w,VF13w           ;  3  position / w 1 | 1 / w 2
+        itof0.xyz   VF08,VF08       sq.xyz      VF17,219(VI02)          ;  4  to float 0+ | store uv 0
+        mulq.xyz    VF18,VF15,Q     lq          VF23,146(VI03)          ;  5  uv / w 1 | load colour 0
+        itof0.xyz   VF09,VF09       lq          VF24,147(VI03)          ;  6  to float 1+ | load colour 1
+        itof0.xyz   VF10,VF10       fcand       VI01,0x3ffff            ;  7  to float 2+ | drop?
+        mulax       ACC,VF01,VF08x  lq          VF25,148(VI03)          ;  8  transform 0+ | load colour 2
+        madday      ACC,VF02,VF08y  sq.xyz      VF18,222(VI02)          ;  9  transform 0+ | store uv 1
+        maddaz      ACC,VF03,VF08z  NOP                                 ; 10  transform 0+ | -
+        maddw       VF11,VF04,VF00w NOP                                 ; 11  transform 0+ | -
+        mulaw.xyz   ACC,VF06,VF00w  NOP                                 ; 12  screen offset | -
+        madd.xyz    VF20,VF20,VF05  iaddiu      VI01,VI01,0x7fff        ; 13  to screen 0 | drop?
+        madd.xyz    VF21,VF21,VF05  iand        VI01,VI01,VI11          ; 14  to screen 1 | drop?
+        mulq.xyz    VF22,VF13,Q     div         Q,VF00w,VF11w           ; 15  position / w 2 | 1 / w 0+
+        mulq.xyz    VF19,VF16,Q     lq.xy       VF14,77(VI03)           ; 16  uv / w 2 | load uv 0+
+        ftoi4       VF20,VF20       lq.xy       VF15,78(VI03)           ; 17  to integer 0 | load uv 1+
+        ftoi4       VF21,VF21       lq.xy       VF16,79(VI03)           ; 18  to integer 1 | load uv 2+
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 19  to screen 2 | next input
+        itof0       VF23,VF23       sq.xyz      VF19,225(VI02)          ; 20  colour to float 0 | store uv 2
+        itof0       VF24,VF24       sq          VF20,221(VI02)          ; 21  colour to float 1 | store position 0
+        itof0       VF25,VF25       sq          VF21,224(VI02)          ; 22  colour to float 2 | store position 1
+        mulax       ACC,VF01,VF09x  NOP                                 ; 23  transform 1+ | -
+        madday      ACC,VF02,VF09y  iaddiu      VI02,VI02,9             ; 24  transform 1+ | next output
+        maddaz      ACC,VF03,VF09z  NOP                                 ; 25  transform 1+ | -
+        maddw       VF12,VF04,VF00w NOP                                 ; 26  transform 1+ | -
+        mul.xyz     VF23,VF23,VF07  NOP                                 ; 27  colour x tint 0 | -
+        mul.xyz     VF24,VF24,VF07  NOP                                 ; 28  colour x tint 1 | -
+        mul.xyz     VF25,VF25,VF07  NOP                                 ; 29  colour x tint 2 | -
+        ftoi4       VF22,VF22       NOP                                 ; 30  to integer 2 | -
+        ftoi0       VF23,VF23       NOP                                 ; 31  colour to integer 0 | -
+        ftoi0       VF24,VF24       NOP                                 ; 32  colour to integer 1 | -
+        ftoi0       VF25,VF25       NOP                                 ; 33  colour to integer 2 | -
+        mulax       ACC,VF01,VF10x  sq      VF22,218(VI02)          ; 34  transform 2+ | store position 2
+        madday      ACC,VF02,VF10y  sq          VF23,211(VI02)          ; 35  transform 2+ | store colour 0
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF12w           ; 36  transform 2+ | 1 / w 1+
+        maddw       VF13,VF04,VF00w sq          VF24,214(VI02)          ; 37  transform 2+ | store colour 1
+        itof0.xy    VF14,VF14       sq          VF25,217(VI02)          ; 38  uv to float 0+ | store colour 2
+        itof0.xy    VF15,VF15       NOP                                 ; 39  uv to float 1+ | -
+        itof0.xy    VF16,VF16       NOP                                 ; 40  uv to float 2+ | -
+        mulq.xyz    VF20,VF11,Q     NOP ; 41  position / w 0+ | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 42  uv / w 0+ | -
+        mulaw.w     ACC,VF00,VF06w     mtir        VI12,VF22w          ;  E0 haze: ACC.w=b | fog of corner 2 to VI
+        maddw.w     VF20,VF11,VF05w    NOP                             ;  E1 haze vertex 0
+        maddw.w     VF21,VF12,VF05w    NOP                             ;  E2 haze vertex 1
+        maddw.w     VF22,VF13,VF05w    NOP                             ;  E3 haze vertex 2
+        NOP                            NOP                             ;  E4 - | -
+        maxw.w      VF20,VF20,VF27w    iadd        VI12,VI12,VI01      ;  E5 clamp 0 | combine ADC
+        maxw.w      VF21,VF21,VF27w    NOP                             ;  E6 clamp 0 | -
+        maxw.w      VF22,VF22,VF27w    isw.w       VI12,218(VI02)      ;  E7 clamp 0 | store ADC+fog 2
+        NOP                            NOP                             ;  E8 - | -
+        minix.w     VF20,VF20,VF27x    NOP                             ;  E9 clamp 255 | -
+        minix.w     VF21,VF21,VF27x    ibne        VI03,VI07,packed_tinted_haze_blend   ; E10 clamp 255 | next triangle
+        minix.w     VF22,VF22,VF27x    NOP                             ; E11 clamp 255 | delay
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+; ---- Land: light from a normal in each corner, appended behind the programs above ----
+; Made by make_land.py. As packed_tinted and packed_tinted_haze (opaque), but for the colour and for where the matrix lies:
+;   from TOP:  1 red green whole step    146-217 nx ny nz brightness (integers with a sign)    440-443 matrix columns    444 to the sun x y z -
+;   absolute:  4-7 and 500 as above      510 ambient r g b -    511 sun r g b -
+; s = max(0, n . to the sun), colour = (ambient + sun s) brightness, at most 255; ambient and sun are multiplied by hue x tint once a batch, blue is
+; 3 - red - green. alpha 128. What the numbers are scaled by: core/land_light.h.
+; In the loops: VF07 ambient, and y of the sun's direction; VF28 sun, and x; VF26 w = z of it; VF27 255 - - 0; VF17-19 w = s; VF23-25 normal
+; and brightness; VF29-31 colour, w = 128. In land_haze: VI11 = 0x8000, VI12 the haze of the last corner.
+land_start:
+        minix.w     VF27,VF00,VF00x xtop        VI02                    ;  0  0 | -
+        minix.w     VF21,VF00,VF00x iaddiu      VI10,VI00,3             ;  1  w = 0 | 3
+        minix.w     VF20,VF00,VF00x lq          VF08,2(VI02)            ;  2  w = 0 | load position 0
+        NOP                         lq          VF10,4(VI02)            ;  3  - | load position 2
+        NOP                         lq          VF09,3(VI02)            ;  4  - | load position 1
+        NOP                         lq          VF30,1(VI02)            ;  5  - | hue red, green, whole, step
+        NOP                         mfir.z      VF29,VI10               ;  6  - | 3
+        NOP                         lq          VF07,7(VI00)            ;  7  - | tint
+        itof0.xyz   VF08,VF08       lq          VF03,442(VI02)          ;  8  to float 0 | matrix 2
+        itof0.xyz   VF10,VF10       lq          VF02,441(VI02)          ;  9  to float 2 | matrix 1
+        itof0.z     VF29,VF29       lq          VF01,440(VI02)          ; 10  3 to float | matrix 0
+        NOP                         lq          VF26,444(VI02)          ; 11  - | to the sun
+        mulw        VF03,VF03,VF30w lq.xy       VF14,74(VI02)           ; 12  matrix x step 2 | load uv 0
+        mulw        VF02,VF02,VF30w iaddiu      VI04,VI00,255           ; 13  matrix x step 1 | 255
+        subx.z      VF30,VF29,VF30x lq.xyz      VF28,511(VI00)          ; 14  blue = 3 - red | sun
+        mulx.w      VF28,VF00,VF26x mfir.x      VF27,VI04               ; 15  to the sun x | 255
+        itof0.xyz   VF09,VF09       iaddiu      VI03,VI02,0             ; 16  to float 1 | input
+        mulz.w      VF26,VF00,VF26z lq          VF04,443(VI02)          ; 17  to the sun z | matrix 3
+        suby.z      VF30,VF30,VF30y lq.xy       VF15,75(VI02)           ; 18  blue - green | load uv 1
+        itof0.x     VF27,VF27       lq.xyz      VF31,510(VI00)          ; 19  255 to float | ambient
+        NOP                         iaddiu      VI08,VI02,218           ; 20  - | what to kick
+        mulw        VF01,VF01,VF30w lq.z        VF16,1(VI02)            ; 21  matrix x step 0 | uv z = whole 2
+        mul.xyz     VF30,VF30,VF07  lq.z        VF15,1(VI02)            ; 22  hue x tint | uv z = whole 1
+        NOP                         ilw.x       VI07,0(VI02)            ; 23  - | count
+        NOP                         iaddiu      VI05,VI00,128           ; 24  - | alpha
+        muly.w      VF07,VF00,VF26y iaddiu      VI09,VI00,0x7fff        ; 25  to the sun y | count
+        mul.xyz     VF07,VF31,VF30  lq          VF25,0(VI02)            ; 26  ambient x both | GIF tag
+        itof0.xy    VF15,VF15       mfir.w      VF30,VI05               ; 27  uv to float 1 | alpha 1
+        mul.xyz     VF28,VF28,VF30  iand        VI07,VI07,VI09          ; 28  sun x both | count
+        itof0.xy    VF14,VF14       mfir.w      VF31,VI05               ; 29  uv to float 0 | alpha 2
+        mulax       ACC,VF01,VF08x  iadd        VI07,VI07,VI03          ; 30  transform 0 | end of input
+        madday      ACC,VF02,VF08y  sq          VF25,218(VI02)          ; 31  transform 0 | GIF tag
+        maddaz      ACC,VF03,VF08z  mfir.w      VF29,VI05               ; 32  transform 0 | alpha 0
+        maddw       VF11,VF04,VF00w lq          VF06,5(VI00)            ; 33  transform 0 | offset
+        mulax       ACC,VF01,VF09x  lq          VF05,4(VI00)            ; 34  transform 1 | scale
+        madday      ACC,VF02,VF09y  lq.z        VF14,1(VI02)            ; 35  transform 1 | uv z = whole 0
+land:
+        maddaz      ACC,VF03,VF09z  lq          VF24,147(VI03)          ;  0  transform 1 | load normal 1
+        maddw       VF12,VF04,VF00w div         Q,VF00w,VF11w           ;  1  transform 1 | 1 / w 0
+        mulax       ACC,VF01,VF10x  lq          VF25,148(VI03)          ;  2  transform 2 | load normal 2
+        madday      ACC,VF02,VF10y  NOP                                 ;  3  transform 2 | -
+        maddaz      ACC,VF03,VF10z  lq          VF23,146(VI03)          ;  4  transform 2 | load normal 0
+        maddw       VF13,VF04,VF00w iaddiu      VI02,VI02,9             ;  5  transform 2 | next output
+        itof0       VF24,VF24       NOP                                 ;  6  normal to float 1 | -
+        itof0       VF25,VF25       NOP                                 ;  7  normal to float 2 | -
+        itof0       VF23,VF23       NOP                                 ;  8  normal to float 0 | -
+        clipw.xyz   VF11xyz,VF11w   div         Q,VF00w,VF12w           ;  9  clip 0 | 1 / w 1
+        clipw.xyz   VF12xyz,VF12w   NOP                                 ; 10  clip 1 | -
+        mulq.xyz    VF20,VF11,Q     NOP                                 ; 11  position / w 0 | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 12  uv / w 0 | -
+        mulax.w     ACC,VF28,VF24x  lq.xy       VF16,76(VI03)           ; 13  s 1 = n . to the sun | load uv 2
+        madday.w    ACC,VF07,VF24y  NOP                                 ; 14  s 1 = n . to the sun | -
+        maddz.w     VF18,VF26,VF24z NOP                                 ; 15  s 1 = n . to the sun | -
+        mulax.w     ACC,VF28,VF25x  NOP                                 ; 16  s 2 = n . to the sun | -
+        madday.w    ACC,VF07,VF25y  NOP                                 ; 17  s 2 = n . to the sun | -
+        maddz.w     VF19,VF26,VF25z div         Q,VF00w,VF13w           ; 18  s 2 = n . to the sun | 1 / w 2
+        mulq.xyz    VF18,VF15,Q     NOP                                 ; 19  uv / w 1 | -
+        mulq.xyz    VF21,VF12,Q     NOP                                 ; 20  position / w 1 | -
+        maxw.w      VF18,VF18,VF27w NOP                                 ; 21  s 1 not below 0 | -
+        maxw.w      VF19,VF19,VF27w NOP                                 ; 22  s 2 not below 0 | -
+        clipw.xyz   VF13xyz,VF13w   sq.xyz      VF18,213(VI02)          ; 23  clip 2 | store uv 1
+        itof0.xy    VF16,VF16       NOP                                 ; 24  uv to float 2 | -
+        mulax.w     ACC,VF28,VF23x  NOP                                 ; 25  s 0 = n . to the sun | -
+        madday.w    ACC,VF07,VF23y  NOP                                 ; 26  s 0 = n . to the sun | -
+        maddz.w     VF17,VF26,VF23z sq.xyz      VF17,210(VI02)          ; 27  s 0 = n . to the sun | store uv 0
+        mulq.xyz    VF22,VF13,Q     lq          VF08,5(VI03)            ; 28  position / w 2 | load position 0+
+        mulaw.xyz   ACC,VF06,VF00w  lq          VF10,7(VI03)            ; 29  screen offset | load position 2+
+        madd.xyz    VF20,VF20,VF05  lq          VF09,6(VI03)            ; 30  to screen 0 | load position 1+
+        madd.xyz    VF21,VF21,VF05  fcand       VI01,0x3ffff            ; 31  to screen 1 | drop?
+        madd.xyz    VF22,VF22,VF05  iaddiu      VI03,VI03,3             ; 32  to screen 2 | next input
+        maxw.w      VF17,VF17,VF27w iaddiu      VI01,VI01,0x7fff        ; 33  s 0 not below 0 | drop?
+        itof0.xyz   VF08,VF08       NOP                                 ; 34  to float 0+ | -
+        itof0.xyz   VF10,VF10       isw.w       VI01,218(VI02)          ; 35  to float 2+ | drop?
+        ftoi4.xyz   VF21,VF21       NOP                                 ; 36  to integer 1 | -
+        mulaw.xyz   ACC,VF07,VF00w  NOP                                 ; 37  ambient | -
+        maddw.xyz   VF29,VF28,VF17w lq.xy       VF14,74(VI03)           ; 38  colour 0 = ambient + sun x s | load uv 0+
+        maddw.xyz   VF30,VF28,VF18w NOP                                 ; 39  colour 1 = ambient + sun x s | -
+        maddw.xyz   VF31,VF28,VF19w sq          VF21,215(VI02)          ; 40  colour 2 = ambient + sun x s | store position 1
+        mulq.xyz    VF19,VF16,Q     NOP                                 ; 41  uv / w 2 | -
+        itof0.xyz   VF09,VF09       NOP                                 ; 42  to float 1+ | -
+        mulw.xyz    VF30,VF30,VF24w NOP                                 ; 43  colour 1 x brightness | -
+        mulw.xyz    VF31,VF31,VF25w lq.xy       VF15,75(VI03)           ; 44  colour 2 x brightness | load uv 1+
+        mulw.xyz    VF29,VF29,VF23w sq.xyz      VF19,216(VI02)          ; 45  colour 0 x brightness | store uv 2
+        ftoi4.xyz   VF22,VF22       NOP                                 ; 46  to integer 2 | -
+        minix.xyz   VF30,VF30,VF27x NOP                                 ; 47  colour 1 not above 255 | -
+        minix.xyz   VF31,VF31,VF27x NOP                                 ; 48  colour 2 not above 255 | -
+        minix.xyz   VF29,VF29,VF27x NOP                                 ; 49  colour 0 not above 255 | -
+        ftoi4.xyz   VF20,VF20       sq.xyz      VF22,218(VI02)          ; 50  to integer 0 | store position 2
+        ftoi0.xyz   VF30,VF30       NOP                                 ; 51  colour to integer 1 | -
+        ftoi0.xyz   VF31,VF31       NOP                                 ; 52  colour to integer 2 | -
+        itof0.xy    VF15,VF15       NOP                                 ; 53  uv to float 1+ | -
+        ftoi0.xyz   VF29,VF29       sq          VF20,212(VI02)          ; 54  colour to integer 0 | store position 0
+        itof0.xy    VF14,VF14       sq          VF30,214(VI02)          ; 55  uv to float 0+ | store colour 1
+        mulax       ACC,VF01,VF08x  NOP                                 ; 56  transform 0+ | -
+        madday      ACC,VF02,VF08y  sq          VF31,217(VI02)          ; 57  transform 0+ | store colour 2
+        maddaz      ACC,VF03,VF08z  sq          VF29,211(VI02)          ; 58  transform 0+ | store colour 0
+        maddw       VF11,VF04,VF00w NOP                                 ; 59  transform 0+ | -
+        mulax       ACC,VF01,VF09x  ibne        VI03,VI07,land          ; 60  transform 1+ | next triangle
+        madday      ACC,VF02,VF09y  NOP                                 ; 61  transform 1+ | -
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+land_haze_start:
+        NOP                         iaddiu      VI10,VI00,3             ;  0  - | 3
+        NOP                         xtop        VI02                    ;  1  - | -
+        NOP                         lq          VF05,4(VI00)            ;  2  - | scale
+        NOP                         lq          VF26,444(VI02)          ;  3  - | to the sun
+        NOP                         mfir.z      VF29,VI10               ;  4  - | 3
+        NOP                         lq          VF30,1(VI02)            ;  5  - | hue red, green, whole, step
+        NOP                         lq          VF01,440(VI02)          ;  6  - | matrix 0
+        mulz.w      VF26,VF00,VF26z lq          VF09,3(VI02)            ;  7  to the sun z | load position 1
+        itof0.z     VF29,VF29       lq          VF02,441(VI02)          ;  8  3 to float | matrix 1
+        NOP                         lq          VF10,4(VI02)            ;  9  - | load position 2
+        mulw        VF01,VF01,VF30w lq.xy       VF14,74(VI02)           ; 10  matrix x step 0 | load uv 0
+        itof0.xyz   VF09,VF09       lq.xy       VF15,75(VI02)           ; 11  to float 1 | load uv 1
+        subx.z      VF30,VF29,VF30x iaddiu      VI05,VI00,128           ; 12  blue = 3 - red | alpha
+        mulw        VF02,VF02,VF30w lq          VF08,2(VI02)            ; 13  matrix x step 1 | load position 0
+        NOP                         lq.xyz      VF28,511(VI00)          ; 14  - | sun
+        NOP                         lq.xy       VF16,76(VI02)           ; 15  - | load uv 2
+        suby.z      VF30,VF30,VF30y lq          VF07,7(VI00)            ; 16  blue - green | tint
+        muly.w      VF07,VF00,VF26y lq          VF06,5(VI00)            ; 17  to the sun y | offset
+        NOP                         lq          VF27,6(VI00)            ; 18  - | 255 0 16 0
+        itof0.xyz   VF08,VF08       lq.xyz      VF31,510(VI00)          ; 19  to float 0 | ambient
+        mul.xyz     VF30,VF30,VF07  ilw.x       VI07,0(VI02)            ; 20  hue x tint | count
+        NOP                         iaddiu      VI09,VI00,0x7fff        ; 21  - | count
+        mul.z       VF06,VF06,VF27  lq          VF25,500(VI00)          ; 22  depth offset x 16 | haze tag
+        mul.z       VF05,VF05,VF27  lq.x        VF25,0(VI02)            ; 23  depth scale x 16 | count of the tag
+        mul.xyz     VF07,VF31,VF30  iaddiu      VI03,VI02,0             ; 24  ambient x both | input
+        NOP                         iand        VI07,VI07,VI09          ; 25  - | count
+        NOP                         iaddiu      VI08,VI02,218           ; 26  - | what to kick
+        itof0.xyz   VF10,VF10       lq          VF03,442(VI02)          ; 27  to float 2 | matrix 2
+        NOP                         iadd        VI07,VI07,VI03          ; 28  - | end of input
+        mul.xyz     VF28,VF28,VF30  sq          VF25,218(VI02)          ; 29  sun x both | GIF tag
+        mulx.w      VF28,VF00,VF26x lq          VF04,443(VI02)          ; 30  to the sun x | matrix 3
+        mulw        VF03,VF03,VF30w lq.z        VF15,1(VI02)            ; 31  matrix x step 2 | uv z = whole 1
+        itof0.xy    VF16,VF16       mfir.w      VF30,VI05               ; 32  uv to float 2 | alpha 1
+        itof0.xy    VF14,VF14       mfir.w      VF31,VI05               ; 33  uv to float 0 | alpha 2
+        mulax       ACC,VF01,VF08x  iaddiu      VI11,VI00,0x7fff        ; 34  transform 0 | mask
+        madday      ACC,VF02,VF08y  lq.z        VF16,1(VI02)            ; 35  transform 0 | uv z = whole 2
+        maddaz      ACC,VF03,VF08z  mfir.w      VF29,VI05               ; 36  transform 0 | alpha 0
+        maddw       VF11,VF04,VF00w iaddiu      VI11,VI11,1             ; 37  transform 0 | mask = 0x8000
+        itof0.xy    VF15,VF15       lq.z        VF14,1(VI02)            ; 38  uv to float 1 | uv z = whole 0
+land_haze:
+        mulax       ACC,VF01,VF10x  lq          VF24,147(VI03)          ;  0  transform 2 | load normal 1
+        madday      ACC,VF02,VF10y  lq          VF23,146(VI03)          ;  1  transform 2 | load normal 0
+        maddaz      ACC,VF03,VF10z  div         Q,VF00w,VF11w           ;  2  transform 2 | 1 / w 0
+        maddw       VF13,VF04,VF00w lq          VF25,148(VI03)          ;  3  transform 2 | load normal 2
+        itof0       VF24,VF24       NOP                                 ;  4  normal to float 1 | -
+        clipw.xyz   VF11xyz,VF11w   NOP                                 ;  5  clip 0 | -
+        itof0       VF23,VF23       NOP                                 ;  6  normal to float 0 | -
+        mulax       ACC,VF01,VF09x  NOP                                 ;  7  transform 1 | -
+        madday      ACC,VF02,VF09y  NOP                                 ;  8  transform 1 | -
+        maddaz      ACC,VF03,VF09z  NOP                                 ;  9  transform 1 | -
+        maddw       VF12,VF04,VF00w NOP                                 ; 10  transform 1 | -
+        itof0       VF25,VF25       NOP                                 ; 11  normal to float 2 | -
+        mulaw.w     ACC,VF00,VF06w  NOP                                 ; 12  haze base | -
+        maddw.w     VF20,VF11,VF05w NOP                                 ; 13  haze 0 | -
+        maddw.w     VF21,VF12,VF05w div         Q,VF00w,VF12w           ; 14  haze 1 | 1 / w 1
+        maddw.w     VF22,VF13,VF05w NOP                                 ; 15  haze 2 | -
+        mulq.xyz    VF17,VF14,Q     NOP                                 ; 16  uv / w 0 | -
+        mulq.xyz    VF20,VF11,Q     NOP                                 ; 17  position / w 0 | -
+        mulax.w     ACC,VF28,VF23x  NOP                                 ; 18  s 0 = n . to the sun | -
+        madday.w    ACC,VF07,VF23y  NOP                                 ; 19  s 0 = n . to the sun | -
+        maddz.w     VF17,VF26,VF23z sq.xyz      VF17,219(VI02)          ; 20  s 0 = n . to the sun | store uv 0
+        mulax.w     ACC,VF28,VF24x  NOP                                 ; 21  s 1 = n . to the sun | -
+        madday.w    ACC,VF07,VF24y  div         Q,VF00w,VF13w           ; 22  s 1 = n . to the sun | 1 / w 2
+        maddz.w     VF18,VF26,VF24z NOP                                 ; 23  s 1 = n . to the sun | -
+        mulq.xyz    VF18,VF15,Q     NOP                                 ; 24  uv / w 1 | -
+        mulq.xyz    VF21,VF12,Q     NOP                                 ; 25  position / w 1 | -
+        mulax.w     ACC,VF28,VF25x  NOP                                 ; 26  s 2 = n . to the sun | -
+        madday.w    ACC,VF07,VF25y  NOP                                 ; 27  s 2 = n . to the sun | -
+        maddz.w     VF19,VF26,VF25z sq.xyz      VF18,222(VI02)          ; 28  s 2 = n . to the sun | store uv 1
+        maxw.w      VF17,VF17,VF27w NOP                                 ; 29  s 0 not below 0 | -
+        maxw.w      VF22,VF22,VF27w NOP                                 ; 30  haze 2 not below 0 | -
+        maxw.w      VF21,VF21,VF27w NOP                                 ; 31  haze 1 not below 0 | -
+        mulq.xyz    VF22,VF13,Q     NOP                                 ; 32  position / w 2 | -
+        mulaw.xyz   ACC,VF06,VF00w  NOP                                 ; 33  screen offset | -
+        madd.xyz    VF20,VF20,VF05  NOP                                 ; 34  to screen 0 | -
+        madd.xyz    VF21,VF21,VF05  NOP                                 ; 35  to screen 1 | -
+        madd.xyz    VF22,VF22,VF05  NOP                                 ; 36  to screen 2 | -
+        maxw.w      VF19,VF19,VF27w NOP                                 ; 37  s 2 not below 0 | -
+        maxw.w      VF18,VF18,VF27w NOP                                 ; 38  s 1 not below 0 | -
+        minix.w     VF22,VF22,VF27x NOP                                 ; 39  haze 2 not above 255 | -
+        minix.w     VF21,VF21,VF27x lq          VF09,6(VI03)            ; 40  haze 1 not above 255 | load position 1+
+        clipw.xyz   VF12xyz,VF12w   iaddiu      VI03,VI03,3             ; 41  clip 1 | next input
+        clipw.xyz   VF13xyz,VF13w   lq          VF10,4(VI03)            ; 42  clip 2 | load position 2+
+        ftoi4       VF22,VF22       lq.xy       VF14,74(VI03)           ; 43  to integer 2 | load uv 0+
+        itof0.xyz   VF09,VF09       lq.xy       VF15,75(VI03)           ; 44  to float 1+ | load uv 1+
+        ftoi4       VF21,VF21       iaddiu      VI02,VI02,9             ; 45  to integer 1 | next output
+        mulq.xyz    VF19,VF16,Q     lq          VF08,2(VI03)            ; 46  uv / w 2 | load position 0+
+        maxw.w      VF20,VF20,VF27w mtir        VI12,VF22w              ; 47  haze 0 not below 0 | haze 2
+        mulaw.xyz   ACC,VF07,VF00w  lq.xy       VF16,76(VI03)           ; 48  ambient | load uv 2+
+        maddw.xyz   VF29,VF28,VF17w fcand       VI01,0x3ffff            ; 49  colour 0 = ambient + sun x s | drop?
+        maddw.xyz   VF30,VF28,VF18w NOP                                 ; 50  colour 1 = ambient + sun x s | -
+        maddw.xyz   VF31,VF28,VF19w iaddiu      VI01,VI01,0x7fff        ; 51  colour 2 = ambient + sun x s | drop?
+        itof0.xyz   VF08,VF08       NOP                                 ; 52  to float 0+ | -
+        mulw.xyz    VF29,VF29,VF23w iand        VI01,VI01,VI11          ; 53  colour 0 x brightness | drop?
+        mulw.xyz    VF30,VF30,VF24w NOP                                 ; 54  colour 1 x brightness | -
+        mulw.xyz    VF31,VF31,VF25w iadd        VI12,VI12,VI01          ; 55  colour 2 x brightness | haze 2 and drop?
+        minix.w     VF20,VF20,VF27x sq.xyz      VF19,216(VI02)          ; 56  haze 0 not above 255 | store uv 2
+        minix.xyz   VF29,VF29,VF27x isw.w       VI12,218(VI02)          ; 57  colour 0 not above 255 | store haze 2, drop?
+        minix.xyz   VF30,VF30,VF27x sq.xyz      VF22,218(VI02)          ; 58  colour 1 not above 255 | store position 2
+        minix.xyz   VF31,VF31,VF27x NOP                                 ; 59  colour 2 not above 255 | -
+        itof0.xyz   VF10,VF10       NOP                                 ; 60  to float 2+ | -
+        ftoi4       VF20,VF20       NOP                                 ; 61  to integer 0 | -
+        ftoi0.xyz   VF30,VF30       sq          VF21,215(VI02)          ; 62  colour to integer 1 | store position 1
+        ftoi0.xyz   VF29,VF29       NOP                                 ; 63  colour to integer 0 | -
+        ftoi0.xyz   VF31,VF31       NOP                                 ; 64  colour to integer 2 | -
+        itof0.xy    VF16,VF16       sq          VF20,212(VI02)          ; 65  uv to float 2+ | store position 0
+        itof0.xy    VF14,VF14       sq          VF30,214(VI02)          ; 66  uv to float 0+ | store colour 1
+        mulax       ACC,VF01,VF08x  sq          VF29,211(VI02)          ; 67  transform 0+ | store colour 0
+        madday      ACC,VF02,VF08y  sq          VF31,217(VI02)          ; 68  transform 0+ | store colour 2
+        maddaz      ACC,VF03,VF08z  NOP                                 ; 69  transform 0+ | -
+        maddw       VF11,VF04,VF00w ibne        VI03,VI07,land_haze     ; 70  transform 0+ | next triangle
+        itof0.xy    VF15,VF15       NOP                                 ; 71  uv to float 1+ | -
+        NOP                         xgkick      VI08
+        NOP[E]                      NOP
+        NOP                         NOP
+        .align 4
+World_CodeEnd:

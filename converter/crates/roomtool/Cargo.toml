@@ -1,0 +1,15 @@
+[package]
+name = "roomtool"
+description = "Makes, converts and previews PS2 room files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+iso = { path = "../iso" }
+pack = { path = "../pack" }
+ab_glyph = "0.2"
+png = "0.18"
+room = { path = "../room" }
+rayon = "1"

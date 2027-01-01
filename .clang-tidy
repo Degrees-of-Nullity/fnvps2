@@ -1,0 +1,19 @@
+# What `clang-tidy` looks for in runtime/core, story and play, in every `tools/check.py`: docs/quality.md. Everything that is left on is an error.
+#
+# Switched off, with how often it spoke on 24-12-2026 and why; no fault was among those looked at:
+#   bugprone-easily-swappable-parameters (122), implicit-widening-of-multiplication-result (77), integer-division (20), assignment-in-if-condition (20),
+#     narrowing-conversions (12): how this code is written; sizes are checked where files are read, and UBSan watches the numbers
+#   bugprone-signed-bitwise (669): flags in ints
+#   bugprone-suspicious-memory-comparison, suspicious-string-compare (13): two floats that are the same bits are what is asked
+#   bugprone-incorrect-roundings (4), float-loop-counter, inc-dec-in-conditions, branch-clone, switch-missing-default-case, unhandled-code-paths (2 each): meant so
+#   clang-analyzer-security (45): it does not know that `story::check` has shown the interpreter's stack and places to be inside; the fuzzer asks that
+#   clang-analyzer-optin (23): the order of fields, which the files give; numbers beside the named ones of an enum
+#   misc-redundant-expression (3): `v - v == 0` asks whether a float is a number
+#   clang-analyzer-core.StackAddressEscape, NullPointerArithm (1 each): planes that `flush` is done with, a part of a file that is empty
+Checks: >
+  -*,bugprone-*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.*,
+  -bugprone-easily-swappable-parameters,-bugprone-implicit-widening-of-multiplication-result,-bugprone-integer-division,-bugprone-assignment-in-if-condition,
+  -bugprone-narrowing-conversions,-bugprone-signed-bitwise,-bugprone-suspicious-memory-comparison,-bugprone-suspicious-string-compare,-bugprone-incorrect-roundings,
+  -bugprone-float-loop-counter,-bugprone-inc-dec-in-conditions,-bugprone-branch-clone,-bugprone-switch-missing-default-case,-bugprone-unhandled-code-paths,
+  -clang-analyzer-core.StackAddressEscape,-clang-analyzer-core.NullPointerArithm
+WarningsAsErrors: "*"

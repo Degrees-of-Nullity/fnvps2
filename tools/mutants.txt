@@ -1,0 +1,9 @@
+# tools/mutants.py: the sources of the packer that were looked at, and why some changes need not be noticed.
+sources 4956d0d3832378f3
+crates/iso/src/lib.rs: replace | with ^ in both32  because the two halves have no bit in common
+crates/iso/src/lib.rs: replace | with ^ in both16  because the two halves have no bit in common
+crates/pack/src/block.rs: replace | with ^ in pack  because the two halves have no bit in common
+crates/pack/src/block.rs: replace > with >= in longest  because the result is the same: at line 24 a copy of the byte before that was as long as could be is one shorter here (still <= SHORTEST), and at line 35 an equal-length match further back is still valid LZ4
+crates/pack/src/block.rs: replace > with == in longest  because the result is the same: a long copy of the byte before is one shorter here, measured or not; only slower
+crates/pack/src/block.rs: replace > with >= in pack  because a copy of just 256 bytes is taken whole or tried in parts: a choice of speed
+crates/pack/src/block.rs: replace < with <= in pack  because behind the last byte nothing is ever taken, and the loop ends there

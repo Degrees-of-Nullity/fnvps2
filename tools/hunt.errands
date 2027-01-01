@@ -1,0 +1,49 @@
+# The hunting lesson won by a player of code: what is said of tools/opening.errands holds here too. Everything is done with sticks and buttons,
+# from the bed to the end of the lesson; tools/lesson.errands goes on from here.
+
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 30
+go 0011E660
+wait 10
+go 00104E85
+answer 0010A1E1
+stage 0010A214 10
+wait 20
+go 0010A206
+stage 0010A214 20
+wait 30
+hit 0010A202
+hit 0010A203
+hit 0010A204
+stage 0010A214 25
+go 0010A200
+stage 0010A214 30
+stage 0010A214 35
+go 0010A1FF
+stage 0010A214 40
+kill 0010A1FD
+kill 0010A1FE
+stage 0010A214 50
+use 00104E85
+go 0010A1FC
+kill 0010A20F
+kill 0010A210
+kill 0010ABB0
+go 0010B3DE
+kill 0010A211
+kill 0010A212
+kill 0010A213
+goal 0010A214 60
+go 00104E85
+use 00104E85
+stage 0015D912 10
+wait 20

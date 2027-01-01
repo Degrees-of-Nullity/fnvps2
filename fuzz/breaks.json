@@ -1,0 +1,9 @@
+[
+  ["memory: letters of a packed block run past their end", "runtime/core/lz4_inner.h", "if (letters > uint32_t(out_end - out)) return void(z.failed = true);", "", "python fuzz/run.py 115 packed"],
+  ["memory: a copy from before the beginning", "runtime/core/lz4_inner.h", "if (!distance || distance > uint32_t(out - first) || length", "if (!distance || length", "python fuzz/run.py 115 packed"],
+  ["memory: a save longer than what was read", "runtime/play/save.cpp", "h.bytes > sizeof h && h.bytes <= bytes &&", "h.bytes > sizeof h &&", "python fuzz/run.py 115 save"],
+  ["memory: a corner of a point that is not there", "runtime/core/skin.cpp", "if (index[i] >= a->points) return \"actor: no such point\";", "if (index[i] == 0xffff) return \"actor: no such point\";", "python fuzz/run.py 115 readers"],
+  ["memory: sparks past their list", "runtime/play/strike.cpp", "b.next_spark = (b.next_spark + 1) % SPARKS;", "b.next_spark = b.next_spark + 1;", "python fuzz/run.py 115 hands"],
+  ["law 11.4: more rounds in the weapon than the player still has", "runtime/play/weapon.cpp", "    if (a.loaded > all) fill(g, all);\n", "", "python fuzz/run.py 115 hands"],
+  ["law 12.3: a save forgets an option", "runtime/play/save.cpp", "h.subtitles = g.menus.options.subtitles;", "h.subtitles = 1;", "python fuzz/run.py 115 hands"]
+]

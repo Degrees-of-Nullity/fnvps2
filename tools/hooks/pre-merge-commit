@@ -1,0 +1,3 @@
+#!/bin/sh
+# `git merge` that commits by itself asks this one, before it writes down that it is a merge; `git merge --no-commit` and `git commit` ask the other.
+exec "${0%/*}/pre-commit" merge

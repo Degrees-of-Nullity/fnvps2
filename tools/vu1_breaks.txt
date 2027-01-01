@@ -1,0 +1,24 @@
+# tools/vu1_breaks.py: the cycles until a result is there with which each program is still right, and what became of each break
+sources 9c4d1cfd289b0754
+World_CodeStart          VF 1-7  LOAD 1-4  ILW 1-12  Q 7-8  CLIP 1-6  MAC 3-5
+people_start             VF 1-12  LOAD 1-12  ILW 1-12  Q 3-8  CLIP 1-6  MAC 1-12
+packed_start             VF 1-4  LOAD 1-5  ILW 1-12  Q 7-12  CLIP 1-5  MAC 3-5
+haze_start               VF 1-7  LOAD 1-4  ILW 1-12  Q 7-8  CLIP 1-6  MAC 3-5
+haze_blend_start         VF 1-7  LOAD 1-4  ILW 1-12  Q 7-8  CLIP 1-6  MAC 3-5
+people_haze_start        VF 1-12  LOAD 1-12  ILW 1-12  Q 3-8  CLIP 1-6  MAC 1-12
+packed_haze_start        VF 1-4  LOAD 1-5  ILW 1-12  Q 7-12  CLIP 1-5  MAC 3-5
+packed_blend_haze_start  VF 1-4  LOAD 1-5  ILW 1-12  Q 7-12  CLIP 1-5  MAC 3-5
+land_start               VF 1-12  LOAD 1-12  ILW 1-12  Q 4-10  CLIP 1-8  MAC 1-12
+land_haze_start          VF 1-12  LOAD 1-12  ILW 1-12  Q 4-10  CLIP 1-7  MAC 1-12
+left out         1855 noticed, 35 harmless, 0 excused, 0 a hole
+after the next   1165 noticed, 725 harmless, 0 excused, 0 a hole
+another operand  1672 noticed, 54 harmless, 1 excused, 0 a hole
+another field    1157 noticed, 365 harmless, 18 excused, 0 a hole
+maxw.w VF22,VF22,VF27w: another operand, maxw.w VF22,VF22,VF02w  because VF02w is a cosine times the step of the whole numbers, far below 1, and less than one whole step of haze is cut off
+minix.w VF20,VF20,VF27x: another field, minix.xw VF20,VF20,VF27x  because x, y and z over w are above 255 only at a corner far outside of the picture, and its triangle is not drawn
+minix.w VF20,VF20,VF27x: another field, minix.xyzw VF20,VF20,VF27x  because x, y and z over w are above 255 only at a corner far outside of the picture, and its triangle is not drawn
+minix.w VF20,VF20,VF27x: another field, minix.yw VF20,VF20,VF27x  because x, y and z over w are above 255 only at a corner far outside of the picture, and its triangle is not drawn
+minix.w VF20,VF20,VF27x: another field, minix.zw VF20,VF20,VF27x  because x, y and z over w are above 255 only at a corner far outside of the picture, and its triangle is not drawn
+mul.xyz VF23,VF23,VF07: another field, mul.xyzw VF23,VF23,VF07  because the fourth number of a tint is always 1
+mul.xyz VF24,VF24,VF07: another field, mul.xyzw VF24,VF24,VF07  because the fourth number of a tint is always 1
+mul.xyz VF25,VF25,VF07: another field, mul.xyzw VF25,VF25,VF07  because the fourth number of a tint is always 1

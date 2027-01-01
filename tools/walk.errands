@@ -1,0 +1,34 @@
+# From the doctor's house to the saloon, in, out again and on to the range (runtime/play/bot.h; see opening.errands).
+# By the walking maps, with places in between, so that it crosses more borders between pieces of the land.
+
+# The doctor's house: name, looks, attributes, the questions on the couch, skills, traits, goodbye.
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# Out of the door, down the hill, along the road to the saloon.
+use 00103E61
+go 0011E660
+go 00124125
+go 0016ADC6
+go 0016A527
+go 0010747B
+go 00106971
+go 00106972
+use 0010636F
+wait 20
+
+# Out again, to the range.
+use 0010618E
+go 0015ED61
+go 001658B7
+go 00106D3C
+wait 20

@@ -1,0 +1,33 @@
+# Locks, keys and a terminal (docs/belongings.md, 3 and 4). By the numbers of the game's own records, see opening.errands.
+
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# A chest whose key lies in the same place.
+put 001767AB
+use 001767AB
+put 00105229
+take 00105229
+
+# A pin from a chest.
+put 0010B74B
+take 0010B74B
+
+# A door that anybody can pick: in, out, and it stays open for good.
+put 00108BC7
+pick 00108BC7
+wait 20
+save
+use 0010AEDC
+wait 20
+use 00108BC7
+wait 20

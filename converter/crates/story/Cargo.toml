@@ -1,0 +1,7 @@
+[package]
+name = "story"
+description = "Writes story files (format/story.md): quests, talk, people, belongings and their scripts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true

@@ -1,0 +1,16 @@
+# What `ruff` looks for in our Python, in every `tools/check.py`. Few rules, each of which points at code that does something else than it says.
+target-version = "py312"
+line-length = 200
+
+[lint]
+select = [
+    "F",       # names that are not there, are never used, or are set and forgotten
+    "E9",      # what is no Python at all
+    "B",       # likely faults
+    "PLE",     # certain ones
+    "PLW1510", # a program is run and nobody says whether it may fail: so `check.py quick` once took a git that failed for "nothing changed"
+]
+ignore = [
+    "B023", # a function made in a loop that uses the loop's variable: ours are all called in the same round
+    "B905", # zip() of lists that may differ in length: 38 places looked at, and it is meant or cannot be
+]

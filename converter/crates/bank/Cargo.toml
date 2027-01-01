@@ -1,0 +1,14 @@
+[package]
+name = "bank"
+description = "Chooses, cuts and packs the game's own sounds for the engine: SOUNDS.DAT version 2"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+gamedata = { path = "../gamedata" }
+rayon = "1"
+roomtool = { path = "../roomtool" }
+speech = { path = "../speech" }
+story = { path = "../story" }

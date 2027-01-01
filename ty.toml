@@ -1,0 +1,18 @@
+# What `ty` looks for in our Python beside `ruff`: a call that does not fit its function, a name that a module does not have. It is there for what no test runs, the tools
+# for PCSX2 above all. Switched off is what only complained of code that is right: 147 remarks looked at on 24-12-2026, no fault among them.
+[environment]
+python-version = "3.12"
+python-platform = "win32" # PCSX2 is driven there; on Linux the same is asked
+extra-paths = ["tools", "fuzz"]
+
+[src]
+include = ["tools", "fuzz", "proofs"]
+
+[rules]
+unsupported-operator = "ignore"    # numbers and lists of numbers in one tuple, in the cost model and the readers of GS dumps
+not-subscriptable = "ignore"       # the same; and what re.search finds, where nothing found may be an error with a line number
+missing-union-attribute = "ignore" # the same
+invalid-argument-type = "ignore"   # fields that begin as None
+invalid-assignment = "ignore"      # the same
+not-iterable = "ignore"            # the same
+import-not-found = "ignore"        # a module that is not there ends a tool at its first line

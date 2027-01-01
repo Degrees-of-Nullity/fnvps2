@@ -1,0 +1,35 @@
+# Helping
+
+Playing it and telling us what went wrong is the most useful thing you can do.
+
+## Reporting a fault
+
+Open an issue. The form asks for the version, what you did and what you saw. A screenshot helps, and so does the place: what you were standing next to, or which quest was on. Look into [docs/release.md](docs/release.md#what-is-not-there-or-not-right-yet) first; many things are known to be missing.
+
+Please never attach the disc image, files of the game, or a BIOS, and do not ask for them here.
+
+If you have run it on a real console, tell us in any case. Nobody has done that yet.
+
+## Changing the code
+
+Open an issue before you begin something large, so that two people do not do the same work.
+
+1. Build it: [docs/development.md](docs/development.md). How the parts fit together: [docs/architecture.md](docs/architecture.md).
+2. Write the test that fails without your change, then the change. Tests must not need the game. If one does, mark it `#[ignore]` and read its folder from the variable `FNVPS2_GAME`.
+3. A fault gets a row in [docs/bugs.md](docs/bugs.md) that says how it was found and which test would see it come back.
+4. Run `python tools/check.py quick`, and for larger changes `python tools/check.py full`.
+
+Rules that are easy to miss:
+
+- No code from NVForever goes into `runtime/`, also not translated into C++, because the engine is linked with ps2sdk: see [licences.md](docs/licences.md). Rules and numbers may come from there. `converter/crates/gamedata` may use its code.
+- `runtime/core`, `runtime/story` and `runtime/play` must not know the console, so that they can be tested on the PC. Only `converter/crates/gamedata` may use NVForever. `tools/check_modules.py` looks after both.
+- Nothing is changed inside `third_party`.
+- A new kind of file on the disc, or a change to one, is described in `format/`, and its reader must refuse a damaged file.
+
+## Where code and content may come from
+
+- Nothing from the game may be in the repository: no model, picture, sound, text or line of dialogue, and nothing converted from them. Name people and quests by their numbers, or in a tool by the ids that the game's files give them.
+- No code or documents from Sony's own development kit, and none from leaks.
+- Code of others only if its licence goes together with GPL-3.0-or-later. Add it to [docs/licences.md](docs/licences.md).
+
+Your change will be under the licence of the project, GPL-3.0-or-later.

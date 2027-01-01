@@ -1,0 +1,48 @@
+[package]
+name = "gamedata"
+description = "Reads the player's own game install. The only crate that knows third_party/NVForever; it gives the others types of our own. Only reads the install."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["story"]
+# People, quests, talk, sounds, music and speech. The land and the rooms are made without: what is kept of them must not follow the story (fnvps2/src/cache.rs).
+story = []
+
+[dependencies]
+fnv-actor = { path = "../../../third_party/NVForever/crates/fnv-actor" }
+fnv-combat = { path = "../../../third_party/NVForever/crates/fnv-combat" }
+fnv-collide = { path = "../../../third_party/NVForever/crates/fnv-collide" }
+fnv-dds = { path = "../../../third_party/NVForever/crates/fnv-dds" }
+fnv-esm = { path = "../../../third_party/NVForever/crates/fnv-esm" }
+fnv-game = { path = "../../../third_party/NVForever/crates/fnv-game" }
+fnv-nav = { path = "../../../third_party/NVForever/crates/fnv-nav" }
+fnv-nif = { path = "../../../third_party/NVForever/crates/fnv-nif" }
+fnv-script = { path = "../../../third_party/NVForever/crates/fnv-script" }
+fnv-sim = { path = "../../../third_party/NVForever/crates/fnv-sim" }
+fnv-vfs = { path = "../../../third_party/NVForever/crates/fnv-vfs" }
+fnv-voice = { path = "../../../third_party/NVForever/crates/fnv-voice" }
+fnv-world = { path = "../../../third_party/NVForever/crates/fnv-world" }
+rand_chacha = "0.9"
+rayon = "1"
+serde_json = "1"
+story = { path = "../story" }
+
+[dev-dependencies]
+kilnlight = { path = "../kilnlight" }
+playcheck = { path = "../playcheck" }
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+room = { path = "../room" }
+storycheck = { path = "../storycheck" }
+
+# None of these is used here. NVForever has them with fewer features than others of our crates; so testing one crate by itself compiled NVForever a second time, for many minutes.
+# `tools/check.py` looks whether all crates still get the same.
+[dependencies.regex-syntax]
+version = "0.8"
+[dependencies.bitflags] # `film`, by its decoder
+version = "2"
+features = ["serde"]
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Graphics_Gdi", "Win32_Security", "Win32_System_Console", "Win32_System_JobObjects", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_Controls_Dialogs", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }

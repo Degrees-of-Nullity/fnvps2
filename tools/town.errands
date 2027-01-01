@@ -1,0 +1,111 @@
+# The fight for the town: first tools/lesson.errands as it is, then the talks before the fight, the fight itself and its reward.
+# Sticks and buttons only, no `put`.
+
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 30
+go 0011E660
+wait 10
+go 00104E85
+answer 0010A1E1
+stage 0010A214 10
+wait 20
+go 0010A206
+stage 0010A214 20
+wait 30
+hit 0010A202
+hit 0010A203
+hit 0010A204
+stage 0010A214 25
+go 0010A200
+stage 0010A214 30
+stage 0010A214 35
+go 0010A1FF
+stage 0010A214 40
+kill 0010A1FD
+kill 0010A1FE
+stage 0010A214 50
+use 00104E85
+go 0010A1FC
+kill 0010A20F
+kill 0010A210
+kill 0010ABB0
+go 0010B3DE
+kill 0010A211
+kill 0010A212
+kill 0010A213
+goal 0010A214 60
+go 00104E85
+use 00104E85
+stage 0015D912 10
+wait 20
+go 0010A1FF
+go 0015D982
+use 0015D982
+go 0010A206
+go 0015D981
+use 0015D981
+go 0010B3A8
+wait 100
+goal 0015D912 20
+go 0010A206
+go 0010A200
+go 00104E85
+use 00104E85
+goal 0015D912 30
+use 000CDB95
+answer 0013B2C2
+goal 0015D912 40
+wait 20
+go 0010A200
+go 0010A206
+go 00104C6D
+use 00104C6D
+wait 40
+# in that talk she tells what the quarrel was about
+stage 00104EAE 5
+# the one who hides in the filling station
+use 00104C7D
+answer 00104E63
+stage 00104EAE 10
+# who can shoot
+use 00104E85
+answer 00104E60
+answer 00104E5F
+stage 00104EAE 50
+# the doctor gives something against wounds
+go 00107236
+use 00104C0F
+answer 0010B964
+wait 20
+# back to the one who hides
+use 00104C7D
+answer 00104E59
+stage 00104EAE 60
+answer 00105CBE
+stage 00104EAE 65
+# she stands behind the door and begins to speak; then they come
+answer 00105CFF
+stage 00104EAE 70
+# Six against one are too many for somebody of the first level, and they come after the player: in the middle of the town, which fights too.
+go 001073E8
+wait 900
+kill 00104C70
+kill 00104C72
+kill 00104C73
+kill 00104C75
+kill 00104C77
+kill 00104C68
+stage 00104EAE 100
+wait 50
+# the first perk, of those that the second level offers
+learn 00044cb1
+wait 10

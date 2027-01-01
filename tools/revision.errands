@@ -1,0 +1,21 @@
+# The character is made anew at the town's edge (001164A3), and everything is kept as it was: skills, attributes, marks, traits.
+#   playcheck <folder made with --files> tools/revision.errands
+# At the end `the player: ...` says the same as after the doctor's house, but for the experience.
+
+# The doctor's house: name, looks, attributes, the questions on the couch, skills, traits, goodbye.
+stage 00104C1C 55
+go 00104C16
+stage 00104C1C 60
+goal 00104C1C 30
+use 00104C13
+stage 00104C1C 80
+use 00103E55
+stage 00104C1C 110
+go 00107236
+stage 00104C1C 200
+wait 50
+
+# Out, and to the place where the script of 0011649F asks: name, looks, attributes, skills, traits, and that is all.
+use 00103E61
+go 00157B38
+wait 100
