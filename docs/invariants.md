@@ -370,6 +370,7 @@ stays within its 1,024 bytes. No console has run any of this.
 | 21.40 | When the player holds `POINT_LIGHT_ITEM` (`55`), `Story::carried(player)` halves per-unit weights `<= 2.0` while `weight_of()` display, prices, and non-player containers stay unchanged | TESTED. Test: `light_items_perk_halves_light_weight_in_carried` |
 | 21.41 | When the player holds `POINT_SEE_HEALTH` (`47`), `Hud` populates `hit_anatomy`, `hit_hp`, and `hit_dt`, and `draw_hit` prints `"HP:<h> DT:<dt>"` below the hit bar clear of hint 3 and passing subtitles | TESTED. Test: `see_enemy_health_draws_hp_and_dt_under_bar` |
 | 21.42 | `use_here(const Story &, Form)` states plainly (`<= 80` chars, ending in `.`) what does not work in 0.1.0 for radiation (`pt=44`), skill books (`pt=11`), spent casings (`pt=57`), and perks `00165180`, `00031DE3`, `00031DAA` | TESTED. Test: `unsupported_perk_pages_state_honestly` |
+| 21.43 | What was cut off lies there until the player leaves the room or is taken back after dying: in that moment whoever lost it is whole | TESTED. Test: `what_was_cut_off_is_gone_when_the_player_comes_back` |
 | 22.1 | A call that names something of the wrong kind, nothing, or what is not on this disc changes nothing and answers 0 | TESTED. Test: `what_is_of_the_wrong_kind_changes_nothing` |
 | 22.2 | Whatever the arguments, a script call ends | TESTED. Test: `a_list_that_holds_itself_has_an_end`, `nothing_but_nonsense` |
 | 22.3 | A number is held to 32 bits, what is no number is 0, and -0 is 0 before it gets anywhere | TESTED. Test: `numbers_at_the_borders` |

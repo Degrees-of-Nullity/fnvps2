@@ -242,6 +242,26 @@ fn sever_piece_head_and_limb_settle_without_three_contacts_or_40u_tether() {
     });
 }
 
+/// 21.43: who dies is taken back to a moment in which the other one is whole, so what was cut off does not lie there any more.
+#[test]
+fn what_was_cut_off_is_gone_when_the_player_comes_back() {
+    with_game(|p| {
+        p.keep();
+        let who = sever::first_npc(p);
+        sever::kill_actor(p, who);
+        assert!(sever::hit(p, who, SEVER_HEAD, SEVER_CUT, [1.0, 0.2, 0.6], false));
+        p.hurt(1e6);
+        for i in 0.. {
+            assert_eq!(sever::piece_info(p).0[2], 1, "it lies there until then, or the test shows nothing");
+            p.step(None, 1.0 / 30.0).unwrap();
+            if p.deaths() == 1 { break }
+            assert!(i < 90, "nobody is taken back");
+        }
+        assert_eq!(sever::mask(p, who), 0, "they are whole again");
+        assert_eq!(sever::piece_info(p).0[2], 0, "a head lies beside somebody who still has theirs");
+    });
+}
+
 #[test]
 fn actor_check_rejects_invalid_batch_zero_bits() {
     let make_actor = |batch_zero: u32| -> Aligned {

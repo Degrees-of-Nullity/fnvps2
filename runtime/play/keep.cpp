@@ -24,6 +24,7 @@ void back(Game &g) {
     s.harm_ends(); // it may be what they died of
     people_clear(g.people);
     minds_clear(g.battle);
+    sever_clear(g.sever);
     shake_clear(g.shake);
     g.battle.arms = {};
     g.eyes = {};
