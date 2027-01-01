@@ -901,6 +901,7 @@ int playing_said_dead(const Playing *p) { return menus_says_died(p->game.menus) 
 void playing_keep(Playing *p) { p->game.save = true; }
 void playing_hurt_limb(Playing *p, int limb, float points) { p->game.story.aims = true, p->game.story.hurt_limb(play::player(p->game), limb, points); }
 void playing_hurt(Playing *p, float amount) { p->game.story.hurt(play::player(p->game), amount, 0); }
+void playing_award(Playing *p, float experience) { p->game.story.award(experience); }
 // A variable of the script of what is placed.
 float playing_own(const Playing *p, Form placed, int which) {
     const story::Story &s = p->game.story;

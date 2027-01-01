@@ -1488,6 +1488,27 @@ fn who_died_of_slow_harm_does_not_die_of_it_again() {
     assert_eq!(works(&p), 3, "only the harm is over; what is lent is given back by itself");
 }
 
+/// 12.32: a new level gives health, so that whoever gains one as they die has some again. They are dead all the same, and are taken back like everybody else.
+#[test]
+fn a_level_gained_in_death_keeps_nobody_from_coming_back() {
+    let set = set();
+    for late in [0, 1, 20] { // in the same picture, in the next, and while they lie there, as when what they threw goes off
+        let mut p = Playing::new(&set.files, &errands(&[]), None);
+        stand(&mut p, 60);
+        p.keep();
+        let most = p.fight().most;
+        p.hurt(1e6);
+        stand(&mut p, late);
+        p.award(1000.0);
+        assert!(p.fight().health > 0.0 && p.fight().most > most, "no level, so the test shows nothing: {:?}", p.fight());
+        stand(&mut p, 90);
+        assert_eq!(p.deaths(), 1, "{late} pictures after: nobody takes them back, {:?}", p.fight());
+        let has = p.fight().health;
+        p.hurt(10.0);
+        assert!((p.fight().health - has + 10.0).abs() < 0.01, "{late} pictures after: nothing can hurt them, {:?}", p.fight());
+    }
+}
+
 /// 12.27: saved while an enemy is far away, and loaded: the enemy does the same as without the save.
 #[test]
 fn a_distant_enemy_is_the_same_after_loading() {

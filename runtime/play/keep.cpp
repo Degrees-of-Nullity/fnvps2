@@ -62,7 +62,9 @@ void keeps(Game &g) {
 
 void keep_step(Game &g, float dt) {
     g.dark = fmaxf(g.dark - dt, 0.0f);
-    if (g.story.value(player(g), story::HEALTH) <= 0) {
+    const Form me = player(g);
+    // Who is marked as dead stays so, even if a level gained at that moment has given them health.
+    if (g.story.placed_now(me).flags & story::DEAD || g.story.value(me, story::HEALTH) <= 0) {
         if ((g.dying += dt) >= FALLS && g.keeps) back(g);
         return;
     }

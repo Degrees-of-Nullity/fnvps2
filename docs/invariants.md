@@ -228,6 +228,7 @@ stays within its 1,024 bytes. No console has run any of this.
 | 12.31 | Of two saves of another version the older one is replaced | TESTED. Test: `of_two_saves_of_another_version_the_older_goes_first` |
 | 12.32 | Who comes back after dying has at least a quarter of their health, also when the last calm moment was one right after a fight | TESTED. Test: `who_was_nearly_dead_is_back_with_a_quarter_of_the_health` |
 | 12.33 | What was still to take of the health of whoever died is over when they come back; the rest of what works in them goes on as it was in the calm moment | TESTED. Test: `who_died_of_slow_harm_does_not_die_of_it_again` |
+| 12.34 | Who is marked as dead is dead, whatever their health says: a level gained in the moment of death gives health, and they are taken back all the same | TESTED in the same picture, in the next and twenty pictures later. Test: `a_level_gained_in_death_keeps_nobody_from_coming_back` |
 | 13.1 | Making takes and gives what the recipe says, all of it or nothing | TESTED, 20,000 times. Test: `making_takes_and_gives_what_the_recipe_says`, `a_glaze_that_finds_no_place_costs_nothing` |
 | 13.2 | What can be made is what skill and belongings allow; the page shows what the place and the story allow | TESTED. Test: `a_bench_shows_what_can_be_made_there` |
 | 13.3 | A door or a machine that is destroyed is used by nobody, a thing that is destroyed is taken by nobody until a script gives it free | TESTED. Test: `reeds_are_picked_once`, `what_a_script_holds_fast_is_not_taken` |

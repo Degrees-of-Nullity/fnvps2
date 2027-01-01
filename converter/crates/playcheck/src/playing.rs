@@ -57,6 +57,7 @@ extern "C" {
     fn playing_save_number(save: *mut c_void, serial: u32);
     fn playing_take(p: *mut Raw, from: *const c_void);
     fn playing_hurt(p: *mut Raw, amount: f32);
+    fn playing_award(p: *mut Raw, experience: f32);
     fn playing_hurt_limb(p: *mut Raw, limb: c_int, points: f32);
     fn playing_own(p: *const Raw, placed: Form, which: c_int) -> f32;
     fn playing_dead(p: *const Raw) -> c_int;
@@ -1543,6 +1544,10 @@ impl<'a> Playing<'a> {
     }
     pub fn hurt(&mut self, amount: f32) {
         unsafe { playing_hurt(self.raw, amount) }
+    }
+    /// Experience, as for a task or for who was killed.
+    pub fn award(&mut self, experience: f32) {
+        unsafe { playing_award(self.raw, experience) }
     }
     /// One limb of the player (25 to 31) loses so many points of its condition.
     pub fn hurt_limb(&mut self, limb: i32, points: f32) {
