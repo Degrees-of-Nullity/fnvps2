@@ -6,19 +6,19 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::UNIX_EPOCH;
 
-/// Made from the sources (build.rs), so another one with every change of the converter.
+/// Made from the sources, the libraries and the compiler (build.rs), so another one with every change of the converter.
 pub fn converter() -> String {
-    format!("{}-{}", env!("CONVERTER"), gamedata::VERSION)
+    format!("{}-{}-{}", env!("CONVERTER"), gamedata::VERSION, env!("MADE_WITH"))
 }
 
 /// The same for what is made without the story: rooms and the land.
 pub fn ground() -> String {
-    format!("ground {}-{}", env!("GROUND"), gamedata::SHAPES)
+    format!("ground {}-{}-{}", env!("GROUND"), gamedata::SHAPES, env!("MADE_WITH"))
 }
 
 /// The same for the land as it is drawn: other code makes it, which changes without the walls, the doors and the light beside it.
 pub fn terrain() -> String {
-    format!("terrain {}-{}", env!("TERRAIN"), gamedata::SHAPES)
+    format!("terrain {}-{}-{}", env!("TERRAIN"), gamedata::SHAPES, env!("MADE_WITH"))
 }
 
 #[cfg(test)]
@@ -385,6 +385,20 @@ mod tests {
             assert!(!text.contains("shared::") && !text.contains("walk::"), "the old land uses what is not in its key");
         }
         assert!(terrain() != ground() && terrain() != converter());
+    }
+
+    /// A newer library or compiler may make other bytes of the same sources.
+    #[test]
+    fn what_is_kept_knows_the_libraries_and_the_compiler() {
+        use crate::sources;
+        let lock = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Cargo.lock")).unwrap();
+        let now = sources::made_with(&lock, env!("COMPILER"));
+        assert!(env!("COMPILER").starts_with("rustc ") && [converter(), ground(), terrain()].iter().all(|k| k.contains(&now)), "{now}: {} {} {}", converter(), ground(), terrain());
+        let text = String::from_utf8(lock.clone()).unwrap();
+        let newer = text.replacen("version = \"", "version = \"9", 1);
+        assert!(newer != text && sources::made_with(newer.as_bytes(), env!("COMPILER")) != now);
+        assert_ne!(sources::made_with(&lock, "rustc 1.0.0"), now);
+        assert_eq!(sources::made_with(text.replace('\r', "").replace('\n', "\r\n").as_bytes(), env!("COMPILER")), now, "git may add line ends");
     }
 
     #[test]

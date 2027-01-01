@@ -23,6 +23,10 @@ pub mod titles;
 mod testing;
 pub mod views;
 pub mod window;
+#[cfg(test)]
+#[allow(dead_code)]
+#[path = "../../gamedata/sources.rs"]
+mod sources;
 
 use args::Command;
 

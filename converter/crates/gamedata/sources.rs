@@ -17,6 +17,13 @@ pub fn number(folders: &[PathBuf], without: &[&str]) -> String {
     format!("{hash:016x}")
 }
 
+/// The same for what is not ours: every library in its version, and the compiler. With others the same sources may make other bytes.
+#[allow(dead_code)]
+pub fn made_with(libraries: &[u8], compiler: &str) -> String {
+    let of = libraries.iter().filter(|b| **b != b'\r').chain(compiler.trim().as_bytes());
+    format!("{:016x}", of.fold(0xcbf2_9ce4_8422_2325u64, |hash, b| (hash ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3)))
+}
+
 fn files(dir: &Path, without: &[&str]) -> Vec<PathBuf> {
     let mut all: Vec<PathBuf> = std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).flatten().map(|e| e.path()).collect();
     all.retain(|p| !without.iter().any(|w| p.ends_with(w)));

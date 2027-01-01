@@ -81,7 +81,7 @@ On Windows, run the second line in the shell of MSYS2 and the other two in an or
 ## Thanks
 
 - Obsidian and Bethesda, for the game.
-- LootJunkieAzza and [NVForever](https://github.com/LootJunkieAzza/NVForever), who worked out how it runs. The converter reads the game through their code.
+- LootJunkieAzza and [NVForever](https://github.com/Forever-Engine/NVForever), who worked out how it runs. The converter reads the game through their code.
 - [ps2dev](https://github.com/ps2dev/ps2dev), for 25 years of free tools for a console discontinued almost 14 years ago.
 - [PCSX2](https://pcsx2.net), in which everything here was tried.
 - The team behind GTA: San Andreas, for inspiring me to work with the PS2.

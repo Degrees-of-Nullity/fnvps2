@@ -16,10 +16,10 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 240 # a machine with few cores; no run there has been timed yet
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           submodules: true # NVForever
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
       - name: Tests
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: ps2dev v2.0.0
         run: |
           sudo apt-get update && sudo apt-get install -y libgmp10 libisl23 libmpc3 libmpfr6

@@ -112,7 +112,7 @@ but not how, so nobody can correct towards the test.
 promise only the subset of C++ used in embedded programs, without full templates. Our `runtime/core` includes no more of the library than `string.h`, `math.h`, `stdint.h` and, once each, `memory` and `initializer_list`, so ESBMC has a fair chance. Nobody has tried it here.
 Kani's guide lists Linux and macOS, not Windows.
 
-Sources: [N1] https://github.com/LootJunkieAzza/NVForever/issues/2365 , [S1] GDC 2019, slides with notes, [F1] https://arxiv.org/abs/2103.11618 , [L1] https://arxiv.org/abs/2012.15365 ,
+Sources: [N1] https://github.com/Forever-Engine/NVForever/issues/2365 , [S1] GDC 2019, slides with notes, [F1] https://arxiv.org/abs/2103.11618 , [L1] https://arxiv.org/abs/2012.15365 ,
 [M1] https://doi.org/10.1145/3472538.3472542 , [T1] https://arxiv.org/abs/2404.16075 , [T2] https://arxiv.org/abs/2406.17455 , [T3] https://arxiv.org/abs/2006.00915 , [A1] https://arxiv.org/abs/1603.03599 ,
 [G1] https://arxiv.org/abs/2209.00570 , [V1] https://doi.org/10.1145/2700529 , [P1] https://www.doc.ic.ac.uk/~afd/papers/2017/OOPSLA.pdf , [P2] https://arxiv.org/abs/2208.02335 ,
 [H1] https://software-lab.org/publications/ase2018_static_bug_detectors_study.pdf , [R1] https://doi.org/10.1145/3764068 , [E1] https://arxiv.org/abs/2406.17862 and https://github.com/esbmc/esbmc/issues/4377 , [Q1] https://arxiv.org/abs/2611.41413 ,

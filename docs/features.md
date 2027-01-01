@@ -1,6 +1,6 @@
 # What is there, beside NVForever
 
-[NVForever](https://github.com/LootJunkieAzza/NVForever) plays the same game on a PC, and we follow its rules. This page takes 85 things that the game can do and says which of them version 0.1.0 has.
+[NVForever](https://github.com/Forever-Engine/NVForever) plays the same game on a PC, and we follow its rules. This page takes 85 things that the game can do and says which of them version 0.1.0 has.
 
 32 are there, 19 are there in part, and 34 are missing. NVForever 0.10.2 has all 85. Its own status page still lists some of them as partly built, such as crafting and the card game.
 

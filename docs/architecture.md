@@ -34,7 +34,7 @@ Between steps 6 and 7 come the smaller files: the look of the menus (`STYLE.DAT`
 
 Before the image is written, the engine's own readers look at the files. They are the same C++ that runs on the console, compiled for the PC. If one of them refuses a file, there is no image.
 
-What takes long is kept in the folder `fnvps2-cache` beside the image. Each result there has a key made of the game's files, the options and the source code of the crates that made it (`converter/crates/fnvps2/build.rs`). There are three such keys for the code: one for rooms and the ground, one for the land as it is drawn, and one for all the rest. A change in `actor` therefore makes the people again, which takes about half an hour, and leaves the land alone.
+What takes long is kept in the folder `fnvps2-cache` beside the image. Each result there has a key made of the game's files, the options, the source code of the crates that made it, all libraries in their versions, and the compiler (`converter/crates/fnvps2/build.rs`). There are three such keys for the code: one for rooms and the ground, one for the land as it is drawn, and one for all the rest. A change in `actor` therefore makes the people again, which takes about half an hour, and leaves the land alone.
 
 Only the crate `gamedata` knows NVForever, and `room`, `pack`, `iso`, `story` and `ways` know nothing about any game. That is how `kilnlight` can make a whole small game out of code with the same tools.
 

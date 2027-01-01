@@ -192,7 +192,7 @@ def notices(packages):
     if any(not p["license"].startswith("GPL-3.0") for p in own):
         fail("a package of this project or NVForever has another licence than the GPL")
     text = ["fnvps2.exe is linked with these packages. Their source is at https://crates.io.\n",
-            "Parts named fnv-* are from NVForever, https://github.com/LootJunkieAzza/NVForever, GPL-3.0-or-later (LICENSE.txt).\n"]
+            "Parts named fnv-* are from NVForever, https://github.com/Forever-Engine/NVForever, GPL-3.0-or-later (LICENSE.txt).\n"]
     for p in (p for p in packages if p["source"]):
         folder = Path(p["manifest_path"]).parent
         files = sorted(f for f in folder.iterdir() if f.is_file() and re.match(r"(?i)(licen[sc]e|copying|copyright|notice|unlicense)", f.name))

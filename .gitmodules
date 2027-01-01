@@ -1,4 +1,4 @@
 [submodule "third_party/NVForever"]
 	path = third_party/NVForever
-	url = https://github.com/LootJunkieAzza/NVForever
+	url = https://github.com/Forever-Engine/NVForever
 	shallow = true
