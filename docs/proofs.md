@@ -8,7 +8,7 @@ visited every state of a finite model; what that says about the code depends on 
     python proofs/tla/run.py --deep       longer queues, more pieces
 
 `proofs/tla/Frame.tla` is the module of the frame. A `.cfg` stands for each of three ways to run the main processor, and `run.py`
-changes lines in it. It fetches TLC (release 1.7.4 of tlaplus/tlaplus) into `build/tools` and compares its SHA-256.
+changes lines in it. It fetches TLC (release 1.8.0 of tlaplus/tlaplus) into `build/tools` and compares its SHA-256.
 
 ## Result
 - **It found a fault, now corrected** (A-2). `renderer_start` showed `frame_address[0]`, and `back` starts at 0, so the first
@@ -276,13 +276,13 @@ engine's functions beside a copy of these rules by chance. **Not in the model:**
 |---|---|---|
 | FM-1 | none (`Slots = 2`, 654 states) | nothing |
 | FM-2 | none (`Slots = 3`, 2,052 states) | nothing |
-| FM-3 | `leaves without draining` | `GoesOn` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
+| FM-3 | `leaves without draining` | `NoStandstill` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
 | FM-4 | `free while reading` | `NoWriteToFreed` |
 | FM-5 | `free while queued` | `NoWriteToFreed` |
 | FM-6 | `skip on first press` | `TwoPressSkip` |
-| FM-7 | `fail keeps playing` | `GoesOn` |
-| FM-8 | `decode never ends` | `GoesOn` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
-| FM-9 | `draining ignores queued` | `GoesOn` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
+| FM-7 | `fail keeps playing` | `NoStandstill` |
+| FM-8 | `decode never ends` | `NoStandstill` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
+| FM-9 | `draining ignores queued` | `NoStandstill` and `QueueAlwaysDrained` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
 
 ## Related work
 The nearest is the work on DMA races in programs for the Cell processor, whose cores also move data between main memory and small private ones, with

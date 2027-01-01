@@ -219,9 +219,10 @@ def clippy(log, step):
 
 def tlc(log, step):
     need(shutil.which("java"), "there is no java")
-    own = ROOT / "build/tools/tla-1.7.4"
+    folder = "build/tools/tla-" + re.search(r'^TLC_VERSION = "(.+?)"', (ROOT / "proofs/tla/run.py").read_text("utf-8"), re.M)[1]
+    own = ROOT / folder
     if not own.exists():  # the same file from the main copy, so that nothing is fetched twice
-        other = next((r / "build/tools/tla-1.7.4" for r in ROOT.parents if (r / "build/tools/tla-1.7.4").exists()), None)
+        other = next((r / folder for r in ROOT.parents if (r / folder).exists()), None)
         if other: shutil.copytree(other, own)
     return command(log, [sys.executable, "proofs/tla/run.py"])
 

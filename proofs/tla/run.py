@@ -22,9 +22,9 @@ import urllib.request
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "tla"
-# "v1.8.0" is a moving target: its files are replaced with every build. 1.7.4 stays as it is.
-TLC_VERSION = "1.7.4"  # calls itself TLC 2.19 of 08 August 2024
-TLC_SHA256 = "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88"
+# "v1.8.0" was a moving target until it came out on 31 December 2026. Should its file be replaced again, the sum below says so.
+TLC_VERSION = "1.8.0"
+TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
@@ -108,8 +108,8 @@ RUNS = [
     ("M-4", "store", store_without("the list waits for its shapes"), "S3", "the new list is drawn as soon as one is there"),
     ("M-5", "store", store_without("the last level stays"), "S3", "the last level of a shape on the list is thrown away"),
     ("M-6", "store", store_without("a failed read gives its block back"), "S5", "a read that failed keeps its block"),
-    ("M-7", "store", {**store_without("old wishes are forgotten"), "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "GoesOn", "fine levels that nobody wants any more are never thrown away"),
-    ("M-8", "store", {"Blocks": "{1, 2}", "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "GoesOn", "no block to spare beside what is drawn"),
+    ("M-7", "store", {**store_without("old wishes are forgotten"), "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "fine levels that nobody wants any more are never thrown away"),
+    ("M-8", "store", {"Blocks": "{1, 2}", "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "no block to spare beside what is drawn"),
 
     ("L-1", "locked", {"Doors": "{d1, d2, d3}", "Scripts": "{}"}, None, "nobody is locked in for good: our doors, no scripts"),
     ("L-2", "locked", {}, None, "the same with scripts that only open"),
@@ -120,15 +120,15 @@ RUNS = [
 
     ("MP-1", "mapload", {}, None, "on-demand map tab load, vector fallback, and DMA-safe close"),
     ("MP-2", "mapload", {"Change": '{"free while drawn"}', "SPECIFICATION": "Safe", "PROPERTIES": None}, "NoFreeWhileDrawn", "frees VRAM before in-flight DMA finishes"),
-    ("MP-3", "mapload", {"Change": '{"no fallback"}', "INVARIANTS": "TypeOK"}, "GoesOn", "corrupt or missing WMAP stalls in LOADING"),
+    ("MP-3", "mapload", {"Change": '{"no fallback"}', "INVARIANTS": "TypeOK"}, "Ends", "corrupt or missing WMAP stalls in LOADING"),
     ("MP-4", "mapload", {"Change": '{"leak on close"}', "SPECIFICATION": "Safe", "PROPERTIES": None}, "ClosedIsFree", "closing map leaves transient RAM held"),
     ("MP-5", "mapload", {"Change": '{"overlap disc"}', "SPECIFICATION": "Safe", "PROPERTIES": None}, "NoDiscOverlap", "starts WMAP read while another disc read is active"),
-    ("MP-6", "mapload", {"Change": '{"never drains"}', "INVARIANTS": "TypeOK"}, "GoesOn", "closing map never finishes draining"),
+    ("MP-6", "mapload", {"Change": '{"never drains"}', "INVARIANTS": "TypeOK"}, "Ends", "closing map never finishes draining"),
 
     ("V-1", "aim", {}, None, "aimed fire: two enemies, two weapons, a queue of two bursts"),
     ("V-2", "aim", aim_without("looks again before it opens"), "Somebody", "it opens with whom L2 was pressed for"),
-    ("V-3", "aim", aim_without("drawing has an end"), "GoesOn", "waits for a weapon that does not come into the hand"),
-    ("V-4", "aim", aim_without("a shot waits for so long only"), "GoesOn", "waits for a shot that cannot leave"),
+    ("V-3", "aim", aim_without("drawing has an end"), "Ends", "waits for a weapon that does not come into the hand"),
+    ("V-4", "aim", aim_without("a shot waits for so long only"), "Ends", "waits for a shot that cannot leave"),
     ("V-5", "aim", aim_without("who is gone is left out"), "ForSomething", "shoots at somebody who is dead or hidden"),
     ("V-6", "aim", aim_without("points are asked again"), "Enough", "pays with points that ran out while the queue plays"),
     ("V-7", "aim", aim_without("rounds are counted by what one takes"), "Enough", "a weapon that takes two rounds for a shot is empty too soon"),
@@ -136,10 +136,10 @@ RUNS = [
     ("V-9", "aim", aim_without("another weapon ends it"), "Own", "another weapon while it draws or plays"),
     ("V-10", "aim", aim_without("a box ends it"), "Alone", "a box opens over it"),
     ("V-11", "aim", aim_without("all is given back"), "GivenBack", "the player dies at half speed"),
-    ("V-13", "aim", aim_without("a shut line is waited for so long only"), "GoesOn", "waits for a line that does not open again"),
+    ("V-13", "aim", aim_without("a shut line is waited for so long only"), "Ends", "waits for a line that does not open again"),
     ("V-14", "aim", aim_without("what does not leave is told"), "ForSomething", "\"go\" is pressed and nothing happens, without a word"),
-    ("V-15", "aim", aim_without("what flies is waited for so long only"), "GoesOn", "waits for a mine that nobody sets off"),
-    ("V-16", "aim", aim_without("a hit is shown for so long only"), "GoesOn", "shows a hit for ever"),
+    ("V-15", "aim", aim_without("what flies is waited for so long only"), "Ends", "waits for a mine that nobody sets off"),
+    ("V-16", "aim", aim_without("a hit is shown for so long only"), "Ends", "shows a hit for ever"),
     ("V-17", "aim", aim_without("nothing leaves while a hit is shown"), "ForSomething", "the next shot leaves while the last one is still shown"),
     ("L-7", "LockOn", {}, None, "hold-L1 target lock (law 24.6): two slots, three forms"),
     ("L-8", "lockon_live", {}, None, "unseen target eventually loses the lock (no symmetry, #62.4)"),
@@ -155,7 +155,7 @@ RUNS = [
     ("L-18", "LockOn", {"Change": '{"flick grabs free aim"}'}, "FreeAimStaysFree", "flick grabs an enemy while free aiming (#62.1)"),
     ("L-19", "LockOn", {"Change": '{"reload drops"}'}, "ReloadKeepsLock", "reloading drops an active lock (#62.2)"),
     ("L-20", "LockOn", {"Change": '{"vats loses target"}'}, "VatsTakesLocked", "VATS opens without the locked target (#62.3)"),
-    ("L-21", "lockon_live", {"Change": '{"keep after sight lost"}', "INVARIANTS": "TypeOK"}, "GoesOn", "unseen target keeps lock forever (#62.4)"),
+    ("L-21", "lockon_live", {"Change": '{"keep after sight lost"}', "INVARIANTS": "TypeOK"}, "UnseenLetsGo", "unseen target keeps lock forever (#62.4)"),
 
     ("N-1", "bodies", {}, None, "who has a body: three of them, two bodies, two places"),
     ("N-2", "bodies", SAVES, None, "the same with saving and loading"),
@@ -166,22 +166,22 @@ RUNS = [
     ("N-7", "bodies", {"Change": '{"who is seen stays"}'}, "N3", "only how near somebody is counts"),
     ("N-8", "bodies", {"Change": '{"who fights comes first"}'}, "N5", "the same, for the fight"),
     ("N-9", "bodies", {"Change": '{"a body given back is free"}'}, "N6", "who has gone away keeps theirs"),
-    ("N-10", "bodies", {**WAITS, "Change": '{"a body is lent"}'}, "GoesOn", "who has a body keeps it, however far away"),
+    ("N-10", "bodies", {**WAITS, "Change": '{"a body is lent"}'}, "N7", "who has a body keeps it, however far away"),
     ("N-11", "bodies", {**SAVES, "Change": '{"a load empties the bodies"}', "PROPERTIES": "N4"}, "N4", "after a load they look as before it"),
     ("N-12", "bodies", {**SAVES, "Change": '{"a moment has its people"}'}, "N3", "after a load the nearest, not those who were there"),
     ("N-13", "bodies", STARES, None, "who fights gets one at last, although nobody looks away"),
-    ("N-14", "bodies", {**STARES, "Change": '{"who is far gives way"}'}, "GoesOn", "as 039119a had it: whoever is seen keeps theirs, however far away"),
+    ("N-14", "bodies", {**STARES, "Change": '{"who is far gives way"}'}, "N8", "as 039119a had it: whoever is seen keeps theirs, however far away"),
     ("N-15", "bodies", {"Change": '{"who comes in front gets one"}'}, "N9", "who comes near is seen without a body, and then appears"),
 
     ("FM-1", "film", {}, None, "opening film ring buffer drain, two-press skip, and LeaveEarly (2 slots)"),
     ("FM-2", "film", {"Slots": "3"}, None, "opening film ring buffer with 3 slots"),
-    ("FM-3", "film", {"Change": '{"leaves without draining"}', "CHECK_DEADLOCK": "FALSE"}, "GoesOn", "LeaveEarly stays in playing without draining (V-FILM #1)"),
+    ("FM-3", "film", {"Change": '{"leaves without draining"}', "CHECK_DEADLOCK": "FALSE"}, "NoStandstill", "LeaveEarly stays in playing without draining (V-FILM #1)"),
     ("FM-4", "film", {"Change": '{"free while reading"}'}, "NoWriteToFreed", "region returned while DMA read is in flight"),
     ("FM-5", "film", {"Change": '{"free while queued"}'}, "NoWriteToFreed", "region returned while read is queued"),
     ("FM-6", "film", {"Change": '{"skip on first press"}'}, "TwoPressSkip", "skip ends film on first button press (law 24.13)"),
-    ("FM-7", "film", {"Change": '{"fail keeps playing"}'}, "GoesOn", "fatal disc read error stays in playing"),
-    ("FM-8", "film", {"Change": '{"decode never ends"}', "CHECK_DEADLOCK": "FALSE"}, "GoesOn", "decoder holds slot forever"),
-    ("FM-9", "film", {"Change": '{"draining ignores queued"}', "CHECK_DEADLOCK": "FALSE"}, "GoesOn", "draining ignores queued reads"),
+    ("FM-7", "film", {"Change": '{"fail keeps playing"}'}, "NoStandstill", "fatal disc read error stays in playing"),
+    ("FM-8", "film", {"Change": '{"decode never ends"}', "CHECK_DEADLOCK": "FALSE"}, "NoStandstill", "decoder holds slot forever"),
+    ("FM-9", "film", {"Change": '{"draining ignores queued"}', "CHECK_DEADLOCK": "FALSE"}, "NoStandstill and QueueAlwaysDrained", "draining ignores queued reads"),
 
     ("T-1", "drop", {}, None, "what the player has put down: two places, three things, a clock of two"),
     ("T-2", "drop", drop_without("what is put down leaves the bag"), "Total", "a thing is in the bag and on the ground"),
@@ -193,7 +193,7 @@ RUNS = [
 
     ("DF-1", "dayfade", {}, None, "rest/wait fade: never dark when off, swaps before clearing, always ends (law 34.3)"),
     ("DF-2", "dayfade", {"Change": '{"off keeps dark"}'}, "NeverDarkWhenOff", "turning off or loading leaves screen dark"),
-    ("DF-3", "dayfade", {"Change": '{"tick stalls"}', "CHECK_DEADLOCK": "FALSE"}, "GoesOn", "fade timer stalls before returning to idle"),
+    ("DF-3", "dayfade", {"Change": '{"tick stalls"}', "CHECK_DEADLOCK": "FALSE"}, "FadeEnds", "fade timer stalls before returning to idle"),
     ("DF-4", "dayfade", {"Change": '{"miss swap"}'}, "SwapBeforeClear", "brightens before switching shown hour at peak"),
     ("Q-1", "quick", {}, None, "what left and right bring (law 24.16): four weapons, three places"),
     ("Q-2", "quick", {"Bug": '"twice"', "K": "3", "N": "2"}, "Once", "the place that a weapon had before is not emptied"),
@@ -271,7 +271,7 @@ def check(run, workers, limit):
     states = OUT / f"states-{name}"
     states.mkdir(exist_ok=True)
     # TLC unpacks its standard modules into the temporary folder: two at a time must not share it.
-    command = ["java", f"-Djava.io.tmpdir={states}", "-XX:+UseSerialGC", "-XX:ActiveProcessorCount=2", "-Xmx3g", "-cp", str(JAR), "tlc2.TLC", "-nowarning",
+    command = ["java", f"-Djava.io.tmpdir={states}", "-XX:+UseSerialGC", "-XX:ActiveProcessorCount=2", "-Xmx3g", "-cp", str(JAR), "tlc2.TLC", "-nowarning", "-noGenerateSpecTE",
                *(("-lncheck", "final") if expected is None else ()),
                "-workers", str(workers), "-metadir", str(states), "-config", str(config), MODULES.get(base, "Frame.tla")]
     begun = time.time()
@@ -288,11 +288,11 @@ def check(run, workers, limit):
             late = True
     shutil.rmtree(states, ignore_errors=True)
     text = log.read_text(errors="replace")
-    found = re.search(r"Invariant (\w+) is violated|Action property (\w+) is violated|(Temporal properties) were violated", text)
+    found = re.search(r"Invariant (\w+) is violated|Action property (\w+) is violated|Temporal propert(?:y|ies) (.+?) w(?:as|ere) violated", text)
     if late:
         said = "TIME IS UP"
     elif found:
-        said = found[1] or found[2] or "GoesOn"  # temporal properties that are no action properties
+        said = found[1] or found[2] or found[3]
     elif "Model checking completed. No error has been found." in text:
         said = None
     else:
