@@ -17,7 +17,7 @@ Open an issue before you begin something large, so that two people do not do the
 1. Build it: [docs/development.md](docs/development.md). How the parts fit together: [docs/architecture.md](docs/architecture.md).
 2. Write the test that fails without your change, then the change. Tests must not need the game. If one does, mark it `#[ignore]` and read its folder from the variable `FNVPS2_GAME`.
 3. A fault gets a row in [docs/bugs.md](docs/bugs.md) that says how it was found and which test would see it come back.
-4. Run `python tools/check.py quick`, and for larger changes `python tools/check.py full`.
+4. `python tools/check.py guard`, once, lets git look at each of your commits before it is made (about 20 seconds). Run `python tools/check.py quick`, and for larger changes `python tools/check.py full`.
 
 Rules that are easy to miss:
 

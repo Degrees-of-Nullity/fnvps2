@@ -12,7 +12,7 @@ Many pages here are a diary of the work and stand as they were written. Numbers 
 |---|---|---|
 | git | fetching NVForever | |
 | [Rust](https://rustup.rs) | everything on the PC | the stable channel |
-| a C++20 compiler | the tests and `fnvps2`, which run the engine's code on the PC | Windows: "Desktop development with C++" of the Visual Studio Build Tools. Linux: `g++` |
+| a C++20 compiler | the tests and `fnvps2`, which run the engine's code on the PC | Windows: "Desktop development with C++" of the Visual Studio Build Tools, 2022 or 2026. Linux: `g++` |
 | [ps2dev](https://github.com/ps2dev/ps2dev) v2.0.0 | the engine | |
 | [MSYS2](https://www.msys2.org) | the engine, on Windows only | |
 | Python 3.12 or newer | the tests and `tools/` | a few scripts need 3.14 and say so |

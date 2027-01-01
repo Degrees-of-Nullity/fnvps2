@@ -352,10 +352,8 @@ void draw_box(Pen &p) {
 } // namespace
 
 void draw_rows(Pen &p, int x, int y, int width, const char *const *names, int count, int at, uint32_t off, int step) {
-    for (int i = 0; i < count; ++i, y += step) {
-        if (i == at) p.selected(x, y, width, step < 30 ? step - 2 : 28);
-        p.write(x + 16, y + 2, names[i], width - 30, off >> i & 1 ? FAINT : i == at ? CREAM : QUIET);
-    }
+    if (at >= 0 && at < count) p.selected(x, y + at * step, width, step < 30 ? step - 2 : 28);
+    for (int i = 0; i < count; ++i, y += step) p.write(x + 16, y + 2, names[i], width - 30, off >> i & 1 ? FAINT : i == at ? CREAM : QUIET);
 }
 
 namespace {

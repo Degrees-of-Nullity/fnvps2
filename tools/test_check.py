@@ -140,6 +140,34 @@ def test_steps_beside_each_other_keep_to_the_threads_and_to_their_order(threads,
 KEPT = {("story", "branches"): [90, 100], ("play", "mcdc"): [1, 3]}
 
 
+def test_steps_that_want_the_python_tools_at_once_make_them_once(log, tmp_path, monkeypatch):
+    """A new copy has none: five steps begin together and each of them asks."""
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools/requirements.in").write_text("pytest==9.0.0\n", encoding="utf-8")
+    own = tmp_path / "build/tools" / ("py" if check.os.name == "nt" else "py-linux")
+    inside = own / ("Scripts/python.exe" if check.os.name == "nt" else "bin/python")
+    begun, together = [], threading.Barrier(5)
+
+    def makes(log, words, **more):
+        begun.append(words)
+        time.sleep(0.05)
+        if "venv" in words:
+            inside.parent.mkdir(parents=True)  # as the real one: somebody else's files in the way are a failure
+            inside.touch()
+        else: (own / "Lib/site-packages/pytest-9.0.0.dist-info").mkdir(parents=True)
+
+    monkeypatch.setattr(check, "command", makes)
+    monkeypatch.setattr(check.shutil, "which", lambda name: None)
+
+    def asks(_):
+        together.wait(10)
+        return check.tools_python(log)
+
+    with check.concurrent.futures.ThreadPoolExecutor(5) as pool: given = list(pool.map(asks, range(5)))
+    assert given == [inside] * 5
+    assert len(begun) == 2, "made more than once"
+
+
 @pytest.mark.parametrize("came, said", [
     (KEPT, []),
     ({("story", "branches"): [181, 200], ("play", "mcdc"): [2, 6]}, []),  # more code with as many shown for its size

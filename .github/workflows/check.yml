@@ -26,7 +26,7 @@ jobs:
         run: cargo test --release --workspace --no-fail-fast
       - name: Documents, borders between the parts, and the scripts
         if: ${{ !cancelled() }}
-        run: python tools/check.py full "only=test_|modules|drive paths|has its test|names what shows|ruff"
+        run: python tools/check.py commit
 
   engine:
     name: Engine for the PlayStation 2

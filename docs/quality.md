@@ -39,20 +39,22 @@ same time.
 | all lists on the PC, long ones many times (`chance.py`), and with a save every 60 pictures; in PCSX2; saves; sound | | | x |
 
 ## Before a join
-[A workflow](../.github/workflows/check.yml) runs the tests of each change on GitHub, and the full check is run by hand on a PC that has the game. There a hook can also keep a branch named `joined` in order, into which everything is joined first:
+[A workflow](../.github/workflows/check.yml) runs the tests of each change on GitHub, and the full check is run by hand on a PC that has the game. A hook keeps the branches where the work is joined in order: `dev/...` (the next version) and `release/...` (what is given out).
 
-`python tools/check.py guard`, once, switches on `tools/hooks` for all copies (they share one git folder). From then on git refuses a join into `joined` unless `check.py full` held for exactly these sources.
+`python tools/check.py guard`, once, switches on `tools/hooks` for all copies (they share one git folder); again after a new branch of those was made. From then on git refuses a join into one of them unless `check.py full` held for exactly these sources.
+
+**At each commit** the same hook asks `python tools/check.py commit`, on every branch: the borders of the modules, the tests of the scripts, whether each corrected fault and each law names its test, ruff and ty. It takes about 20 seconds and is exactly what the workflow asks on GitHub beside `cargo test`, so that the two cannot drift apart. A commit that it finds fault with is not made. It looks at the files as they lie there, not only at what was added. A Python test that is meant to be red first is committed with `xfail(strict=True)`; the tests in Rust are not run here.
 When every step held, `full` (and `disc`) writes a file named after the tree, git's own hash of all files, into `checked` in the shared git folder; the hook looks for the file of what is about to be committed. So:
 
-1. `git merge --no-commit <branch>`, in whichever copy; 2. `python tools/check.py full`; 3. `git commit`. A branch that holds all of `joined` may be checked by itself and then joined anywhere: its tree is the same.
+1. `git merge --no-commit <branch>`, in whichever copy; 2. `python tools/check.py full`; 3. `git commit`. A branch that holds all of the one it is joined into may be checked by itself and then joined anywhere: its tree is the same.
 
 | | |
 |---|---|
 | Not written | with `only=`, with less than 60 s for each target, when a file changed while the steps ran, when NVForever is at another commit than the sources ask for |
 | Refused as well | when a file was there that is not in the commit: the tests may have needed it |
-| Asked | both ways of merging. `guard` also sets `--no-ff` for `joined`, because git asks nobody when a branch is only moved forward |
-| Not asked | other branches; commits on `joined` that join nothing. An ordinary commit takes 50 ms longer on Windows |
-| Not seen | `git commit --no-verify`, `git branch -f joined`; changes inside `third_party/NVForever` that are not committed there |
+| Asked | both ways of merging. `guard` also sets `--no-ff` for the branches that are there, because git asks nobody when a branch is only moved forward |
+| Not asked for `full` | other branches; commits on those that join nothing |
+| Not seen | `git commit --no-verify`, `git branch -f`; changes inside `third_party/NVForever` that are not committed there |
 
 ## What a played list comes to is kept
 `tools/ends.py` plays each list from the eyes and from behind, at 25 and at 29.97 pictures a second, and compares with a file: the end, and before it one hexadecimal digit for each picture, made from the player, the fight and the whole

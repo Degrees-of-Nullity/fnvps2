@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Checks everything, and says in one table what held, what failed and what did not run: docs/quality.md.
 
+  check.py commit                          what takes seconds: the hook asks it at each commit, and GitHub at each push
   check.py quick                           before a commit: what the changes since the last commit can have touched
   check.py full                            before a join
   check.py disc <image.iso> <folder>       before a disc is handed over; the folder has its files/ and playcheck.exe
   check.py unrun                           which functions of the engine no test ever runs; keeps in tools/reached.txt how many conditions the tests show
-  check.py guard                           once: from then on a join into `joined` is refused in every copy unless `full` held for exactly those sources
+  check.py guard                           once, and after a new branch of those: from then on a join into `dev/...` or `release/...` is refused in every copy unless `full` held for exactly those sources, and any commit if `commit` finds something
 
   more: threads=10 (4 without it), fuzz=60 (seconds for each target), only=<part of a step's name, or several with | between them>
 
@@ -115,8 +116,9 @@ def held(before, root=ROOT):
 
 def guard(root=ROOT):
     git("config", "core.hooksPath", "tools/hooks", root=root)
-    git("config", "branch.joined.mergeOptions", "--no-ff", root=root)  # git asks no hook when a branch is only moved forward
-    print("a join into `joined` now needs `check.py full`; off again: git config --unset core.hooksPath")
+    branches = git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/dev", "refs/heads/release", root=root).split()
+    for branch in branches: git("config", f"branch.{branch}.mergeOptions", "--no-ff", root=root)  # git asks no hook when a branch is only moved forward
+    print(f"a join into {', '.join(branches) or 'dev/... or release/...'} now needs `check.py full`, and every commit asks `check.py commit`; off again: git config --unset core.hooksPath")
     return True
 
 
@@ -178,8 +180,16 @@ def sanitized(log, step, threads):
     return tests(log, step, ENGINE_TESTS, threads, env, ["--target", HOST, "--no-fail-fast"], wrong="runtime error: ")  # UBSan goes on after it has found something
 
 
+MAKING = threading.Lock()
+
+
 def tools_python(log):
-    """The Python that has the tools of tools/requirements.txt in just these versions, from this copy or the main one; the first run makes it."""
+    """The Python that has the tools of tools/requirements.txt in just these versions, from this copy or the main one; the first run makes it.
+    Steps that run beside each other ask at once: one makes it, and the others wait and find it."""
+    with MAKING: return python_found_or_made(log)
+
+
+def python_found_or_made(log):
     wanted = re.findall(r"^([\w-]+)==([\w.]+)", (ROOT / "tools/requirements.in").read_text(encoding="utf-8"), re.M)
     name, inside = ("py", "Scripts/python.exe") if os.name == "nt" else ("py-linux", "bin/python")
     has = lambda folder: (folder / inside).exists() and all(any(folder.glob(f"[Ll]ib/**/{n}-{v}.dist-info")) for n, v in wanted)
@@ -572,15 +582,19 @@ def unrun(threads):
     return True
 
 
+LOOKS = "test_|modules|drive paths|has its test|names what shows|ruff"  # the steps of `commit`
+
+
 def main(words):
     options = dict(w.split("=", 1) for w in words if "=" in w)
     words = [w for w in words if "=" not in w]
-    if not words or words[0] not in ("quick", "full", "disc", "unrun", "guard") or len(words) != (3 if words[0] == "disc" else 1) or set(options) - {"threads", "fuzz", "only"}: sys.exit(__doc__)
+    if not words or words[0] not in ("commit", "quick", "full", "disc", "unrun", "guard") or len(words) != (3 if words[0] == "disc" else 1) or set(options) - {"threads", "fuzz", "only"}: sys.exit(__doc__)
     OUT.mkdir(parents=True, exist_ok=True)
     threads = int(options.get("threads", 4))
     if words[0] == "unrun": return unrun(threads)
     if words[0] == "guard": return guard()
     fuzz_seconds = int(options.get("fuzz", 60))
+    if words[0] == "commit": words, options = ["full"], {"only": LOOKS, **options}
     whole = words[0] in ("full", "disc") and "only" not in options and fuzz_seconds >= 60
     before = sources() if whole else None
     began = time.time()
