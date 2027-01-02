@@ -662,7 +662,7 @@ bool caravan_ai_choose(const CaravanGame &g, uint32_t &rng, CaravanMove &out) {
         } else if (caravan_card_is_face(card)) {
             for (uint8_t ts = 0; ts < 2u; ++ts) {
                 for (uint8_t tt = 0; tt < CARAVAN_TRACKS; ++tt) {
-                    const uint8_t tc = u32_min(g.table.tracks[ts][tt].count, CARAVAN_MAX_TRACK_CARDS);
+                    const uint8_t tc = uint8_t(u32_min(g.table.tracks[ts][tt].count, CARAVAN_MAX_TRACK_CARDS));
                     for (uint8_t sl = 0; sl < tc; ++sl) {
                         const CaravanMove mv = {CARAVAN_MOVE_PLAY_CARD, hi, ts, tt, sl, {0, 0, 0}};
                         if (!caravan_can_move(g, mv)) continue;
