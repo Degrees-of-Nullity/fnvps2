@@ -202,3 +202,212 @@ fn caravan_bet_currencies_and_payout() {
     assert_eq!(hbet.bid, u32::MAX);
     assert_eq!(hbet.max_ante, u32::MAX / 2);
 }
+
+fn set_hand(g: &mut Game, side: usize, cards: &[Card]) {
+    g.side[side].hand_count = cards.len() as u8;
+    for (i, &c) in cards.iter().enumerate() {
+        g.side[side].hand[i] = c;
+    }
+}
+
+fn set_track(g: &mut Game, side: usize, track: usize, cards: &[Card]) {
+    g.table.tracks[side][track].count = cards.len() as u8;
+    for (i, &c) in cards.iter().enumerate() {
+        g.table.tracks[side][track].slots[i] = Slot { base: c, mods: [Card::default(); MAX_MODS], mod_count: 0, pad: [0; 3] };
+    }
+}
+
+fn blank_game(phase: u8, turn: u8) -> Game {
+    let mut g = Game::default();
+    g.phase = phase;
+    g.turn = turn;
+    g.side[0].opening_done = u8::from(phase == PHASE_WAR);
+    g.side[1].opening_done = u8::from(phase == PHASE_WAR);
+    g
+}
+
+/// 59.3: 8-card deal, opponent starts, opening refuses face cards and Discard Track, asymmetric opening, permanent transition to WAR.
+#[test]
+fn caravan_opening_rules_and_transition() {
+    assert_eq!(std::mem::size_of::<Slot>(), 36);
+    assert_eq!(std::mem::size_of::<Track>(), 868);
+    assert_eq!(std::mem::size_of::<Table>(), 5208);
+    assert_eq!(std::mem::size_of::<Side>(), 2248);
+    assert_eq!(std::mem::size_of::<Move>(), 8);
+    assert_eq!(std::mem::size_of::<Game>(), 9724);
+
+    let deck = standard_deck(30, 1);
+    assert!(start(&deck[..29], &deck, 1).is_none());
+    let g = start(&deck, &deck, 42).expect("valid decks start a game");
+    assert_eq!(g.phase, PHASE_OPENING);
+    assert_eq!(g.turn, SIDE_OPPONENT);
+    assert_eq!(g.side[0].hand_count, 8);
+    assert_eq!(g.side[1].hand_count, 8);
+    assert_eq!(g.side[0].deck_count, 22);
+    assert_eq!(g.side[1].deck_count, 22);
+
+    // Build an exact asymmetric opening scenario.
+    let mut og = blank_game(PHASE_OPENING, SIDE_OPPONENT);
+    set_hand(&mut og, 1, &[Card::new(1, SUIT_HEARTS, 5), Card::new(2, SUIT_HEARTS, 6), Card::new(3, SUIT_HEARTS, 7), Card::new(4, SUIT_HEARTS, 8), Card::new(5, SUIT_SPADES, RANK_KING)]);
+    set_hand(&mut og, 0, &[Card::new(10, SUIT_CLUBS, 4), Card::new(11, SUIT_CLUBS, 5), Card::new(12, SUIT_CLUBS, 6), Card::new(13, SUIT_CLUBS, 9)]);
+    og.side[1].deck[0] = Card::new(20, SUIT_DIAMONDS, 3);
+    og.side[1].deck_count = 1;
+    og.side[0].deck[0] = Card::new(21, SUIT_DIAMONDS, 4);
+    og.side[0].deck_count = 1;
+
+    // Face card and Discard Track refused in Opening.
+    assert!(!can_move(&og, &Move::play(4, SIDE_OPPONENT, 0, 0)));
+    assert!(!can_move(&og, &Move::discard_track(SIDE_OPPONENT, 0)));
+
+    // Opponent places 5H on track 0 (no draw).
+    assert!(apply(&mut og, &Move::play(0, SIDE_OPPONENT, 0, 0)));
+    assert_eq!(og.side[1].hand_count, 4);
+    assert_eq!(og.side[1].deck_count, 1);
+    assert_eq!(og.turn, SIDE_PLAYER);
+
+    // Player discards a card and draws 1 (still opening, track 0 empty).
+    assert!(apply(&mut og, &Move::discard_card(0)));
+    assert_eq!(og.side[0].hand_count, 4);
+    assert_eq!(og.side[0].deck_count, 0);
+
+    // Opponent fills track 1 (cannot stack on non-empty track 0 yet).
+    assert!(!can_move(&og, &Move::play(0, SIDE_OPPONENT, 0, 0)));
+    assert!(apply(&mut og, &Move::play(0, SIDE_OPPONENT, 1, 0)));
+    // Player fills track 0.
+    assert!(apply(&mut og, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    // Opponent fills track 2 -> opening_done[1] = 1, still PHASE_OPENING because player has empty tracks.
+    assert!(apply(&mut og, &Move::play(0, SIDE_OPPONENT, 2, 0)));
+    assert_eq!(og.side[1].opening_done, 1);
+    assert_eq!(og.phase, PHASE_OPENING);
+    // Player fills track 1.
+    assert!(apply(&mut og, &Move::play(0, SIDE_PLAYER, 1, 0)));
+    // Now opponent already has 3 filled tracks while still in OPENING: may stack on own track (and draws 1), NOT face card or Discard Track.
+    assert!(!can_move(&og, &Move::play(1, SIDE_OPPONENT, 0, 0))); // King refused in opening
+    assert!(!can_move(&og, &Move::discard_track(SIDE_OPPONENT, 0)));
+    assert!(apply(&mut og, &Move::play(0, SIDE_OPPONENT, 0, 0))); // 8H stacks on 5H (same suit & up) and draws
+    assert_eq!(og.side[1].deck_count, 0);
+    assert_eq!(og.table.tracks[1][0].count, 2);
+    assert_eq!(og.phase, PHASE_OPENING);
+
+    // Player fills track 2 -> all 6 tracks non-empty -> permanent transition to PHASE_WAR.
+    assert!(apply(&mut og, &Move::play(0, SIDE_PLAYER, 2, 0)));
+    assert_eq!(og.phase, PHASE_WAR);
+    assert_eq!(og.side[0].opening_done, 1);
+    assert_eq!(og.side[1].opening_done, 1);
+    // Discard Track now allowed in WAR, and discarding a track does not revert to OPENING.
+    assert!(apply(&mut og, &Move::discard_track(SIDE_OPPONENT, 2)));
+    assert_eq!(og.table.tracks[1][2].count, 0);
+    assert_eq!(og.phase, PHASE_WAR);
+}
+
+/// 59.4: Numbered/Ace placement rules (own track only, repeat rank forbidden, direction or suit, 24-card cap).
+#[test]
+fn caravan_numbered_suit_and_direction() {
+    let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
+    set_track(&mut g, 0, 0, &[Card::new(1, SUIT_HEARTS, 4), Card::new(2, SUIT_SPADES, 7)]);
+    assert_eq!(track_dir(&g.table.tracks[0][0]), DIR_UP);
+    assert_eq!(track_suit(&g.table.tracks[0][0]), SUIT_SPADES);
+
+    set_hand(
+        &mut g,
+        0,
+        &[
+            Card::new(10, SUIT_CLUBS, 7),  // repeat rank -> forbidden even with different suit
+            Card::new(11, SUIT_SPADES, 7), // repeat rank -> forbidden even with same suit
+            Card::new(12, SUIT_CLUBS, 9),  // UP -> allowed
+            Card::new(13, SUIT_CLUBS, 3),  // wrong suit & wrong dir -> forbidden
+            Card::new(14, SUIT_SPADES, 3), // same suit reverses dir -> allowed
+            Card::new(15, SUIT_SPADES, RANK_ACE),
+        ],
+    );
+    // Cannot play numbered card onto opponent's track.
+    assert!(!can_move(&g, &Move::play(2, SIDE_OPPONENT, 0, 0)));
+    assert!(!can_move(&g, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    assert!(!can_move(&g, &Move::play(1, SIDE_PLAYER, 0, 0)));
+    assert!(can_move(&g, &Move::play(2, SIDE_PLAYER, 0, 0)));
+    assert!(!can_move(&g, &Move::play(3, SIDE_PLAYER, 0, 0)));
+    assert!(can_move(&g, &Move::play(4, SIDE_PLAYER, 0, 0)));
+    assert!(can_move(&g, &Move::play(5, SIDE_PLAYER, 0, 0)));
+
+    // Equal adjacent base ranks leave direction NONE (either direction allowed, repeat rank still forbidden).
+    let mut eq = blank_game(PHASE_WAR, SIDE_PLAYER);
+    set_track(&mut eq, 0, 0, &[Card::new(1, SUIT_HEARTS, 5), Card::new(2, SUIT_SPADES, 5)]);
+    assert_eq!(track_dir(&eq.table.tracks[0][0]), DIR_NONE);
+    set_hand(&mut eq, 0, &[Card::new(3, SUIT_CLUBS, 2), Card::new(4, SUIT_CLUBS, 9), Card::new(5, SUIT_CLUBS, 5)]);
+    assert!(can_move(&eq, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    assert!(can_move(&eq, &Move::play(1, SIDE_PLAYER, 0, 0)));
+    assert!(!can_move(&eq, &Move::play(2, SIDE_PLAYER, 0, 0)));
+
+    // Track capacity cap: 24 cards refuses a 25th numbered card.
+    let mut full = blank_game(PHASE_WAR, SIDE_PLAYER);
+    let mut alternating = Vec::new();
+    for i in 0..MAX_TRACK_CARDS {
+        alternating.push(Card::new(100 + i as u32, SUIT_HEARTS, if i % 2 == 0 { 1 } else { 2 }));
+    }
+    set_track(&mut full, 0, 0, &alternating);
+    set_hand(&mut full, 0, &[Card::new(200, SUIT_HEARTS, 3)]);
+    assert!(!can_move(&full, &Move::play(0, SIDE_PLAYER, 0, 0)));
+}
+
+/// 59.9: Track values, 21..26 selling, tie blocking, bust handling, 3-track sale before out-of-cards, empty loss, and forfeit.
+#[test]
+fn caravan_value_sale_and_end_conditions() {
+    let mk = |vals: &[u8]| -> Track {
+        let mut t = Track::default();
+        t.count = vals.len() as u8;
+        for (i, &v) in vals.iter().enumerate() {
+            t.slots[i].base = Card::new((i + 1) as u32, SUIT_HEARTS, v);
+        }
+        t
+    };
+    // 20 not sold; 21 sold; 26 sold; 27 bust.
+    let mut p = mk(&[10, 10]);
+    let mut o = mk(&[10, 9]);
+    assert_eq!(track_value(&p), 20);
+    assert_eq!(track_winner(&p, &o), SIDE_NONE);
+    p = mk(&[10, 10, 1]);
+    assert_eq!(track_value(&p), 21);
+    assert_eq!(track_winner(&p, &o), SIDE_PLAYER);
+    o = mk(&[10, 10, 1]);
+    assert_eq!(track_winner(&p, &o), SIDE_NONE, "tie sells neither");
+    p = mk(&[10, 10, 6]);
+    o = mk(&[10, 10, 5]);
+    assert_eq!(track_value(&p), 26);
+    assert_eq!(track_winner(&p, &o), SIDE_PLAYER);
+    p = mk(&[10, 10, 7]);
+    assert_eq!(track_value(&p), 27);
+    assert_eq!(track_winner(&p, &o), SIDE_OPPONENT, "bust loses track to in-range opponent");
+
+    // Final-card 3-track sale wins even when the acting player has 0 cards left in hand and deck (open question 6).
+    let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
+    set_track(&mut g, 0, 0, &[Card::new(1, SUIT_HEARTS, 10), Card::new(2, SUIT_HEARTS, 9), Card::new(3, SUIT_HEARTS, 5)]); // 24
+    set_track(&mut g, 1, 0, &[Card::new(4, SUIT_CLUBS, 10), Card::new(5, SUIT_CLUBS, 10), Card::new(6, SUIT_CLUBS, 1)]); // 21
+    set_track(&mut g, 0, 1, &[Card::new(7, SUIT_SPADES, 10), Card::new(8, SUIT_SPADES, 10), Card::new(9, SUIT_SPADES, 2)]); // 22
+    set_track(&mut g, 1, 1, &[Card::new(10, SUIT_DIAMONDS, 10), Card::new(11, SUIT_DIAMONDS, 10), Card::new(12, SUIT_DIAMONDS, 7)]); // 27 bust
+    set_track(&mut g, 0, 2, &[Card::new(13, SUIT_CLUBS, 10), Card::new(14, SUIT_CLUBS, 6)]); // 16
+    set_track(&mut g, 1, 2, &[Card::new(15, SUIT_HEARTS, 10), Card::new(16, SUIT_HEARTS, 9)]); // 19
+    set_hand(&mut g, 0, &[Card::new(17, SUIT_CLUBS, 5)]); // brings track 2 to 21 -> 3-0 win
+    assert!(apply(&mut g, &Move::play(0, SIDE_PLAYER, 2, 0)));
+    assert_eq!(g.phase, PHASE_OVER);
+    assert_eq!(g.end_reason, END_SOLD);
+    assert_eq!(g.winner, SIDE_PLAYER);
+    assert_eq!(g.sold, [SIDE_PLAYER, SIDE_PLAYER, SIDE_PLAYER]);
+
+    // Running out of cards without all 3 tracks sold loses.
+    let mut e = blank_game(PHASE_WAR, SIDE_PLAYER);
+    set_track(&mut e, 0, 0, &[Card::new(1, SUIT_HEARTS, 10)]);
+    set_track(&mut e, 1, 0, &[Card::new(2, SUIT_HEARTS, 10)]);
+    set_hand(&mut e, 0, &[Card::new(3, SUIT_HEARTS, 2)]);
+    assert!(apply(&mut e, &Move::discard_card(0)));
+    assert_eq!(e.phase, PHASE_OVER);
+    assert_eq!(e.end_reason, END_EMPTY);
+    assert_eq!(e.winner, SIDE_OPPONENT);
+
+    // Forfeit ends immediately for the other side, and cannot forfeit twice.
+    let mut fg = blank_game(PHASE_WAR, SIDE_PLAYER);
+    assert!(forfeit(&mut fg));
+    assert_eq!(fg.phase, PHASE_OVER);
+    assert_eq!(fg.end_reason, END_FORFEIT);
+    assert_eq!(fg.winner, SIDE_OPPONENT);
+    assert!(!forfeit(&mut fg));
+}

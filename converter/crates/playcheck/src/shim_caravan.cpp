@@ -29,4 +29,16 @@ int caravan_ffi_bet_settle(play::CaravanBet *bet, play::CaravanPurse *player, pl
     return play::caravan_bet_settle(*bet, *player, *opp_carry, *opp_merchant, *rec, player_won != 0) ? 1 : 0;
 }
 
+int caravan_ffi_start(play::CaravanGame *g, const play::CaravanCard *player_deck, uint32_t player_count, const play::CaravanCard *opp_deck, uint32_t opp_count, uint32_t seed) {
+    return play::caravan_start(*g, player_deck, player_count, opp_deck, opp_count, seed) ? 1 : 0;
+}
+uint32_t caravan_ffi_track_value(const play::CaravanTrack *track) { return play::caravan_track_value(*track); }
+uint8_t caravan_ffi_track_suit(const play::CaravanTrack *track) { return play::caravan_track_suit(*track); }
+uint8_t caravan_ffi_track_dir(const play::CaravanTrack *track) { return play::caravan_track_dir(*track); }
+uint8_t caravan_ffi_track_winner(const play::CaravanTrack *p, const play::CaravanTrack *o) { return play::caravan_track_winner(*p, *o); }
+int caravan_ffi_can_move(const play::CaravanGame *g, const play::CaravanMove *m) { return play::caravan_can_move(*g, *m) ? 1 : 0; }
+int caravan_ffi_apply(play::CaravanGame *g, const play::CaravanMove *m) { return play::caravan_apply(*g, *m) ? 1 : 0; }
+int caravan_ffi_forfeit(play::CaravanGame *g) { return play::caravan_forfeit(*g) ? 1 : 0; }
+uint64_t caravan_ffi_digest(const play::CaravanGame *g) { return play::caravan_digest(*g); }
+
 } // extern "C"

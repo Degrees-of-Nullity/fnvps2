@@ -215,4 +215,265 @@ bool caravan_bet_settle(CaravanBet &bet, CaravanPurse &player, CaravanPurse &opp
     return true;
 }
 
+static void shuffle_cards(CaravanCard *cards, uint32_t count, uint32_t &rng) {
+    if (count < 2u) return;
+    for (uint32_t i = count - 1u; i > 0u; --i) {
+        const uint32_t j = caravan_rng_below(rng, i + 1u);
+        const CaravanCard tmp = cards[i];
+        cards[i] = cards[j];
+        cards[j] = tmp;
+    }
+}
+
+static void draw_one(CaravanSide &s) {
+    if (s.deck_count > 0u && s.hand_count < CARAVAN_HAND_SIZE) {
+        s.hand[s.hand_count++] = s.deck[--s.deck_count];
+    }
+}
+
+static void remove_hand_card(CaravanSide &s, uint8_t index) {
+    for (uint8_t i = index; i + 1u < s.hand_count; ++i) s.hand[i] = s.hand[i + 1u];
+    s.hand[--s.hand_count] = {};
+}
+
+static bool side_tracks_filled(const CaravanTable &table, uint8_t side) {
+    for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t)
+        if (table.tracks[side][t].count == 0u) return false;
+    return true;
+}
+
+static void hash_u8(uint64_t &h, uint8_t v) {
+    h ^= v;
+    h *= 1099511628211ull;
+}
+
+static void hash_u32(uint64_t &h, uint32_t v) {
+    hash_u8(h, uint8_t(v));
+    hash_u8(h, uint8_t(v >> 8));
+    hash_u8(h, uint8_t(v >> 16));
+    hash_u8(h, uint8_t(v >> 24));
+}
+
+static void hash_card(uint64_t &h, const CaravanCard &c) {
+    hash_u32(h, c.form);
+    hash_u8(h, c.suit);
+    hash_u8(h, c.rank);
+}
+
+static void finish_turn(CaravanGame &g, uint8_t actor) {
+    uint32_t p_sold = 0u;
+    uint32_t o_sold = 0u;
+    for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t) {
+        const uint8_t w = caravan_track_winner(g.table.tracks[CARAVAN_SIDE_PLAYER][t], g.table.tracks[CARAVAN_SIDE_OPPONENT][t]);
+        g.sold[t] = w;
+        if (w == CARAVAN_SIDE_PLAYER) ++p_sold;
+        else if (w == CARAVAN_SIDE_OPPONENT) ++o_sold;
+    }
+    if (p_sold + o_sold == CARAVAN_TRACKS) {
+        g.phase = CARAVAN_PHASE_OVER;
+        g.end_reason = CARAVAN_END_SOLD;
+        g.winner = p_sold > o_sold ? CARAVAN_SIDE_PLAYER : CARAVAN_SIDE_OPPONENT;
+        return;
+    }
+    if (g.side[actor].hand_count == 0u && g.side[actor].deck_count == 0u) {
+        g.phase = CARAVAN_PHASE_OVER;
+        g.end_reason = CARAVAN_END_EMPTY;
+        g.winner = uint8_t(1u - actor);
+        return;
+    }
+    if (g.phase == CARAVAN_PHASE_OPENING && side_tracks_filled(g.table, CARAVAN_SIDE_PLAYER) && side_tracks_filled(g.table, CARAVAN_SIDE_OPPONENT)) {
+        g.phase = CARAVAN_PHASE_WAR;
+        g.side[CARAVAN_SIDE_PLAYER].opening_done = 1u;
+        g.side[CARAVAN_SIDE_OPPONENT].opening_done = 1u;
+    }
+    g.turn = uint8_t(1u - actor);
+}
+
+bool caravan_start(CaravanGame &g, const CaravanCard *player_deck, uint32_t player_count, const CaravanCard *opp_deck, uint32_t opp_count, uint32_t seed) {
+    if (!caravan_deck_valid(player_deck, player_count) || !caravan_deck_valid(opp_deck, opp_count)) return false;
+    g = {};
+    g.rng = caravan_rng_seed(seed);
+    g.initial_cards = player_count + opp_count;
+    g.phase = CARAVAN_PHASE_OPENING;
+    g.turn = CARAVAN_SIDE_OPPONENT;
+    g.winner = CARAVAN_SIDE_NONE;
+    g.end_reason = CARAVAN_END_NONE;
+    for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t) g.sold[t] = CARAVAN_SIDE_NONE;
+
+    const CaravanCard *decks[2] = {player_deck, opp_deck};
+    const uint32_t counts[2] = {player_count, opp_count};
+    for (uint32_t s = 0; s < 2u; ++s) {
+        CaravanSide &side = g.side[s];
+        uint16_t faces = 0u;
+        for (uint32_t i = 0; i < counts[s]; ++i) {
+            side.deck[i] = decks[s][i];
+            if (caravan_card_is_face(decks[s][i])) ++faces;
+        }
+        side.deck_count = uint16_t(counts[s]);
+        side.deck_total = uint16_t(counts[s]);
+        side.deck_faces = faces;
+        shuffle_cards(side.deck, side.deck_count, g.rng);
+        for (uint32_t i = 0; i < CARAVAN_HAND_SIZE; ++i) draw_one(side);
+    }
+    return true;
+}
+
+uint32_t caravan_track_value(const CaravanTrack &track) {
+    const uint32_t n = u32_min(track.count, CARAVAN_MAX_TRACK_CARDS);
+    uint32_t total = 0u;
+    for (uint32_t i = 0; i < n; ++i) {
+        const CaravanSlot &slot = track.slots[i];
+        const uint32_t m_count = u32_min(slot.mod_count, CARAVAN_MAX_MODS);
+        uint32_t kings = 0u;
+        for (uint32_t m = 0; m < m_count; ++m)
+            if (slot.mods[m].rank == CARAVAN_RANK_KING) ++kings;
+        total += uint32_t(slot.base.rank) << kings;
+    }
+    return total;
+}
+
+uint8_t caravan_track_suit(const CaravanTrack &track) {
+    if (track.count == 0u) return 0u;
+    const uint32_t last = u32_min(track.count, CARAVAN_MAX_TRACK_CARDS) - 1u;
+    const CaravanSlot &slot = track.slots[last];
+    uint8_t suit = slot.base.suit;
+    const uint32_t m_count = u32_min(slot.mod_count, CARAVAN_MAX_MODS);
+    for (uint32_t m = 0; m < m_count; ++m)
+        if (slot.mods[m].rank == CARAVAN_RANK_QUEEN) suit = slot.mods[m].suit;
+    return suit;
+}
+
+uint8_t caravan_track_dir(const CaravanTrack &track) {
+    const uint32_t n = u32_min(track.count, CARAVAN_MAX_TRACK_CARDS);
+    if (n < 2u) return CARAVAN_DIR_NONE;
+    const uint8_t prev = track.slots[n - 2u].base.rank;
+    const uint8_t last = track.slots[n - 1u].base.rank;
+    uint8_t dir = CARAVAN_DIR_NONE;
+    if (last > prev) dir = CARAVAN_DIR_UP;
+    else if (last < prev) dir = CARAVAN_DIR_DOWN;
+    else return CARAVAN_DIR_NONE;
+    const CaravanSlot &slot = track.slots[n - 1u];
+    const uint32_t m_count = u32_min(slot.mod_count, CARAVAN_MAX_MODS);
+    for (uint32_t m = 0; m < m_count; ++m) {
+        if (slot.mods[m].rank == CARAVAN_RANK_QUEEN) {
+            dir = dir == CARAVAN_DIR_UP ? CARAVAN_DIR_DOWN : CARAVAN_DIR_UP;
+        }
+    }
+    return dir;
+}
+
+uint8_t caravan_track_winner(const CaravanTrack &player_track, const CaravanTrack &opp_track) {
+    const uint32_t vp = caravan_track_value(player_track);
+    const uint32_t vo = caravan_track_value(opp_track);
+    const bool p_in = vp >= 21u && vp <= 26u;
+    const bool o_in = vo >= 21u && vo <= 26u;
+    if (p_in && (!o_in || vp > vo)) return CARAVAN_SIDE_PLAYER;
+    if (o_in && (!p_in || vo > vp)) return CARAVAN_SIDE_OPPONENT;
+    return CARAVAN_SIDE_NONE;
+}
+
+static bool can_play_number(const CaravanGame &g, const CaravanCard &card, uint8_t side, uint8_t track_idx) {
+    if (side != g.turn || track_idx >= CARAVAN_TRACKS) return false;
+    const CaravanTrack &track = g.table.tracks[side][track_idx];
+    if (track.count >= CARAVAN_MAX_TRACK_CARDS) return false;
+    if (!g.side[side].opening_done) return track.count == 0u;
+    if (track.count == 0u) return true;
+    const uint8_t last_rank = track.slots[track.count - 1u].base.rank;
+    if (card.rank == last_rank) return false;
+    if (track.count == 1u) return true;
+    if (card.suit == caravan_track_suit(track)) return true;
+    const uint8_t dir = caravan_track_dir(track);
+    if (dir == CARAVAN_DIR_NONE) return true;
+    return dir == CARAVAN_DIR_UP ? card.rank > last_rank : card.rank < last_rank;
+}
+
+bool caravan_can_move(const CaravanGame &g, const CaravanMove &m) {
+    if (g.phase == CARAVAN_PHASE_OVER || g.turn > 1u) return false;
+    const uint8_t me = g.turn;
+    const CaravanSide &s = g.side[me];
+    if (s.hand_count > CARAVAN_HAND_SIZE) return false;
+    if (m.kind == CARAVAN_MOVE_DISCARD_CARD) return m.hand_index < s.hand_count;
+    if (m.kind == CARAVAN_MOVE_DISCARD_TRACK) {
+        return g.phase == CARAVAN_PHASE_WAR && m.target_side == me && m.target_track < CARAVAN_TRACKS &&
+               g.table.tracks[me][m.target_track].count > 0u;
+    }
+    if (m.kind != CARAVAN_MOVE_PLAY_CARD) return false;
+    if (m.hand_index >= s.hand_count || m.target_side > 1u || m.target_track >= CARAVAN_TRACKS) return false;
+    const CaravanCard &card = s.hand[m.hand_index];
+    if (caravan_card_is_number(card)) return can_play_number(g, card, m.target_side, m.target_track);
+    return false;
+}
+
+bool caravan_apply(CaravanGame &g, const CaravanMove &m) {
+    if (!caravan_can_move(g, m)) return false;
+    const uint8_t me = g.turn;
+    CaravanSide &s = g.side[me];
+    if (m.kind == CARAVAN_MOVE_DISCARD_CARD) {
+        remove_hand_card(s, m.hand_index);
+        draw_one(s);
+    } else if (m.kind == CARAVAN_MOVE_DISCARD_TRACK) {
+        g.table.tracks[me][m.target_track].count = 0u;
+    } else {
+        const CaravanCard card = s.hand[m.hand_index];
+        remove_hand_card(s, m.hand_index);
+        CaravanTrack &track = g.table.tracks[m.target_side][m.target_track];
+        CaravanSlot &slot = track.slots[track.count++];
+        slot = {};
+        slot.base = card;
+        if (!s.opening_done) {
+            if (side_tracks_filled(g.table, me)) s.opening_done = 1u;
+        } else {
+            draw_one(s);
+        }
+    }
+    ++g.moves;
+    finish_turn(g, me);
+    return true;
+}
+
+bool caravan_forfeit(CaravanGame &g) {
+    if (g.phase == CARAVAN_PHASE_OVER || g.turn > 1u) return false;
+    g.phase = CARAVAN_PHASE_OVER;
+    g.end_reason = CARAVAN_END_FORFEIT;
+    g.winner = uint8_t(1u - g.turn);
+    return true;
+}
+
+uint64_t caravan_digest(const CaravanGame &g) {
+    uint64_t h = 14695981039346656037ull;
+    for (uint32_t s = 0; s < 2u; ++s) {
+        for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t) {
+            const CaravanTrack &tr = g.table.tracks[s][t];
+            const uint32_t n = u32_min(tr.count, CARAVAN_MAX_TRACK_CARDS);
+            hash_u8(h, uint8_t(n));
+            for (uint32_t i = 0; i < n; ++i) {
+                const CaravanSlot &sl = tr.slots[i];
+                hash_card(h, sl.base);
+                const uint32_t mc = u32_min(sl.mod_count, CARAVAN_MAX_MODS);
+                hash_u8(h, uint8_t(mc));
+                for (uint32_t m = 0; m < mc; ++m) hash_card(h, sl.mods[m]);
+            }
+        }
+        const CaravanSide &side = g.side[s];
+        const uint32_t dc = u32_min(side.deck_count, CARAVAN_MAX_DECK);
+        hash_u32(h, dc);
+        for (uint32_t i = 0; i < dc; ++i) hash_card(h, side.deck[i]);
+        const uint32_t hc = u32_min(side.hand_count, CARAVAN_HAND_SIZE);
+        hash_u8(h, uint8_t(hc));
+        for (uint32_t i = 0; i < hc; ++i) hash_card(h, side.hand[i]);
+        hash_u32(h, side.deck_total);
+        hash_u32(h, side.deck_faces);
+        hash_u8(h, side.opening_done);
+    }
+    hash_u32(h, g.rng);
+    hash_u32(h, g.initial_cards);
+    hash_u32(h, g.moves);
+    hash_u8(h, g.phase);
+    hash_u8(h, g.turn);
+    hash_u8(h, g.winner);
+    hash_u8(h, g.end_reason);
+    for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t) hash_u8(h, g.sold[t]);
+    return h;
+}
+
 } // namespace play
