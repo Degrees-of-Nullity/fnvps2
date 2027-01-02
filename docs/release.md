@@ -7,7 +7,7 @@ Tested in PCSX2 only. Controls are in [guide.md](guide.md). How to build it is i
 
 ## What is not there or not right yet
 
-For players. This is what the disc of version 0.1.0 holds. The buttons are in [guide.md](guide.md).
+For players. This is what the disc of version 0.1.1 holds. The buttons are in [guide.md](guide.md).
 
 **Not there**
 - Every place beyond the town and the land around it: the story ends with the fight for the town.
@@ -60,7 +60,6 @@ For players. This is what the disc of version 0.1.0 holds. The buttons are in [g
 - A plant that a task needs can be eaten or sold. The quick button for healing leaves the last one alone; the book does not. Both plants of the task by the campfire grow in other places, too, and again after three days where they were picked; only the first ones are marked.
 - Who dies while they speak ends the sentence.
 - When you die you return to the last moment without an enemy, with the health that you had in it, but at least a quarter. To go further back, load a save.
-- If your last blow or dynamite wins you a level just as you die, you are not taken back. You stand there with a few points of health and nothing can hurt you any more. Load a save from before.
 
 **Saved games.** One of this version may not go on in a later one. The disc that made it still loads it: keep that disc image, and use another card for the new one, for a card keeps two saves and each new one replaces the older. The same rule would apply to a disc made from a copy in another language, though none has been tried.
 

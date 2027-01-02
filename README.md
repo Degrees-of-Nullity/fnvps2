@@ -16,7 +16,7 @@ I could not have made this in nine days without AI. AI "learned" from people who
 
 ## What you can play
 
-Version 0.1.0 goes from waking up at the doctor's house to the end of the fight for the town, and you can take either side. You can make your character, talk, trade, loot, pick locks, sneak, shoot, throw dynamite, and save to a memory card.
+Version 0.1.1 goes from waking up at the doctor's house to the end of the fight for the town, and you can take either side. You can make your character, talk, trade, loot, pick locks, sneak, shoot, throw dynamite, and save to a memory card.
 
 | | |
 |---|---|
