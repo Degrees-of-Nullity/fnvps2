@@ -47,6 +47,8 @@ const PLANTS: [Limits; 5] = [
     (3000.0, [2.3, 3.4, 0.14], [3.3, 3.7, 0.22]),
     (f32::MAX, [2.3, 3.4, 0.14], [3.3, 3.7, 0.22]),
 ];
+/// A plant may cover so many more dots beside those that the game covers, against these: its leaves are not made larger to stand for others.
+const BESIDES: [f32; 2] = [0.2, 0.3];
 /// What is smaller than this does not count: a hole of so many dots, two squares of wrong colour, and so many dots open in all.
 const SMALL: [f32; 3] = [64.0, 128.0, 300.0];
 
@@ -57,20 +59,20 @@ pub enum Which {
 }
 
 impl Fault {
-    /// How many times more it lacks than it may, by the worst of the three. From 1 on it is refused.
+    /// How many times more it lacks than it may, by the worst of the four. From 1 on it is refused.
     #[must_use]
     pub fn over(&self, far: f32, plant: bool, which: Which) -> f32 {
         self.each(far, plant, which).into_iter().fold(0.0, f32::max)
     }
 
-    /// The same for each: the hole, the wrong colour, and all that is open.
+    /// The same for each: the hole, the wrong colour, all that is open, and of a plant what it covers besides.
     #[must_use]
-    pub fn each(&self, far: f32, plant: bool, which: Which) -> [f32; 3] {
+    pub fn each(&self, far: f32, plant: bool, which: Which) -> [f32; 4] {
         let l = if plant { &PLANTS } else { &THINGS }.iter().find(|l| far < l.0).unwrap_or(&THINGS[4]);
         let l = if which == Which::Aim { l.1 } else { l.2 };
         let root = (self.dots.max(1) as f32).sqrt();
         let of = |v: u32, may: f32, small: f32| v as f32 / may.max(small);
-        [of(self.patch, l[0] * root, SMALL[0]), of(self.wrong_patch, l[1] * root, SMALL[1]), of(self.open, l[2] * self.dots as f32, SMALL[2])]
+        [of(self.patch, l[0] * root, SMALL[0]), of(self.wrong_patch, l[1] * root, SMALL[1]), of(self.open, l[2] * self.dots as f32, SMALL[2]), if plant { of(self.more, BESIDES[which as usize] * self.dots as f32, SMALL[2]) } else { 0.0 }]
     }
 }
 
@@ -690,9 +692,9 @@ impl Trial<'_> {
     }
 
     /// How many times more than it may a level lacks, of each by the worst side; against the law, not the aim.
-    pub(super) fn each(&self, looks: &Looks, level: &[Coat]) -> [f32; 3] {
+    pub(super) fn each(&self, looks: &Looks, level: &[Coat]) -> [f32; 4] {
         let level: Vec<Mould> = level.iter().map(|(m, own, ..)| mesh(self.court.day, m, own)).collect();
-        looks.of.par_iter().map(|(e, game, far)| compare(game, &e.look(&level, &|n| self.court.small(n))).each(*far, self.plant, Which::Law)).reduce(|| [0.0; 3], |a, b| std::array::from_fn(|i| a[i].max(b[i])))
+        looks.of.par_iter().map(|(e, game, far)| compare(game, &e.look(&level, &|n| self.court.small(n))).each(*far, self.plant, Which::Law)).reduce(|| [0.0; 4], |a, b| std::array::from_fn(|i| a[i].max(b[i])))
     }
 
     /// How near a level that was made for a distance may come before it breaks the law, tried by tenths.

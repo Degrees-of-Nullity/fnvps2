@@ -81,6 +81,8 @@ pub struct Material {
     pub mirror: Option<Mirror>,
     /// How much of it is missing as a whole, 0 to 1, where it is mixed or tested: 1 for what only an animation makes visible.
     pub faded: f32,
+    /// The picture of its bumps.
+    pub relief: Option<String>,
 }
 
 /// Metal and glass: a picture of surroundings is added where another one is bright, or where its alpha is, and so much of it.
@@ -220,6 +222,7 @@ fn material(dec: &Decoded, chain: &[&SceneObject]) -> Material {
         let scale = p.float("environment_map_scale").unwrap_or(1.0);
         let masked = || slot(5).map(|m| (m, false)).or_else(|| Some((slot(1)?, true)));
         out.mirror = slot(4).filter(|_| flag(7) && !out.unlit && scale > 0.0).zip(masked()).map(|(around, (mask, alpha))| Mirror { around, mask, alpha, scale });
+        out.relief = slot(1);
         out.skin = p.int("shader_type") == Some(14);
         out.hair = flag(18);
         out.elsewhere = flag(29); // External_Emittance
