@@ -6,3 +6,4 @@ How did you see that it works? Name the test, or say what you did in the game an
 - [ ] `python tools/check.py quick` holds
 - [ ] A corrected fault has its row in `docs/bugs.md`
 - [ ] Nothing of the game, of a BIOS or of Sony's development kit is in it
+- [ ] Nothing private is in it: no mail address, no folder of a PC, no link to a talk with an AI assistant

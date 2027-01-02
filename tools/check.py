@@ -409,7 +409,8 @@ def steps(what, threads, seconds, place):
     python = sys.executable
     out = [step("borders of the modules", 1, lambda log, s: command(log, [python, "tools/check_modules.py"])),
            step("no drive paths in tracked files", 1, drive_letters),
-           *(step(f"the checks themselves: test_{t}.py", 1, lambda log, s, t=t: command(log, [tools_python(log), "-m", "pytest", "-q", "-p", "no:cacheprovider", f"tools/test_{t}.py"])) for t in ("check", "docs", "join", "judges", "package")),
+           step("nothing private in tracked files", 1, lambda log, s: command(log, [python, "tools/check_messages.py", "--files"])),
+           *(step(f"the checks themselves: test_{t}.py", 1, lambda log, s, t=t: command(log, [tools_python(log), "-m", "pytest", "-q", "-p", "no:cacheprovider", f"tools/test_{t}.py"])) for t in ("check", "docs", "join", "judges", "messages", "package")),
            step("each corrected fault has its test", 1, lambda log, s: command(log, [python, "tools/check_bugs.py"])),
            step("each law and each wish names what shows it", 1, lambda log, s: command(log, [tools_python(log), "-m", "pytest", "-q", "-p", "no:cacheprovider", "tools/test_trace.py"]) or command(log, [python, "tools/trace.py"])),
            step("ruff and ty", 1, lambda log, s: python_looks(log)),
@@ -583,7 +584,7 @@ def unrun(threads):
     return True
 
 
-LOOKS = "test_|modules|drive paths|has its test|names what shows|ruff"  # the steps of `commit`
+LOOKS = "test_|modules|drive paths|private|has its test|names what shows|ruff"  # the steps of `commit`
 
 
 def main(words):

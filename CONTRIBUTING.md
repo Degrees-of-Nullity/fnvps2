@@ -19,7 +19,22 @@ Open an issue before you begin something large, so that two people do not do the
 3. A fault gets a row in [docs/bugs.md](docs/bugs.md) that says how it was found and which test would see it come back.
 4. `python tools/check.py guard`, once, lets git look at each of your commits before it is made (about 20 seconds). Run `python tools/check.py quick`, and for larger changes `python tools/check.py full`.
 
-Rules that are easy to miss:
+## Commit messages
+
+The first line has the form of [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): what kind of change it is, the part it is in if that helps, and what is right now.
+
+```
+fix(converter): keep the voices of mods
+
+Loose sounds did not count for what is kept between two runs, so a disc
+was made with the old voices.
+```
+
+The kinds are `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `style` and `revert`. An `!` before the colon says that old saves or old discs no longer fit. One commit holds one change, and all tests pass with it. The title of a pull request has the same form. The first commit, 0.1.0, is older than this rule.
+
+Nothing private belongs into a message, a pull request or a file: no mail address but GitHub's `noreply` one, no folder of your PC, no link to a talk with an AI assistant. The hook of step 4 and GitHub look for both. If you work with an AI agent, it finds its rules in [AGENTS.md](AGENTS.md).
+
+## Rules that are easy to miss
 
 - No code from NVForever goes into `runtime/`, also not translated into C++, because the engine is linked with ps2sdk: see [licences.md](docs/licences.md). Rules and numbers may come from there. `converter/crates/gamedata` may use its code.
 - `runtime/core`, `runtime/story` and `runtime/play` must not know the console, so that they can be tested on the PC. Only `converter/crates/gamedata` may use NVForever. `tools/check_modules.py` looks after both.

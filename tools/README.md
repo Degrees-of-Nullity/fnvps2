@@ -7,6 +7,7 @@ Python scripts for building the download, checking the code and playing the game
 | All checks at once | `check.py`. It calls most of the others |
 | The documents | `check_bugs.py`, `trace.py`: does every fault, law and wish name what shows it? |
 | The borders between the parts | `check_modules.py` |
+| Commit messages, and that nothing private goes out | `check_messages.py` |
 | Breaking code on purpose | `breaks.py`, `mutants.py`, `vu1_breaks.py`: does a test notice? |
 | Playing in PCSX2 | `pcsx2ctl.py` starts it and presses keys; `playthrough.py`, `smoke.py`, `saves.py`, `tour.py`, `pad_check.py` and others use it |
 | Cards and discs | `memcard.py`, `errands.py` |

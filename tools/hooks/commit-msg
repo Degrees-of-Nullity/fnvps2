@@ -1,0 +1,5 @@
+#!/bin/sh
+# Asked by git with the file of a message, once `python tools/check.py guard` has switched it on: its form, and that nothing private is in it (AGENTS.md).
+[ -f tools/check_messages.py ] || exit 0
+python=$(command -v python || command -v python3) || { echo "REFUSED: there is no Python to look at this with." >&2; exit 1; }
+"$python" tools/check_messages.py "$1" || { echo "REFUSED: nothing was committed." >&2; exit 1; }

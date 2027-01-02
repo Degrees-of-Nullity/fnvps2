@@ -1,0 +1,32 @@
+# The words of a pull request: the form of its commit messages, and that nothing private is in them (AGENTS.md).
+# A workflow of its own, because it runs again each time the text is changed, and the tests need not.
+name: messages
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  messages:
+    name: Commit messages and private data
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Each commit
+        run: python3 tools/check_messages.py "$FROM..$TO"
+        env:
+          FROM: ${{ github.event.pull_request.base.sha }}
+          TO: ${{ github.event.pull_request.head.sha }}
+      - name: Title and text
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_messages.py --pull-request
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
