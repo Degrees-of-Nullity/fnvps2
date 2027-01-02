@@ -45,18 +45,25 @@ Skin that is under cloth, at most 3 units along its normal in three moments of e
 where cloth lost triangles. It goes on under a hem for half a unit, and for as much more
 as the cloth is above it.
 
-**One closed skin.** The game's people are layers, and with 600 triangles for all of them each layer falls to pieces. So who has fewer than 1,100 triangles (all outdoors, and
-in rooms with many people) gets new surfaces, the player and animals never (`actor/src/wrap.rs`):
+**One closed skin.** The game's people are thin layers over each other, and with the triangles that a console can draw each layer falls to pieces. So everybody gets new
+surfaces, the player too (`actor/src/wrap.rs`); only animals, and arms before the own eyes, keep what they have:
 
 1. Cells of 0.75 units through which something goes that is worn, or bare skin but the head's; not where a ragged hem is cut out of its picture. From outside
-   comes a ball of 1.35 units; where it does not get to is the body. Gaps that are narrower close. Below the hips it only goes round in each layer of cells, so a skirt is full, and
-   between two legs smaller balls count, too. What is thinner than 1.8 units goes, but for hands and hats. A hat is filled from its top to its rim.
-2. Each part that can come off is closed by itself and reaches 2.25 units into its neighbour, where it is flesh. So nothing opens at a joint, and the stump and
-   the piece need no caps; only the neck has some.
-3. All skins together are reduced to what the head leaves, to the same error everywhere; hands and feet count 1.5 times, forearms 1.15 times, a hat 2 times larger.
+   comes a ball of 1.35 units; where it does not get to is the body. Gaps that are narrower close. Below the hips it only goes round in each layer of cells, so a skirt is full.
+   Between two legs smaller balls count, too, and where the cloth of one faces the cloth of the other there is space between them even if it is less than a cell wide.
+   That is so only where one sees through from ahead to behind, and not in the slit of a ragged skirt. The air from outside does not come up into a trunk that is open below.
+   What is thinner than 1.8 units goes, but for hands and hats. A hat is filled from its top to its rim. Of what went so, all that is more than 1.5 units from the skin is
+   taken together: if that is at least 150 square units, as a cloak, it stays as it is in the game, one side of it, with a triangle for each 20 square units, at most 120.
+2. Arms and legs are of one piece with the trunk, so nothing opens at a joint. What is worn on the head is a piece of its own; it and the trunk reach 2.25 units into each other.
+3. This is reduced to what the head leaves, to the same error everywhere. To be elsewhere in a pose of an animation counts twice as much as to be elsewhere at rest, and to face
+   another way hardly: else an armpit is a few large triangles from the chest to the arm. Hands count 2 times larger than they are, feet 1.5, upper arms 1.4, forearms 1.15, a hat 2 times.
    Below 800 triangles the head gets 40 of 100 and 70 for lids and mouth, not 55: the rest goes to hands, feet and outline.
-4. Each part is a strip round its length in the picture, a foot and a hat by themselves. A texel shows what lies outermost on the full skin there: the game's texture, its colours, and its small
-   light as for faces, all against their surroundings 1.2 times as strong. Strips are turned so that all get the most texels.
+4. Only then each triangle is given to the part that it comes off with, by what the game has nearest to its middle, and a part is one piece. Each cut gets two flat ends around its rim, one
+   that stays and one that goes along. They are drawn when something has come off, and are not counted as triangles of the body; they are about 50.
+5. Each part is a strip round its length in the picture, a foot by itself, what is near the neck from ahead and from behind, and what faces down under a skirt from below. A texel shows what
+   lies outermost on the full skin there: the game's texture, its colours, and its small light as for faces, all against their surroundings 1.2 times as strong. Under a skirt the game has
+   nothing, and there it is the cloth near by, 0.4 times as bright. Two arms or legs share a picture if they look alike, and not if a twentieth of them is far apart: a band, a torn sleeve.
+   Strips are turned so that all get the most texels.
 
 `beside`, an example of the crate `actor`, draws people beside the game's at 100, 300 and 800 units and says how unlike they are.
 
@@ -81,23 +88,26 @@ Behind the `WARD` v1 body entries, `MEnn.DAT` may carry an optional `HATS` v1 se
 For all eight looks each part has at least so many
 triangles, and is so near to the game's model as it stands, in units (`fnvactor --look`, test `every_look_of_the_player_is_whole`):
 
-| Part | Triangles, at least | The game's surface from ours, at most | Ours from the game's, at most | Holes | Before 2026-12-25 | On 2027-01-02 |
-|---|---|---|---|---|---|---|
-| hair | | 3.5 | 1.5 | 3 | | 0 to 126 triangles; 2.2, 1.0, 0 |
-| feet | 60 | 1.5 | 1.5 | 0 | 0 to 3 triangles; 18.4, 0.6, no holes | 83 to 115; 0.8, 0.6, 0 |
-| legs | 90 | 2.0 | 2.0 | 0 | 15 to 26; 10.3, 6.5, 2 | 147 to 228; 1.9, 1.9, 0 |
-| hands | 80 | 2.0 | 2.0 | 0 | 37 to 58; 5.4, 2.2, 1 | 127 to 271; 1.9, 1.3, 0 |
-| head | 404 | 2.0 | 1.5 | 0 | 521 to 705 with the hair; 4.5, 0.8, 0 | 458 to 460; 1.7, 1.0, 0 |
-| arms, with what is worn on one | 120 | 2.6 | 2.0 | 0 | 28 to 400; 9.2, 6.5, 4 | 134 to 198; 2.0, 1.7, 0 |
-| trunk | 85 | 2.2 | 2.0 | 0 | 26 to 208; 9.2, 5.4, 6 | 87 to 333; 1.9, 1.9, 23 (two looks have any) |
+| Part | Triangles, at least | The game's surface from ours, at most | Ours from the game's, at most | Holes | Before 2026-12-25 | 0.1.0 | One skin, 2027-01-02 |
+|---|---|---|---|---|---|---|---|
+| hair | | 3.5 | 1.5 | 3 | | 0 to 126 triangles; 2.2, 1.0, 0 | the same |
+| feet | 60 | 1.5 | 1.5 | 0 | 0 to 3 triangles; 18.4, 0.6, no holes | 83 to 115; 0.8, 0.6, 0 | 93 to 112; 1.2, 1.0, 0 |
+| legs | 90 | 6.5 | 2.0 | 0 | 15 to 26; 10.3, 6.5, 2 | 147 to 228; 1.9, 1.9, 0 | 188 to 229; 5.9, 1.3, 0 |
+| hands | 80 | 2.0 | 2.0 | 0 | 37 to 58; 5.4, 2.2, 1 | 127 to 271; 1.9, 1.3, 0 | 157 to 195; 1.5, 1.0, 0 |
+| head | 404 | 2.0 | 1.5 | 0 | 521 to 705 with the hair; 4.5, 0.8, 0 | 458 to 460; 1.7, 1.0, 0 | the same |
+| arms, with what is worn on one | 120 | 5.5 | 2.5 | 0 | 28 to 400; 9.2, 6.5, 4 | 134 to 198; 2.0, 1.7, 0 | 187 to 237; 5.1, 2.0, 0 |
+| trunk | 85 | 7.5 | 3.8 | 0 | 26 to 208; 9.2, 5.4, 6 | 87 to 333; 1.9, 1.9, 23 (two looks have any) | 152 to 192; 7.1, 3.5, 0 |
 
 A part is what hangs most on its bones; hair is told apart by its group. A hole is an edge with a triangle on one side only whose middle is more than
 2.0 from every such edge of the game's model. Hair is strips over a skull that is painted with it: a hole there shows the skull, and hair with 0
-triangles is only painted. The triangles together stay at most 1,400, and the file at most 226,000 bytes.
+triangles is only painted. The triangles together stay at most 1,400 without the ends of what can come off, and the file at most 230,000 bytes.
 
 Until 0.1.0 it was 1,200 triangles, and 240 of them for the face. That is less than the smallest drawn net has (404), so the face was thinned out like
 any other surface: no number of this table saw it, but the eyes looked shut and there was a shadow like a moustache. With 1,400 the face is a net, and
 arms, legs and trunk keep what they had.
+
+One skin does not go into an armpit, between thighs or under a chest, and that is how far the game's surface is from it there. What one sees of the player, in all that can be worn,
+is asked from four sides by `nothing_large_is_lost_of_anybody`.
 
 Four limits were moved after the first measurement: triangles of the trunk from 100 to 90 (its distances from 2.5 to 2.2 and 2.0 in return) and of the legs
 from 100 to 90 (that of the trunk to 85 when the points of the face were no longer counted to it), the arms from 2.5 to 2.6, and holes from 1.5 to 2.0, because ours go straight across the round end of a sleeve (1.5 to 1.7 there).

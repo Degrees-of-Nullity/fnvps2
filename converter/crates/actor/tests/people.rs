@@ -1,4 +1,4 @@
-//! People of the game who are seen from some steps away: law 19.33.
+//! People of the game, as a crowd, where one fights and where one talks: law 19.33.
 
 use actor::{Options, Style};
 
@@ -13,15 +13,32 @@ fn everybody_outdoors_wears_a_closed_skin() {
     let ids: Vec<&str> = ids.split(',').collect();
     std::thread::scope(|s| for _ in 0..2 { s.spawn(|| while let Some(id) = ids.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
         let who = people.who(id).unwrap();
-        for (triangles, sheet) in [(600, [128, 128]), (1000, [256, 128])] {
+        for (triangles, sheet) in [(600, [128, 128]), (1000, [256, 128]), (1600, [256, 256])] {
             let (a, notes) = actor::make_person(&game, &who, &Options { triangles, sheet, ..Options::default() }).unwrap();
             let skins = notes.iter().find_map(|n| n.strip_prefix("skins that hang together: ")).unwrap_or_else(|| panic!("{id}: no closed skin: {notes:?}"));
             let (pieces, open) = skins.split_once("; open edges: ").unwrap();
-            assert!((5..=7).contains(&pieces.parse::<usize>().unwrap()) && open == "0", "{id}: {skins}");
-            assert!(a.triangles.len() <= triangles + 60, "{id}: {} triangles", a.triangles.len());
-            // Every part that can come off has a body of its own, and the neck its caps.
-            for part in [0, 2, 3, 4, 5, 6] { assert!(a.triangle_tags.iter().filter(|t| **t == part).count() >= 12, "{id}: part {part}") }
-            println!("{id}, {triangles}: {skins}; {} triangles, {} points", a.triangles.len(), a.points.len());
+            // One with the arms and legs, and what is worn on the head.
+            assert!((1..=3).contains(&pieces.parse::<usize>().unwrap()) && open == "0", "{id}: {skins}");
+            let ends = a.triangle_tags.iter().filter(|t| **t & 24 != 0).count();
+            assert!(a.triangles.len() - ends <= triangles && ends <= 90, "{id}: {} triangles and {ends} of ends", a.triangles.len() - ends);
+            // Every part that can come off is there, and where it does so both sides have an end.
+            let count = |tag: u32| a.triangle_tags.iter().filter(|t| **t == tag).count();
+            for part in [0, 2, 3, 4, 5, 6] { assert!(count(part) >= 12, "{id}: part {part}") }
+            for part in 2..=6 { assert!(count(part | 8) >= 1 && count(part | 16) >= 1, "{id}, {triangles}: the ends of part {part}: {} and {}", count(part | 8), count(part | 16)) }
+            // An arm or a leg that lies on the floor is closed all round: with its end each edge has two sides.
+            let place = |p: usize| { let h = &a.points[p].first; (h.bone, h.at.map(|x| (x + 0.0).to_bits())) };
+            for part in 3..=6 {
+                let mut edges = std::collections::HashMap::new();
+                for (t, _) in a.triangles.iter().zip(&a.triangle_tags).filter(|(_, tag)| **tag == part || **tag == part | 16) {
+                    for k in 0..3 {
+                        let (p, q) = (place(t.1[k].point), place(t.1[(k + 1) % 3].point));
+                        *edges.entry((p.min(q), p.max(q))).or_insert(0) += 1;
+                    }
+                }
+                let open = edges.values().filter(|n| **n % 2 == 1).count();
+                assert_eq!(open, 0, "{id}, {triangles}: open edges of part {part} with its end, of {}", edges.len());
+            }
+            println!("{id}, {triangles}: {skins}; {} triangles, {ends} of ends, {} points", a.triangles.len() - ends, a.points.len());
         }
     }); });
 }

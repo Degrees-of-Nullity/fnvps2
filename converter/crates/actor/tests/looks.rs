@@ -222,7 +222,7 @@ fn nothing_large_is_lost_of_anybody() {
     let game = gamedata::Game::open(std::path::Path::new(&std::env::var("FNVPS2_GAME").expect("FNVPS2_GAME"))).unwrap();
     let people = game.people().unwrap();
     let ids = |name: &str, or: &str| std::env::var(name).unwrap_or(or.into()).split(',').filter(|i| !i.is_empty()).map(String::from).collect::<Vec<_>>();
-    let player = actor::Options { crouches: true, closed: false, ..Default::default() };
+    let player = actor::Options { crouches: true, ..Default::default() };
     let near = actor::Options { triangles: 1616, ..Default::default() };
     let mut all: Vec<(String, gamedata::Person, &actor::Options)> = ids("FNVPS2_PEOPLE", "00104F05").into_iter().map(|id| { let who = people.who(&id).unwrap(); (id, who, &near) }).collect();
     for armor in ids("FNVPS2_ARMORS", "000EE47E,000EE480,000EF1CC,000EE47B") {
