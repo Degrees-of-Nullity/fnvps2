@@ -17,9 +17,9 @@ Quality goes before quantity: a version waits for its parts, and a part waits fo
 | The tests | each seen to fail without the change | named in the row of the law |
 | The acceptance | `yes`, from the owner alone, who has seen or played it | [requirements.md](requirements.md) |
 
-[how-we-check.md](how-we-check.md) follows one wish through all of this. `python tools/trace.py <number>` prints all that hangs on a wish or a law, and the checks refuse a name or a number that leads nowhere. They do not ask yet for a page of design, nor for the sentence about formal verification; whoever reads the change does.
+[how-we-check.md](how-we-check.md) follows one wish through all of this. `python tools/trace.py <number>` prints all that hangs on a wish or a law, and the checks refuse a name, path, heading or number that leads nowhere. They also ask each wish for its design page and its model or proof (or a non-empty `No model:` reason), refusing any new wish that leaves either out.
 
-On 2 January 2027, 20 of the 48 wishes in the list had no law. They came before this rule and get theirs when their part is worked on next.
+On 2 January 2027, of the 48 wishes in the list, 16 had no law, 14 had no design page and 33 had no formal verification or reason for none. They came before these rules; older wishes without a design or formal entry sit on shrinking lists in `tools/trace.py` (`DESIGN_GRACE`, `FORMAL_GRACE`) and get theirs when their part is worked on next.
 
 ## Before the code: the design is written so that it can be wrong
 | The question is | Written as | Looked at with |
