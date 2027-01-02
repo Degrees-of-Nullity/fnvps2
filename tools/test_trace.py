@@ -190,20 +190,22 @@ def test_expand_laws(spec, expected):
     assert trace.expand_laws(spec) == expected
 
 
-def test_requirements_validation_catches_bad_law_dup_and_missing_path(tmp_path):
+def test_requirements_validation_catches_bad_law_dup_and_missing_path(tmp_path, monkeypatch):
+    monkeypatch.setattr(trace, "DESIGN_GRACE", frozenset(), raising=False)
+    monkeypatch.setattr(trace, "FORMAL_GRACE", frozenset(), raising=False)
     doc = base_doc(["| 1.1 | Holds | TESTED. Test: `real_test` |"])
     reqs = (
         "# Requirements\n\n"
-        "| ID | Requirement | Since | Status | Accepted | Laws | Evidence |\n"
-        "|---|---|---|---|---|---|---|\n"
-        "| REQ-01 | First wish. | 2026-12-24 | on disc | no | 1.1, 9.9 | `tools/nope.errands` |\n"
-        "| REQ-01 | Duplicate wish. | 2026-12-24 | on disc | no | none | |\n"
-        "| REQ-02 | Workflow wish. | 2026-12-25 | present | yes | none | |\n"
-        "| REQ-03 | Sharp things. | 2026-12-25 | present | no | none | By eye: beside the original's picture |\n"
-        "| REQ-04 | Shown by a test. | 2026-12-25 | present | no | none | `real_test`. Nothing yet: . |\n"
-        "| REQ-05 | Shown by nobody's test. | 2026-12-25 | present | no | none | `reel_test` |\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | First wish. | 2026-12-24 | on disc | no | 1.1, 9.9 | `docs/design.md` | No model: unit tested directly | `tools/nope.errands` |\n"
+        "| REQ-01 | Duplicate wish. | 2026-12-24 | on disc | no | none | `docs/design.md` | No model: unit tested directly | |\n"
+        "| REQ-02 | Workflow wish. | 2026-12-25 | present | yes | none | `docs/design.md` | No model: unit tested directly | |\n"
+        "| REQ-03 | Sharp things. | 2026-12-25 | present | no | none | `docs/design.md` | No model: checked visually | By eye: beside the original's picture |\n"
+        "| REQ-04 | Shown by a test. | 2026-12-25 | present | no | none | `docs/design.md` | No model: unit tested directly | `real_test`. Nothing yet: . |\n"
+        "| REQ-05 | Shown by nobody's test. | 2026-12-25 | present | no | none | `docs/design.md` | No model: unit tested directly | `reel_test` |\n"
     )
-    repo = make_repo(tmp_path, doc, BASE_RS, {"docs/requirements.md": reqs})
+    repo = make_repo(tmp_path, doc, BASE_RS, {"docs/requirements.md": reqs, "docs/design.md": "# Design\n"})
     bad, *_ = trace.check_all(repo)
     assert any("nonexistent law 9.9" in e for e in bad)
     assert any("missing path tools/nope.errands" in e for e in bad)
@@ -216,6 +218,8 @@ def test_requirements_validation_catches_bad_law_dup_and_missing_path(tmp_path):
 
 
 def test_graph_all_kinds_gaps_and_ambiguous_names(tmp_path, monkeypatch):
+    monkeypatch.setattr(trace, "DESIGN_GRACE", frozenset({"REQ-02"}), raising=False)
+    monkeypatch.setattr(trace, "FORMAL_GRACE", frozenset({"REQ-02"}), raising=False)
     doc = base_doc(
         [
             "| 1.1 | Claim one | TESTED. Test: `real_test` |",
@@ -226,10 +230,10 @@ def test_graph_all_kinds_gaps_and_ambiguous_names(tmp_path, monkeypatch):
     )
     reqs = (
         "# Requirements\n\n"
-        "| ID | Requirement | Since | Status | Accepted | Laws | Evidence |\n"
-        "|---|---|---|---|---|---|---|\n"
-        "| REQ-01 | Covered wish. | 2026-12-24 | on disc | no | 1.1 | `proofs/tla/Demo.tla`, `tools/demo.errands` |\n"
-        "| REQ-02 | Gap wish. | 2026-12-25 | open | no | none | |\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | Covered wish. | 2026-12-24 | on disc | no | 1.1 | `docs/design.md` | `proofs/tla/Demo.tla` | `proofs/tla/Demo.tla`, `tools/demo.errands` |\n"
+        "| REQ-02 | Gap wish. | 2026-12-25 | open | no | none | none | none | |\n"
     )
     bugs = "| What | Assumed | Found by | PCSX2 | State |\n|---|---|---|---|---|\n| Bug in feature.cpp | fine | test | | corrected. Test: `real_test` |\n"
     rs_test = (
@@ -295,14 +299,14 @@ def test_reverse_lookup_supports_wish_law_and_model(tmp_path, capsys):
     doc = base_doc(["| 1.1 | Holds | TESTED. Test: `real_test` |"])
     reqs = (
         "# Requirements\n\n"
-        "| ID | Requirement | Since | Status | Accepted | Laws | Evidence |\n"
-        "|---|---|---|---|---|---|---|\n"
-        "| REQ-01 | Sample wish. | 2026-12-24 | on disc | no | 1.1 | `proofs/tla/Demo.tla` |\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | Sample wish. | 2026-12-24 | on disc | no | 1.1 | `docs/design.md` | `proofs/tla/Demo.tla` | `proofs/tla/Demo.tla` |\n"
     )
-    repo = make_repo(tmp_path, doc, BASE_RS, {"docs/requirements.md": reqs, "proofs/tla/Demo.tla": "---- MODULE Demo ----\n"})
+    repo = make_repo(tmp_path, doc, BASE_RS, {"docs/requirements.md": reqs, "docs/design.md": "# Design\n", "proofs/tla/Demo.tla": "---- MODULE Demo ----\n"})
     assert trace.reverse_lookup("REQ-01", repo)
     out = capsys.readouterr().out
-    assert "WISH: wish:REQ-01" in out and "law:1.1" in out and "Demo.tla" in out
+    assert "WISH: wish:REQ-01" in out and "law:1.1" in out and "Demo.tla" in out and "design.md" in out
     assert trace.reverse_lookup("1.1", repo)
     out = capsys.readouterr().out
     assert "LAW: law:1.1" in out and "wish:REQ-01" in out
@@ -414,10 +418,16 @@ def test_what_has_no_law_is_sorted_by_cause(tmp_path):
 
 
 def test_the_page_speaks_the_owners_words_and_no_old_translation(tmp_path, monkeypatch, capsys):
-    reqs = "# R\n\n## Playable\n| REQ-01 | A wish. | d | on disc | no | 1.1, 1.2 | By eye: a film |\n| REQ-02 | Another. | d | on disc | no | 1.1 | |\n"
+    reqs = (
+        "# R\n\n## Playable\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | A wish. | d | on disc | no | 1.1, 1.2 | `docs/d.md` | No model: unit tested | By eye: a film |\n"
+        "| REQ-02 | Another. | d | on disc | no | 1.1 | `docs/d.md` | No model: unit tested | |\n"
+    )
     rows = ["| 1.1 | Claim one | TESTED. Test: `real_test` |", "| 1.2 | Claim two | TESTED. Test: `real_test` |"]
     marks = f"law 1.1 {trace._mark('Claim one')} | Câu một\nlaw 1.2 {trace._mark('An older claim')} | Câu cũ\n"
-    repo = make_repo(tmp_path / "repo", base_doc(rows), BASE_RS, {"docs/requirements.md": reqs, "tools/trace.vi": marks})
+    repo = make_repo(tmp_path / "repo", base_doc(rows), BASE_RS, {"docs/requirements.md": reqs, "docs/d.md": "# D\n", "tools/trace.vi": marks})
     own = tmp_path / "own.md"
     own.write_text("## Chơi được gì\n| Mã | Muốn | Từ | Tình trạng | Bạn duyệt |\n|---|---|---|---|---|\n| REQ-01 | Điều một | d | có trên đĩa | được |\n| REQ-09 | Điều mới | d | chưa | |\n", encoding="utf-8")
     monkeypatch.setenv("FNVPS2_WISHES", str(own))
@@ -431,9 +441,14 @@ def test_the_page_speaks_the_owners_words_and_no_old_translation(tmp_path, monke
 
 
 def test_the_page_for_everybody_is_english_and_says_nothing_of_the_owners_list(tmp_path, monkeypatch, capsys):
-    reqs = "# R\n\n## Playable\n| REQ-01 | A wish. | d | on disc | no | 1.1 | By eye: a film |\n"
+    reqs = (
+        "# R\n\n## Playable\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | A wish. | d | on disc | no | 1.1 | `docs/d.md` | No model: unit tested | By eye: a film |\n"
+    )
     marks = f"law 1.1 {trace._mark('Claim one')} | Câu một\n"
-    repo = make_repo(tmp_path / "repo", base_doc(["| 1.1 | Claim one | TESTED. Test: `real_test` |"]), BASE_RS, {"docs/requirements.md": reqs, "tools/trace.vi": marks})
+    repo = make_repo(tmp_path / "repo", base_doc(["| 1.1 | Claim one | TESTED. Test: `real_test` |"]), BASE_RS, {"docs/requirements.md": reqs, "docs/d.md": "# D\n", "tools/trace.vi": marks})
     own = tmp_path / "own.md"
     own.write_text("## Chơi được gì\n| Mã | Muốn | Từ | Tình trạng | Bạn duyệt |\n|---|---|---|---|---|\n| REQ-01 | Điều một | d | có trên đĩa | được |\n", encoding="utf-8")
     monkeypatch.setenv("FNVPS2_WISHES", str(own))
@@ -442,3 +457,96 @@ def test_the_page_for_everybody_is_english_and_says_nothing_of_the_owners_list(t
     assert not re.search("[à-ỹđĐÀ-Ỹ]", page), re.findall(".{30}[à-ỹđĐÀ-Ỹ].{30}", page)[:5]
     data = json.loads(page.split('type="application/json">')[1].split("</script>")[0])
     assert data["kinds"]["law"] == "Laws" and not data["vi"] and not data["ownList"] and "Claim one" in page and '<html lang="en">' in page
+
+
+def test_wish_refuses_missing_design_page_non_design_path_and_missing_heading(tmp_path, monkeypatch):
+    monkeypatch.setattr(trace, "DESIGN_GRACE", frozenset(), raising=False)
+    monkeypatch.setattr(trace, "FORMAL_GRACE", frozenset(), raising=False)
+    doc = base_doc(["| 1.1 | Holds | TESTED. Test: `real_test` |"])
+    reqs = (
+        "# Requirements\n\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | Valid page and heading. | 2026-12-24 | present | no | 1.1 | `docs/design.md#first-part`, `format/file.md` | No model: unit tested directly | |\n"
+        "| REQ-02 | Missing page. | 2026-12-24 | present | no | 1.1 | `docs/missing.md` | No model: unit tested directly | |\n"
+        "| REQ-03 | Missing heading. | 2026-12-24 | present | no | 1.1 | `docs/design.md#no-such-heading` | No model: unit tested directly | |\n"
+        "| REQ-04 | Not a design path. | 2026-12-24 | present | no | 1.1 | `runtime/play/a.cpp` | No model: unit tested directly | |\n"
+        "| REQ-05 | Prose without path. | 2026-12-24 | present | no | 1.1 | see notes | No model: unit tested directly | |\n"
+    )
+    extra = {
+        "docs/requirements.md": reqs,
+        "docs/design.md": "# Design\n\n## First part\nDetails.\n",
+        "format/file.md": "# File format\n",
+        "runtime/play/a.cpp": "int f() { return 0; }\n",
+    }
+    bad, *_ = trace.check_all(make_repo(tmp_path, doc, BASE_RS, extra))
+    assert not any("REQ-01" in e for e in bad), bad
+    assert any("REQ-02" in e and "docs/missing.md" in e for e in bad), bad
+    assert any("REQ-03" in e and "no-such-heading" in e for e in bad), bad
+    assert any("REQ-04" in e and "design" in e.lower() for e in bad), bad
+    assert any("REQ-05" in e and "design" in e.lower() for e in bad), bad
+    assert len(bad) == 4
+
+
+def test_wish_refuses_missing_model_non_proof_path_and_empty_no_model_reason(tmp_path, monkeypatch):
+    monkeypatch.setattr(trace, "DESIGN_GRACE", frozenset(), raising=False)
+    monkeypatch.setattr(trace, "FORMAL_GRACE", frozenset(), raising=False)
+    doc = base_doc(["| 1.1 | Holds | TESTED. Test: `real_test` |"])
+    reqs = (
+        "# Requirements\n\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | Valid model. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | `proofs/tla/Demo.tla` | |\n"
+        "| REQ-02 | Valid no-model reason. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | No model: pure stateless mapping checked by unit tests | |\n"
+        "| REQ-03 | Missing model. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | `proofs/tla/Missing.tla` | |\n"
+        "| REQ-04 | Non-proof path. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | `docs/design.md` | |\n"
+        "| REQ-05 | Empty no-model reason. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | No model: . | |\n"
+        "| REQ-06 | Plain text without No model. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | tested by hand | |\n"
+    )
+    extra = {
+        "docs/requirements.md": reqs,
+        "docs/design.md": "# Design\n",
+        "proofs/tla/Demo.tla": "---- MODULE Demo ----\n",
+    }
+    bad, *_ = trace.check_all(make_repo(tmp_path, doc, BASE_RS, extra))
+    assert not any("REQ-01" in e or "REQ-02" in e for e in bad), bad
+    assert any("REQ-03" in e and "proofs/tla/Missing.tla" in e for e in bad), bad
+    assert any("REQ-04" in e and "docs/design.md" in e for e in bad), bad
+    assert any("REQ-05" in e and "No model:" in e for e in bad), bad
+    assert any("REQ-06" in e and "formal" in e.lower() for e in bad), bad
+    assert len(bad) == 4
+
+
+def test_wish_grace_allows_listed_missing_and_refuses_new_or_stale(tmp_path, monkeypatch):
+    monkeypatch.setattr(trace, "DESIGN_GRACE", frozenset({"REQ-01", "REQ-03"}), raising=False)
+    monkeypatch.setattr(trace, "FORMAL_GRACE", frozenset({"REQ-01", "REQ-04"}), raising=False)
+    doc = base_doc(["| 1.1 | Holds | TESTED. Test: `real_test` |"])
+    reqs = (
+        "# Requirements\n\n"
+        "| ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |\n"
+        "|---|---|---|---|---|---|---|---|---|\n"
+        "| REQ-01 | Allowed to lack both. | 2026-12-24 | present | no | 1.1 | none | none | |\n"
+        "| REQ-02 | New wish lacking both. | 2026-12-25 | present | no | 1.1 | none | none | |\n"
+        "| REQ-03 | Filled design still in grace. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | No model: unit tested directly | |\n"
+        "| REQ-04 | Filled formal still in grace. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | `proofs/tla/Demo.tla` | |\n"
+    )
+    extra = {
+        "docs/requirements.md": reqs,
+        "docs/design.md": "# Design\n",
+        "proofs/tla/Demo.tla": "---- MODULE Demo ----\n",
+    }
+    repo = make_repo(tmp_path, doc, BASE_RS, extra)
+    bad, *_ = trace.check_all(repo)
+    assert not any("REQ-01" in e for e in bad), bad
+    assert any("REQ-02" in e and "no design" in e for e in bad), bad
+    assert any("REQ-02" in e and "no formal" in e for e in bad), bad
+    assert any("REQ-03" in e and "DESIGN_GRACE" in e for e in bad), bad
+    assert any("REQ-04" in e and "FORMAL_GRACE" in e for e in bad), bad
+    assert len(bad) == 4
+    graph = trace.build_graph(repo, include_git=False, include_local_films=False)
+    gaps = trace.compute_gaps(graph)
+    assert gaps["wishes_without_design"] == ["wish:REQ-01", "wish:REQ-02"]
+    assert gaps["wishes_without_formal"] == ["wish:REQ-01", "wish:REQ-02"]
+    assert any(e["src"] == "wish:REQ-03" and e["dst"] == "doc:docs/design.md" and e["rel"] == "designed_by" for e in graph["edges"])
+    assert any(e["src"] == "wish:REQ-04" and e["dst"] == "model:proofs/tla/Demo.tla" and e["rel"] == "verified_by" for e in graph["edges"])
+

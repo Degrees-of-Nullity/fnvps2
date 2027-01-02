@@ -25,7 +25,7 @@ SKIP_PARTS = {"target", "build", "__pycache__", ".git", "third_party"}
 PROGRAM_EXT = (".py", ".errands", ".tla")
 
 SUMMARY_ROW = re.compile(r"^\|\s*(\d+(?:\.\d+)?)\s*\|\s*(.*?)\s*(?<!\\)\|\s*(.*?)\s*\|$")
-REQ_ROW = re.compile(r"^\|\s*(REQ-\d+)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$")
+REQ_ROW = re.compile(r"^\|\s*(REQ-\d+)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$")
 SECTION_HEAD = re.compile(r"^##\s+(\d+)\.\s")
 BODY_HEAD = re.compile(r"^\*\*((?:[Ll]aws?\s+)?\d+(?:\.\d+)?(?:\s*(?:to|,|and)\s*\d+(?:\.\d+)?)*)\b([^*]*)\*\*(.*)$")
 LAW_REF = re.compile(r"\b[Ll]aws?\s+(\d+(?:\.\d+)?(?!,\d{3}\b)(?:(?:\s+to\s+|\s+and\s+|,\s+(?:and\s+)?)\d+(?:\.\d+)?(?!,\d{3}\b))*)")
@@ -37,6 +37,22 @@ NOT_ASKED = re.compile(r"\bNot asked:\s*(.*?)\.?\s*(?=\bTest:|$)")
 TEST_CLAUSE = re.compile(r"\bTest:\s*([^\n|;]+)")
 COUNTER_ROW = re.compile(r"^\|\s*(\d+(?:\.\d+)?)\s*\|")
 PROOF_PATH = re.compile(r"(?:^proofs/|\.tla$|^tools/test_world_vsm\.py$)")
+DESIGN_PATH = re.compile(r"^(?:docs|format)/")
+NO_MODEL_RE = re.compile(r"^No model:\s*(.*)$", re.I)
+
+# Existing wishes allowed to say `none` in Design or Formal until their design/proof is written.
+# These sets may only get shorter; a new wish gets no grace, and a wish that is filled must be removed.
+DESIGN_GRACE = frozenset({
+    "REQ-08", "REQ-10", "REQ-11", "REQ-12", "REQ-13", "REQ-18",
+    "REQ-43", "REQ-44", "REQ-46", "REQ-58", "REQ-59", "REQ-66", "REQ-67", "REQ-95",
+})
+FORMAL_GRACE = frozenset({
+    "REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05", "REQ-07", "REQ-08", "REQ-09",
+    "REQ-13", "REQ-15", "REQ-20", "REQ-21", "REQ-22", "REQ-33", "REQ-34",
+    "REQ-40", "REQ-41", "REQ-42", "REQ-43", "REQ-44", "REQ-45", "REQ-46",
+    "REQ-50", "REQ-51", "REQ-52", "REQ-53", "REQ-54", "REQ-55",
+    "REQ-58", "REQ-63", "REQ-66", "REQ-67", "REQ-95",
+})
 REPO_PATH_RE = re.compile(r"(?<![/\w.-])((?:converter/crates|runtime|tools|docs|format|proofs)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)(?![\w.-])")
 BASE_FILE_RE = re.compile(r"(?<![/\w.-])([A-Za-z0-9_.-]+\.(?:rs|cpp|c|h|def|py|md|vsm|tla|errands))(?![\w.-])")
 CALL_TOKEN_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
@@ -54,7 +70,7 @@ GENERIC_BASENAMES = {
     "style.md", "testing.md", "quality.md", "bugs.md", "release.md", "guide.md",
 }
 EDGE_PRIORITY = {
-    "specified_by": 1, "evidenced_by": 1, "tested_by": 1, "ignored_test": 1,
+    "specified_by": 1, "designed_by": 1, "evidenced_by": 1, "tested_by": 1, "ignored_test": 1,
     "verified_by": 1, "caught_by": 1, "recorded_at": 1, "recorded_on": 1, "built_from": 1,
     "checks_law": 2, "covers_file": 2,
     "names": 3, "mentions_law": 3, "mentions_wish": 3, "mentions_file": 3, "related_law": 3,
@@ -209,13 +225,22 @@ def parse_invariants(text):
     return summary, body_text, sections, bad, counters
 
 
+def _md_headings(path, cache):
+    """GitHub-style heading slugs of a Markdown file (cached per path)."""
+    if path not in cache:
+        text = re.sub(r"```.*?```", "", path.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+        found = re.findall(r"^#+ (.+)$", text, re.M)
+        cache[path] = {re.sub(r"[^\w\- ]", "", re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", h)).strip().lower().replace(" ", "-") for h in found}
+    return cache[path]
+
+
 def parse_requirements(text):
     """Returns (reqs_dict, bad_list) parsed from docs/requirements.md."""
     reqs, bad, section = {}, [], ""
     for lineno, line in enumerate(text.splitlines(), 1):
         if line.startswith("## "): section = line[3:].strip()
         if m := REQ_ROW.match(line):
-            rid, title, since, status, accepted_raw, laws_raw, ev_raw = (m[i].strip() for i in range(1, 8))
+            rid, title, since, status, accepted_raw, laws_raw, design_raw, formal_raw, ev_raw = (m[i].strip() for i in range(1, 10))
             if rid in reqs:
                 bad.append(f"docs/requirements.md line {lineno}: duplicate requirement {rid}")
                 continue
@@ -226,6 +251,9 @@ def parse_requirements(text):
                         laws.append(tok)
                     elif tok:
                         bad.append(f"docs/requirements.md line {lineno}: invalid law token '{tok}' in {rid}")
+            design = [] if design_raw.lower() in ("", "none", "-") else [tok.strip() for tok in re.findall(r"`([^`]+)`", design_raw) if tok.strip()]
+            no_model = (nm[1].strip(" .") if (nm := NO_MODEL_RE.match(formal_raw)) else "")
+            formal_models = [] if (formal_raw.lower() in ("", "none", "-") or nm) else [tok.strip() for tok in re.findall(r"`([^`]+)`", formal_raw) if tok.strip()]
             evidence = [tok.strip() for tok in re.findall(r"`([^`]+)`", ev_raw) if tok.strip()]
             accepted = accepted_raw.lower() in ("yes", "approved", "done", "được")
             reqs[rid] = {
@@ -235,6 +263,11 @@ def parse_requirements(text):
                 "accepted": accepted,
                 "accepted_raw": accepted_raw,
                 "laws": laws,
+                "design": design,
+                "design_raw": design_raw,
+                "formal_models": formal_models,
+                "formal_raw": formal_raw,
+                "no_model": no_model,
                 "evidence": evidence,
                 "words": [(k, w.strip(" .")) for k, w in REQ_WORDS.findall(ev_raw)],
                 "section": section,
@@ -252,10 +285,46 @@ def check_requirements(root, summary):
     if not reqs:
         bad.append("docs/requirements.md: no REQ rows understood")
     tests, asked = check_bugs.there(root)
+    heading_cache = {}
     for rid, r in reqs.items():
         for law in r["laws"]:
             if law not in summary:
                 bad.append(f"docs/requirements.md line {r['line']}: {rid} references nonexistent law {law}")
+        design_none = r["design_raw"].lower() in ("", "none", "-")
+        if design_none:
+            if rid not in DESIGN_GRACE:
+                bad.append(f"docs/requirements.md line {r['line']}: {rid} has no design")
+        else:
+            if rid in DESIGN_GRACE:
+                bad.append(f"docs/requirements.md line {r['line']}: {rid} has a design; remove it from DESIGN_GRACE in tools/trace.py")
+            if not r["design"]:
+                bad.append(f"docs/requirements.md line {r['line']}: {rid} design must name a path in docs/ or format/ in backquotes")
+            for tok in r["design"]:
+                file_part, sep, anchor = tok.partition("#")
+                if not DESIGN_PATH.match(file_part):
+                    bad.append(f"docs/requirements.md line {r['line']}: {rid} design path {tok} is not under docs/ or format/")
+                elif not (root / file_part).is_file():
+                    bad.append(f"docs/requirements.md line {r['line']}: {rid} references missing design path {file_part}")
+                elif sep and (not anchor or anchor not in _md_headings(root / file_part, heading_cache)):
+                    bad.append(f"docs/requirements.md line {r['line']}: {rid} references missing heading #{anchor} in {file_part}")
+        formal_none = r["formal_raw"].lower() in ("", "none", "-")
+        if formal_none:
+            if rid not in FORMAL_GRACE:
+                bad.append(f"docs/requirements.md line {r['line']}: {rid} has no formal verification or \"No model:\" reason")
+        else:
+            if rid in FORMAL_GRACE:
+                bad.append(f"docs/requirements.md line {r['line']}: {rid} has formal verification; remove it from FORMAL_GRACE in tools/trace.py")
+            if NO_MODEL_RE.match(r["formal_raw"]):
+                if len(r["no_model"]) < 5:
+                    bad.append(f"docs/requirements.md line {r['line']}: {rid}: \"No model:\" does not say why")
+            elif r["formal_models"]:
+                for tok in r["formal_models"]:
+                    if not PROOF_PATH.search(tok):
+                        bad.append(f"docs/requirements.md line {r['line']}: {rid} formal path {tok} is not a model or proof")
+                    elif not (root / tok).is_file():
+                        bad.append(f"docs/requirements.md line {r['line']}: {rid} references missing model or proof {tok}")
+            else:
+                bad.append(f"docs/requirements.md line {r['line']}: {rid} formal column must name a model or proof in backquotes, or start with \"No model:\"")
         for ev in r["evidence"]:
             if "/" in ev and not (root / ev).exists():
                 bad.append(f"docs/requirements.md line {r['line']}: {rid} references missing path {ev}")
@@ -683,7 +752,8 @@ def build_graph(root=ROOT, include_git=True, include_local_films=True):
     for rid, r in reqs.items():
         add_node(f"wish:{rid}", "wish", r["title"],
                  since=r["since"], status=r["status"], accepted=r["accepted"],
-                 accepted_raw=r["accepted_raw"], words=r["words"], section=r["section"], path="docs/requirements.md", line=r["line"])
+                 accepted_raw=r["accepted_raw"], design=r["design"], formal_models=r["formal_models"],
+                 no_model=r["no_model"], words=r["words"], section=r["section"], path="docs/requirements.md", line=r["line"])
 
     # 2. Laws
     law_kinds = {}
@@ -727,7 +797,8 @@ def build_graph(root=ROOT, include_git=True, include_local_films=True):
     # 6. Design pages
     docs_dir = root / "docs"
     if docs_dir.is_dir():
-        for p in sorted(docs_dir.glob("*.md")):
+        for p in sorted(docs_dir.rglob("*.md")):
+            if any(part in SKIP_PARTS for part in p.relative_to(root).parts): continue
             rel = p.relative_to(root).as_posix()
             if rel in ("docs/invariants.md", "docs/bugs.md", "docs/requirements.md"): continue
             first_h = ""
@@ -824,11 +895,19 @@ def build_graph(root=ROOT, include_git=True, include_local_films=True):
                 dst = unique_bases.get(m[1])
                 if dst: add_edge(src_id, dst, rel_path)
 
-    # Links: wish -> law, evidence
+    # Links: wish -> law, design, formal model, evidence
     for rid, r in reqs.items():
         wid = f"wish:{rid}"
         for law in r["laws"]:
             add_edge(wid, f"law:{law}", "specified_by")
+        for des in r["design"]:
+            dst = path_node(des.partition("#")[0])
+            if dst:
+                add_edge(wid, dst, "designed_by")
+        for mod in r["formal_models"]:
+            dst = path_node(mod)
+            if dst:
+                add_edge(wid, dst, "verified_by")
         for ev in r["evidence"]:
             dst = path_node(ev)
             if dst:
@@ -1007,6 +1086,8 @@ def compute_gaps(graph):
         adj[e["dst"]].append((e["src"], e["rel"]))
 
     wishes_without_law = []
+    wishes_without_design = []
+    wishes_without_formal = []
     wishes_lacking = []
     wishes_unaccepted = []
     laws_without_test = []
@@ -1017,6 +1098,10 @@ def compute_gaps(graph):
         if n["kind"] == "wish":
             if not any(nodes[dst]["kind"] == "law" for dst, _ in adj[nid]):
                 wishes_without_law.append(nid)
+            if not n["meta"].get("design"):
+                wishes_without_design.append(nid)
+            if not n["meta"].get("formal_models") and not n["meta"].get("no_model"):
+                wishes_without_formal.append(nid)
             if any(kind == "Nothing yet" for kind, _ in n["meta"].get("words", ())) or not any(e[0] for e in adj[nid]):
                 wishes_lacking.append(nid)
             if not n["meta"].get("accepted"):
@@ -1058,6 +1143,8 @@ def compute_gaps(graph):
     return {
         "wishes_lacking": wishes_lacking,
         "wishes_without_law": wishes_without_law,
+        "wishes_without_design": wishes_without_design,
+        "wishes_without_formal": wishes_without_formal,
         "laws_without_test": laws_without_test,
         "laws_in_part": laws_in_part,
         "tests_without_law": tests_without_law,
@@ -1422,6 +1509,13 @@ def main(args=None):
     elapsed = time.monotonic() - began
     active = counts["tested"] + counts["measured"] + counts["proved+tested"]
     print(f"{len(report)} laws | {active} with test/program | {counts['proved']} proved only | {counts['assumed']} assumed | {counts['undone']} undone | {ref_count} law refs | {elapsed:.2f} s")
+    req_path = ROOT / "docs/requirements.md"
+    if req_path.is_file():
+        reqs = parse_requirements(req_path.read_text(encoding="utf-8"))[0]
+        no_law = sum(not r["laws"] for r in reqs.values())
+        no_design = sum(not r["design"] for r in reqs.values())
+        no_formal = sum(not r["formal_models"] and not r["no_model"] for r in reqs.values())
+        print(f"{len(reqs)} wishes | {no_law} without law | {no_design} without design | {no_formal} without formal")
     return not bad
 
 
