@@ -1,4 +1,4 @@
-//! Rust bindings for `runtime/play/weapon_parts.h` (laws 62.1 to 62.7).
+//! Rust bindings for `runtime/play/weapon_parts.h` (laws 62.1 to 62.6).
 
 pub const MOD_NONE: u8 = 0;
 pub const MOD_DAMAGE: u8 = 1;
@@ -95,6 +95,27 @@ pub struct WeaponModResult {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WeaponModPreview {
+    pub before: WeaponModResult,
+    pub after: WeaponModResult,
+    pub value_before: u32,
+    pub value_after: u32,
+    pub slot_index: u8,
+    pub effect: u8,
+    pub new_mask: u8,
+    pub ok: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WeaponMendChoice {
+    pub donor_row: i32,
+    pub loses_mods: u8,
+    pub pad: [u8; 3],
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct WeaponBagRow {
     pub item: u16,
@@ -117,6 +138,8 @@ const _: () = {
     assert!(core::mem::size_of::<WeaponModDef>() == 56);
     assert!(core::mem::size_of::<WeaponBaseStats>() == 40);
     assert!(core::mem::size_of::<WeaponModResult>() == 44);
+    assert!(core::mem::size_of::<WeaponModPreview>() == 100);
+    assert!(core::mem::size_of::<WeaponMendChoice>() == 8);
     assert!(core::mem::size_of::<WeaponBagRow>() == 8);
     assert!(core::mem::size_of::<WeaponQuick>() == 16);
 };
@@ -130,12 +153,12 @@ extern "C" {
     fn wp_value(base_value_at_cond: u32, def: *const WeaponModDef, mods: i32) -> u32;
     fn wp_night_vision(def: *const WeaponModDef, mods: i32, is_interior: i32, is_night: i32) -> i32;
     fn wp_scope_sway_radius(player_spread: f32, is_attacking: i32) -> f32;
-    fn wp_npc_roll(enabled: i32, level: u8, available_mask: u8, current_mods: u8, seed: u32) -> u8;
+    fn wp_preview(base: *const WeaponBaseStats, base_value_at_cond: u32, def: *const WeaponModDef, mods: i32, part: u16, out: *mut WeaponModPreview);
     fn wp_bag_same_row(a: *const WeaponBagRow, b: *const WeaponBagRow, is_weapon: i32) -> i32;
-    fn wp_bag_find(rows: *const WeaponBagRow, count: u16, capacity: u16, allow_detach: i32, item: u16, mods: u8, cond_q: u16, is_weapon: i32) -> i32;
-    fn wp_bag_attach(rows: *mut WeaponBagRow, count: *mut u16, capacity: u16, allow_detach: i32, def: *const WeaponModDef, weapon_row: i32, part_row: i32, out_weapon_row: *mut i32) -> i32;
-    fn wp_bag_detach(rows: *mut WeaponBagRow, count: *mut u16, capacity: u16, allow_detach: i32, def: *const WeaponModDef, weapon_row: i32, slot_index: i32, out_weapon_row: *mut i32) -> i32;
-    fn wp_bag_mend(rows: *mut WeaponBagRow, count: *mut u16, capacity: u16, allow_detach: i32, target_row: i32, donor_row: i32, repaired_cond_q: u16, out_target_row: *mut i32) -> i32;
+    fn wp_bag_find(rows: *const WeaponBagRow, count: u16, capacity: u16, item: u16, mods: u8, cond_q: u16, is_weapon: i32) -> i32;
+    fn wp_bag_attach(rows: *mut WeaponBagRow, count: *mut u16, capacity: u16, def: *const WeaponModDef, weapon_row: i32, part_row: i32, out_weapon_row: *mut i32) -> i32;
+    fn wp_bag_pick_mend_donor(rows: *const WeaponBagRow, count: u16, capacity: u16, target_row: i32, out: *mut WeaponMendChoice);
+    fn wp_bag_mend(rows: *mut WeaponBagRow, count: *mut u16, capacity: u16, target_row: i32, donor_row: i32, repaired_cond_q: u16, confirm_lose_mods: i32, out_target_row: *mut i32) -> i32;
     fn wp_quick_pick(q: *const WeaponQuick, weapon: u16, mods: i32) -> i32;
     fn wp_quick_on_mod_change(q: *mut WeaponQuick, weapon: u16, old_mods: i32, new_mods: i32) -> i32;
 }
@@ -175,8 +198,10 @@ pub fn scope_sway_radius(player_spread: f32, is_attacking: bool) -> f32 {
     unsafe { wp_scope_sway_radius(player_spread, i32::from(is_attacking)) }
 }
 
-pub fn npc_roll(enabled: bool, level: u8, available_mask: u8, current_mods: u8, seed: u32) -> u8 {
-    unsafe { wp_npc_roll(i32::from(enabled), level, available_mask, current_mods, seed) }
+pub fn preview(base: &WeaponBaseStats, base_value_at_cond: u32, def: &WeaponModDef, mods: i32, part: u16) -> WeaponModPreview {
+    let mut out = WeaponModPreview::default();
+    unsafe { wp_preview(base, base_value_at_cond, def, mods, part, &mut out) };
+    out
 }
 
 pub fn bag_same_row(a: &WeaponBagRow, b: &WeaponBagRow, is_weapon: bool) -> bool {
@@ -184,19 +209,18 @@ pub fn bag_same_row(a: &WeaponBagRow, b: &WeaponBagRow, is_weapon: bool) -> bool
 }
 
 pub fn bag_find(rows: &[WeaponBagRow], item: u16, mods: u8, cond_q: u16, is_weapon: bool) -> Option<usize> {
-    let idx = unsafe { wp_bag_find(rows.as_ptr(), rows.len() as u16, rows.len() as u16, 0, item, mods, cond_q, i32::from(is_weapon)) };
+    let idx = unsafe { wp_bag_find(rows.as_ptr(), rows.len() as u16, rows.len() as u16, item, mods, cond_q, i32::from(is_weapon)) };
     (idx >= 0).then_some(idx as usize)
 }
 
 pub struct Bag {
     pub rows: Vec<WeaponBagRow>,
     pub capacity: usize,
-    pub allow_detach: bool,
 }
 
 impl Bag {
-    pub fn new(capacity: usize, allow_detach: bool) -> Self {
-        Self { rows: Vec::with_capacity(capacity), capacity, allow_detach }
+    pub fn new(capacity: usize) -> Self {
+        Self { rows: Vec::with_capacity(capacity), capacity }
     }
 
     pub fn attach(&mut self, def: &WeaponModDef, weapon_row: usize, part_row: usize) -> Option<usize> {
@@ -208,7 +232,6 @@ impl Bag {
                 self.rows.as_mut_ptr(),
                 &mut count,
                 self.capacity as u16,
-                i32::from(self.allow_detach),
                 def,
                 weapon_row as i32,
                 part_row as i32,
@@ -219,27 +242,13 @@ impl Bag {
         (ok != 0 && out_row >= 0).then_some(out_row as usize)
     }
 
-    pub fn detach(&mut self, def: &WeaponModDef, weapon_row: usize, slot_index: usize) -> Option<usize> {
-        let mut count = self.rows.len() as u16;
-        self.rows.resize(self.capacity, WeaponBagRow::default());
-        let mut out_row = -1i32;
-        let ok = unsafe {
-            wp_bag_detach(
-                self.rows.as_mut_ptr(),
-                &mut count,
-                self.capacity as u16,
-                i32::from(self.allow_detach),
-                def,
-                weapon_row as i32,
-                slot_index as i32,
-                &mut out_row,
-            )
-        };
-        self.rows.truncate(count as usize);
-        (ok != 0 && out_row >= 0).then_some(out_row as usize)
+    pub fn pick_mend_donor(&self, target_row: usize) -> WeaponMendChoice {
+        let mut out = WeaponMendChoice::default();
+        unsafe { wp_bag_pick_mend_donor(self.rows.as_ptr(), self.rows.len() as u16, self.capacity as u16, target_row as i32, &mut out) };
+        out
     }
 
-    pub fn mend(&mut self, target_row: usize, donor_row: usize, repaired_cond_q: u16) -> Option<usize> {
+    pub fn mend(&mut self, target_row: usize, donor_row: usize, repaired_cond_q: u16, confirm_lose_mods: bool) -> Option<usize> {
         let mut count = self.rows.len() as u16;
         self.rows.resize(self.capacity, WeaponBagRow::default());
         let mut out_row = -1i32;
@@ -248,10 +257,10 @@ impl Bag {
                 self.rows.as_mut_ptr(),
                 &mut count,
                 self.capacity as u16,
-                i32::from(self.allow_detach),
                 target_row as i32,
                 donor_row as i32,
                 repaired_cond_q,
+                i32::from(confirm_lose_mods),
                 &mut out_row,
             )
         };

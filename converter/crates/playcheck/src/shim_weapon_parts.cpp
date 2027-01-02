@@ -15,32 +15,30 @@ int wp_night_vision(const play::WeaponModDef *def, int mods, int is_interior, in
     return play::weapon_parts_night_vision(*def, mods, is_interior != 0, is_night != 0) ? 1 : 0;
 }
 float wp_scope_sway_radius(float player_spread, int is_attacking) { return play::weapon_parts_scope_sway_radius(player_spread, is_attacking != 0); }
-uint8_t wp_npc_roll(int enabled, uint8_t level, uint8_t available_mask, uint8_t current_mods, uint32_t seed) {
-    return play::weapon_parts_npc_roll(enabled != 0, level, available_mask, current_mods, seed);
+void wp_preview(const play::WeaponBaseStats *base, uint32_t base_value_at_cond, const play::WeaponModDef *def, int mods, uint16_t part, play::WeaponModPreview *out) {
+    *out = play::weapon_parts_preview(*base, base_value_at_cond, *def, mods, part);
 }
 
 int wp_bag_same_row(const play::WeaponBagRow *a, const play::WeaponBagRow *b, int is_weapon) {
     return play::weapon_bag_same_row(*a, *b, is_weapon != 0) ? 1 : 0;
 }
-int wp_bag_find(const play::WeaponBagRow *rows, uint16_t count, uint16_t capacity, int allow_detach, uint16_t item, uint8_t mods, uint16_t cond_q, int is_weapon) {
-    play::WeaponBag bag{const_cast<play::WeaponBagRow *>(rows), count, capacity, uint8_t(allow_detach != 0), {}};
+int wp_bag_find(const play::WeaponBagRow *rows, uint16_t count, uint16_t capacity, uint16_t item, uint8_t mods, uint16_t cond_q, int is_weapon) {
+    play::WeaponBag bag{const_cast<play::WeaponBagRow *>(rows), count, capacity};
     return play::weapon_bag_find(bag, item, mods, cond_q, is_weapon != 0);
 }
-int wp_bag_attach(play::WeaponBagRow *rows, uint16_t *count, uint16_t capacity, int allow_detach, const play::WeaponModDef *def, int weapon_row, int part_row, int *out_weapon_row) {
-    play::WeaponBag bag{rows, *count, capacity, uint8_t(allow_detach != 0), {}};
+int wp_bag_attach(play::WeaponBagRow *rows, uint16_t *count, uint16_t capacity, const play::WeaponModDef *def, int weapon_row, int part_row, int *out_weapon_row) {
+    play::WeaponBag bag{rows, *count, capacity};
     const bool ok = play::weapon_bag_attach(bag, *def, weapon_row, part_row, out_weapon_row);
     *count = bag.count;
     return ok ? 1 : 0;
 }
-int wp_bag_detach(play::WeaponBagRow *rows, uint16_t *count, uint16_t capacity, int allow_detach, const play::WeaponModDef *def, int weapon_row, int slot_index, int *out_weapon_row) {
-    play::WeaponBag bag{rows, *count, capacity, uint8_t(allow_detach != 0), {}};
-    const bool ok = play::weapon_bag_detach(bag, *def, weapon_row, slot_index, out_weapon_row);
-    *count = bag.count;
-    return ok ? 1 : 0;
+void wp_bag_pick_mend_donor(const play::WeaponBagRow *rows, uint16_t count, uint16_t capacity, int target_row, play::WeaponMendChoice *out) {
+    play::WeaponBag bag{const_cast<play::WeaponBagRow *>(rows), count, capacity};
+    *out = play::weapon_bag_pick_mend_donor(bag, target_row);
 }
-int wp_bag_mend(play::WeaponBagRow *rows, uint16_t *count, uint16_t capacity, int allow_detach, int target_row, int donor_row, uint16_t repaired_cond_q, int *out_target_row) {
-    play::WeaponBag bag{rows, *count, capacity, uint8_t(allow_detach != 0), {}};
-    const bool ok = play::weapon_bag_mend(bag, target_row, donor_row, repaired_cond_q, out_target_row);
+int wp_bag_mend(play::WeaponBagRow *rows, uint16_t *count, uint16_t capacity, int target_row, int donor_row, uint16_t repaired_cond_q, int confirm_lose_mods, int *out_target_row) {
+    play::WeaponBag bag{rows, *count, capacity};
+    const bool ok = play::weapon_bag_mend(bag, target_row, donor_row, repaired_cond_q, confirm_lose_mods != 0, out_target_row);
     *count = bag.count;
     return ok ? 1 : 0;
 }

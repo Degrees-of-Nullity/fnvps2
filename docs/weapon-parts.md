@@ -1,6 +1,11 @@
 # Parts of weapons: the design
 
-This page describes the pure rules engine for weapon modifications (up to three parts per weapon: scopes, extended magazines, silencers, focus optics, beam splitters, and so on) in `runtime/play/weapon_parts.h` and `runtime/play/weapon_parts.cpp`. The rules follow `third_party/NVForever/docs/spec-notes/weapon-mods.md` (parts 2 to 7), `weapon-scopes.md` (parts 1, 2 and 5), and `npc-weapon-mods.md`, written from scratch without reading NVForever's program code.
+This page describes the pure rules engine for weapon modifications (up to three parts per weapon: scopes, extended magazines, silencers, focus optics, beam splitters, and so on) in `runtime/play/weapon_parts.h` and `runtime/play/weapon_parts.cpp`. The rules follow `third_party/NVForever/docs/spec-notes/weapon-mods.md` (parts 2 to 7) and `weapon-scopes.md` (parts 1, 2 and 5), written from scratch without reading NVForever's program code.
+
+Per the original game and owner review on Issue #15:
+- Attached parts can **never** be taken off (`allow_detach` and detach are left out). Because fitting a part cannot be undone, `weapon_parts_preview` reports all before/after stats and values *before* the player commits.
+- Mending prefers a plain donor weapon (`mods == 0`) first (`weapon_bag_pick_mend_donor`). Only when no plain donor exists does it pick a modded donor, flagging `loses_mods = 1`; `weapon_bag_mend` refuses to consume a modded donor unless `confirm_lose_mods` is true.
+- Random NPC weapon mods (`npc-weapon-mods.md`, from a third-party mod rather than the original game) are left out; NPCs use only the parts given by the game's data.
 
 The bag (`runtime/story/story.h`), save format (`format/save.md`), mod menu, weapon models, and converter tables are **not** changed in this step; this page specifies how the three mod bits will fit into them later with zero or minimal growth.
 
@@ -14,8 +19,10 @@ All structs in `runtime/play/weapon_parts.h` are fixed-size, plain data, with no
 | `WeaponModDef` | 56 | Mod definitions for one weapon: `weapon` (`Form`, 2 B), `scope_flags` (`uint8_t`, 1 B), `pad` (1 B), `slot[3]` (`WeaponModSlot`, 48 B), `has_mod_sound` (`uint8_t`, 1 B), `has_mod_dist_sound` (`uint8_t`, 1 B), `has_mod_reload` (`uint8_t`, 1 B), `pad2` (1 B) |
 | `WeaponBaseStats` | 40 | Unmodified weapon stats passed to `weapon_parts_apply` |
 | `WeaponModResult` | 44 | Computed weapon stats, `sound`, `sound_mode`, `reload_anim_mod`, `scoped`, `regen_every_4th`, `valid_mask` |
+| `WeaponModPreview` | 100 | Read-only preview before attaching: `before`, `after`, `value_before`, `value_after`, `slot_index`, `effect`, `new_mask`, `ok` |
+| `WeaponMendChoice` | 8 | Recommended mend donor: `donor_row` (`int32_t`, `-1` if none), `loses_mods` (`1` if only modded donors remain), `pad[3]` |
 | `WeaponBagRow` | 8 | Compact bag row: `item` (`Form`, 2 B), `count` (`uint16_t`, 2 B), `mods` (`uint8_t`, 1 B), `worn` (`uint8_t`, 1 B), `cond_q` (`uint16_t`, 2 B) |
-| `WeaponBag` | 8 + 8 × N | Caller-owned fixed-capacity array (`rows`, `count`, `capacity`, `allow_detach`) |
+| `WeaponBag` | 8 + 8 × N | Caller-owned fixed-capacity array (`rows`, `count`, `capacity`) |
 | `WeaponQuick` | 16 | Quick-slot mirror for 5 weapons: `weapon[5]` (`Form`, 10 B), `mods[5]` (`uint8_t`, 5 B), `last` (`uint8_t`, 1 B) |
 
 ## 2. How the three mod bits lie in the bag and in a save
@@ -64,6 +71,8 @@ Splitting additive and multiplicative passes ensures that attaching Focus Optics
 
 ## 5. What was turned down, and why
 
+- **Detaching attached parts (`allow_detach`)**: the original game never removes an attached weapon mod; keeping a separate unused branch would add dead code and extra test surface. Instead, `weapon_parts_preview` lets the player inspect changes before committing.
+- **Random weapon mods on NPCs (`npc-weapon-mods.md`)**: comes from an external mod (JIP LN), not the original game. NPCs carry only the parts given by the game's data, with zero RNG calls.
 - **Heap-allocated `ExtraData` per item instance**: breaks the engine's fixed-memory save layout, risks fragmentation on PS2 EE, and requires pointer serialization.
 - **Widening `Held` from 8 B to 12 B**: costs `1,024 × 4 = 4,096 B` in every save and in memory for 1,024 inventory entries when `Held::worn` already has 7 unused bits.
 - **Silent `& 7` masking on out-of-range mod masks**: the original game rejects values outside `0..=7` without modifying existing flags; silently masking hides bugs and corrupts inventory state.
@@ -75,11 +84,8 @@ Splitting additive and multiplicative passes ensures that attaching Focus Optics
 | Choice | What we picked | Note |
 |---|---|---|
 | Suppressor sound detection level | `SOUND_NORMAL` (GECK wiki) | NVForever currently maps Suppressor to `SOUND_SILENT` (`[hypothesis]` retained discrepancy); `SOUND_NORMAL` follows the documented wiki rule. |
-| Detaching attached mods | Gated by `allow_detach` parameter | Original FNV forbids removal (`[hypothesis]`); NVForever allows returning 1 unit. Caller chooses via `allow_detach`. |
-| Mending with a modded donor | Target keeps its `mods`; donor is consumed | Donor's attached mods are not returned (`[open]`); safest default until verified against the original. |
 | `MOD_RATE` target fields | Multiplies `fire_rate` by `(1 + A)` | Spec notes mark which exact fields "rate of fire" changes as `[hypothesis]`. |
 | Mod reload animation trigger | Enabled when any attached mod has `MOD_CLIP` | Spec notes mark this trigger as `[hypothesis]`. |
 | Distant sound on silenced weapon | None when `WMS1` lacks a second entry | Spec notes mark this fallback as `[hypothesis]`. |
 | Carried weight with `MOD_WEIGHT` | Uses reduced weight (`>= 0`) | Spec notes mark `InventoryWeight` integration as `[hypothesis]`. |
 | Night-vision "night" & sway "attacking" | Passed as `is_night` / `is_attacking` booleans | Callers define night hours (climate sunset end to sunrise begin) and attacking window (0.5 s `[hypothesis]`). |
-| Multi-mod NPC probability curve | 1 slot: 100%; 2 slots: 80/20; 3 slots: 75/20/5 | JIP LN documents only the chance formula `clamp(level * 2, 10, 60)`; NVForever uses this curve (`[design]`). |

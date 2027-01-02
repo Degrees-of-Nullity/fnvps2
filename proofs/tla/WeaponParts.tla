@@ -1,7 +1,8 @@
 ----------------------------- MODULE WeaponParts -----------------------------
-(* Conservation of weapon parts (docs/invariants.md, chapter 62, law 62.8).  *)
+(* Conservation of weapon parts (docs/invariants.md, chapter 62, law 62.7).  *)
 (* Parts move between the bag, a weapon's three-bit mod mask, a seller, and   *)
-(* the ground; a weapon may also be held in hand. Saving snapshots everything *)
+(* the ground; attaching is irreversible (only Load restores an earlier       *)
+(* snapshot). A weapon may also be held in hand. Saving snapshots everything  *)
 (* together, and dying/loading restores the snapshot.                         *)
 EXTENDS Naturals, FiniteSets
 
@@ -18,7 +19,6 @@ TotalParts == [s \in Slots |-> IF s = 1 THEN 2 ELSE 1]
 Bit(s) == IF s = 1 THEN 1 ELSE 2
 SlotOn(m, s) == (m \div Bit(s)) % 2 = 1
 SetSlot(m, s) == IF SlotOn(m, s) THEN m ELSE m + Bit(s)
-ClearSlot(m, s) == IF SlotOn(m, s) THEN m - Bit(s) ELSE m
 
 VARIABLES
     wloc,     \* [Weapons -> Places]
@@ -55,14 +55,6 @@ Attach(w, s) ==
     /\ pbag' = IF Has("attach consumes part") THEN pbag ELSE [pbag EXCEPT ![s] = @ - 1]
     /\ UNCHANGED <<wloc, hand, pseller, pground, saved>>
 
-Detach(w, s) ==
-    /\ wloc[w] = "bag"
-    /\ SlotOn(wmods[w], s)
-    /\ (Has("detach checks bag room") \/ CanAddPart(s))
-    /\ wmods' = [wmods EXCEPT ![w] = ClearSlot(@, s)]
-    /\ pbag' = [pbag EXCEPT ![s] = @ + 1]
-    /\ UNCHANGED <<wloc, hand, pseller, pground, saved>>
-
 Equip(w) ==
     /\ wloc[w] = "bag"
     /\ w \notin hand
@@ -83,7 +75,7 @@ DropWeapon(w) ==
 
 TakeWeapon(w) ==
     /\ wloc[w] = "ground"
-    /\ BagRows < BagCap
+    /\ (Has("take checks bag room") \/ BagRows < BagCap)
     /\ wloc' = [wloc EXCEPT ![w] = "bag"]
     /\ UNCHANGED <<wmods, hand, pbag, pseller, pground, saved>>
 
@@ -108,7 +100,7 @@ DropPart(s) ==
 
 TakePart(s) ==
     /\ pground[s] > 0
-    /\ CanAddPart(s)
+    /\ (Has("take checks bag room") \/ CanAddPart(s))
     /\ pground' = [pground EXCEPT ![s] = @ - 1]
     /\ pbag' = [pbag EXCEPT ![s] = @ + 1]
     /\ UNCHANGED <<wloc, wmods, hand, pseller, saved>>
@@ -151,7 +143,7 @@ Load == \* player dies and is taken back to the saved state
 Next ==
     \/ Save
     \/ Load
-    \/ \E w \in Weapons, s \in Slots : Attach(w, s) \/ Detach(w, s)
+    \/ \E w \in Weapons, s \in Slots : Attach(w, s)
     \/ \E w \in Weapons : Equip(w) \/ Unequip(w) \/ DropWeapon(w) \/ TakeWeapon(w) \/ SellWeapon(w) \/ BuyWeapon(w)
     \/ \E s \in Slots : DropPart(s) \/ TakePart(s) \/ SellPart(s) \/ BuyPart(s)
 

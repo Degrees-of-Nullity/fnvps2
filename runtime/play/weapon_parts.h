@@ -109,12 +109,29 @@ struct WeaponBagRow {
 };
 static_assert(sizeof(WeaponBagRow) == 8 && alignof(WeaponBagRow) <= 4);
 
+struct WeaponModPreview {
+    WeaponModResult before;
+    WeaponModResult after;
+    uint32_t value_before;
+    uint32_t value_after;
+    uint8_t slot_index;
+    uint8_t effect;
+    uint8_t new_mask;
+    uint8_t ok;
+};
+static_assert(sizeof(WeaponModPreview) == 100 && alignof(WeaponModPreview) <= 4);
+
+struct WeaponMendChoice {
+    int32_t donor_row;
+    uint8_t loses_mods;
+    uint8_t pad[3];
+};
+static_assert(sizeof(WeaponMendChoice) == 8 && alignof(WeaponMendChoice) <= 4);
+
 struct WeaponBag {
     WeaponBagRow *rows;
     uint16_t count;
     uint16_t capacity;
-    uint8_t allow_detach;
-    uint8_t pad[3];
 };
 
 struct WeaponQuick {
@@ -140,15 +157,15 @@ uint32_t weapon_parts_value(uint32_t base_value_at_cond, const WeaponModDef &def
 bool weapon_parts_night_vision(const WeaponModDef &def, int mods, bool is_interior, bool is_night);
 float weapon_parts_scope_sway_radius(float player_spread, bool is_attacking);
 
-// 62.7: optional deterministic NPC random weapon mods (off by default).
-uint8_t weapon_parts_npc_roll(bool enabled, uint8_t level, uint8_t available_mask, uint8_t current_mods, uint32_t seed);
+// 62.5: preview what attaching a part changes before doing it (attaching cannot be undone).
+WeaponModPreview weapon_parts_preview(const WeaponBaseStats &base, uint32_t base_value_at_cond, const WeaponModDef &def, int mods, story::Form part);
 
 // 62.5, 62.6: pure bag and quick-slot operations.
 bool weapon_bag_same_row(const WeaponBagRow &a, const WeaponBagRow &b, bool is_weapon);
 int weapon_bag_find(const WeaponBag &bag, story::Form item, uint8_t mods, uint16_t cond_q, bool is_weapon);
 bool weapon_bag_attach(WeaponBag &bag, const WeaponModDef &def, int weapon_row, int part_row, int *out_weapon_row);
-bool weapon_bag_detach(WeaponBag &bag, const WeaponModDef &def, int weapon_row, int slot_index, int *out_weapon_row);
-bool weapon_bag_mend(WeaponBag &bag, int target_row, int donor_row, uint16_t repaired_cond_q, int *out_target_row);
+WeaponMendChoice weapon_bag_pick_mend_donor(const WeaponBag &bag, int target_row);
+bool weapon_bag_mend(WeaponBag &bag, int target_row, int donor_row, uint16_t repaired_cond_q, bool confirm_lose_mods, int *out_target_row);
 int weapon_quick_pick(const WeaponQuick &q, story::Form weapon, int mods);
 bool weapon_quick_on_mod_change(WeaponQuick &q, story::Form weapon, int old_mods, int new_mods);
 

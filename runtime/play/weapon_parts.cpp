@@ -19,14 +19,6 @@ float finite_clamp(float v, float lo, float hi) {
 
 float finite_or(float v, float fallback) { return isfinite(v) ? v : fallback; }
 
-uint64_t splitmix64(uint64_t &state) {
-    state += 0x9e3779b97f4a7c15ULL;
-    uint64_t z = state;
-    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-    return z ^ (z >> 31);
-}
-
 void remove_row(WeaponBag &bag, int idx, int *track_a, int *track_b) {
     for (int i = idx + 1; i < int(bag.count); ++i) bag.rows[i - 1] = bag.rows[i];
     --bag.count;
@@ -211,41 +203,23 @@ float weapon_parts_scope_sway_radius(float player_spread, bool is_attacking) {
     return 0.5f * spread * SCOPE_SWAY_DEG_PER_SPREAD * SCOPE_WOBBLE_MULT * mult;
 }
 
-// 62.7: optional deterministic NPC random weapon mods (off by default).
-uint8_t weapon_parts_npc_roll(bool enabled, uint8_t level, uint8_t available_mask, uint8_t current_mods, uint32_t seed) {
-    if (!enabled || current_mods != 0) return current_mods;
-    const uint8_t avail = uint8_t(available_mask & WEAPON_MOD_MASK_MAX);
-    if (!avail) return 0;
+// 62.5: preview what attaching a part changes before doing it (attaching cannot be undone).
+WeaponModPreview weapon_parts_preview(const WeaponBaseStats &base, uint32_t base_value_at_cond, const WeaponModDef &def, int mods, story::Form part) {
+    WeaponModPreview out{};
+    out.before = weapon_parts_apply(base, def, mods);
+    out.after = out.before;
+    out.value_before = weapon_parts_value(base_value_at_cond, def, mods);
+    out.value_after = out.value_before;
+    if (!weapon_mod_fits(def, mods, part)) return out;
 
-    uint8_t bits[WEAPON_MOD_SLOTS] = {};
-    int n = 0;
-    for (int i = 0; i < WEAPON_MOD_SLOTS; ++i) {
-        if (avail & (1u << i)) bits[n++] = uint8_t(1u << i);
-    }
-
-    const uint32_t eff_level = level < 1 ? 1u : uint32_t(level);
-    uint32_t chance = eff_level * 2u;
-    if (chance < 10u) chance = 10u;
-    if (chance > 60u) chance = 60u;
-
-    uint64_t rng = uint64_t(seed) ^ (uint64_t(level) << 32) ^ (uint64_t(avail) << 40) ^ 0x517cc1b727220a95ULL;
-    if (uint32_t(splitmix64(rng) % 100u) >= chance) return 0;
-
-    int pick = 1;
-    const uint32_t r = uint32_t(splitmix64(rng) % 100u);
-    if (n == 2) pick = (r < 80u) ? 1 : 2;
-    else if (n == 3) pick = (r < 75u) ? 1 : (r < 95u) ? 2 : 3;
-
-    // Fisher-Yates shuffle over available slot bits.
-    for (int i = n - 1; i > 0; --i) {
-        const int j = int(splitmix64(rng) % uint64_t(i + 1));
-        const uint8_t tmp = bits[i];
-        bits[i] = bits[j];
-        bits[j] = tmp;
-    }
-
-    uint8_t out = 0;
-    for (int i = 0; i < pick; ++i) out |= bits[i];
+    const int slot = weapon_mod_slot_for(def, part);
+    const int new_mask = mods | (1 << slot);
+    out.after = weapon_parts_apply(base, def, new_mask);
+    out.value_after = weapon_parts_value(base_value_at_cond, def, new_mask);
+    out.slot_index = uint8_t(slot);
+    out.effect = def.slot[slot].effect;
+    out.new_mask = uint8_t(new_mask);
+    out.ok = 1;
     return out;
 }
 
@@ -327,78 +301,39 @@ bool weapon_bag_attach(WeaponBag &bag, const WeaponModDef &def, int weapon_row, 
     return true;
 }
 
-// 62.5: detach is gated by allow_detach and refused atomically if bag lacks room.
-bool weapon_bag_detach(WeaponBag &bag, const WeaponModDef &def, int weapon_row, int slot_index, int *out_weapon_row) {
-    if (!bag.allow_detach || !bag.rows || bag.count > bag.capacity) return false;
-    if (weapon_row < 0 || weapon_row >= int(bag.count)) return false;
-    if (slot_index < 0 || slot_index >= WEAPON_MOD_SLOTS) return false;
+// 62.6: prefer plain donors (lowest cond_q, then lowest index); only choose modded donor if none plain exist.
+WeaponMendChoice weapon_bag_pick_mend_donor(const WeaponBag &bag, int target_row) {
+    WeaponMendChoice none{-1, 0, {}};
+    if (!bag.rows || bag.count > bag.capacity || target_row < 0 || target_row >= int(bag.count)) return none;
+    const WeaponBagRow t = bag.rows[target_row];
+    if (t.count == 0 || !weapon_mod_mask_valid(t.mods)) return none;
 
-    const WeaponBagRow w = bag.rows[weapon_row];
-    const story::Form part_item = def.slot[slot_index].item;
-    if (!part_item || w.item != def.weapon || w.count == 0 || !weapon_mod_mask_valid(w.mods)) return false;
-    const uint8_t bit = uint8_t(1u << slot_index);
-    if ((w.mods & bit) == 0) return false;
-
-    const uint8_t new_mods = uint8_t(w.mods & ~bit);
-    int merge_idx = weapon_bag_find(bag, def.weapon, new_mods, w.cond_q, true);
-    int part_idx = weapon_bag_find(bag, part_item, 0, 0, false);
-    if (merge_idx >= 0 && bag.rows[merge_idx].count == UINT16_MAX) return false;
-    if (part_idx >= 0 && bag.rows[part_idx].count == UINT16_MAX) return false;
-
-    const bool weap_single = (w.count == 1);
-    int row_delta = (part_idx >= 0) ? 0 : 1;
-    if (weap_single) {
-        if (merge_idx >= 0) --row_delta;
-    } else if (merge_idx < 0) {
-        ++row_delta;
-    }
-    if (int(bag.count) + row_delta > int(bag.capacity)) return false;
-
-    int out_idx = -1;
-    bool remove_w = false;
-    if (weap_single) {
-        if (merge_idx >= 0) {
-            ++bag.rows[merge_idx].count;
-            if (w.worn) bag.rows[merge_idx].worn = 1;
-            out_idx = merge_idx;
-            remove_w = true;
+    int best_plain = -1;
+    int best_modded = -1;
+    for (int i = 0; i < int(bag.count); ++i) {
+        if (i == target_row) continue;
+        const WeaponBagRow &r = bag.rows[i];
+        if (r.count == 0 || r.item != t.item || !weapon_mod_mask_valid(r.mods)) continue;
+        if (r.mods == 0) {
+            if (best_plain < 0 || r.cond_q < bag.rows[best_plain].cond_q) best_plain = i;
         } else {
-            bag.rows[weapon_row].mods = new_mods;
-            out_idx = weapon_row;
-        }
-    } else {
-        --bag.rows[weapon_row].count;
-        if (merge_idx >= 0) {
-            ++bag.rows[merge_idx].count;
-            out_idx = merge_idx;
+            if (best_modded < 0 || r.cond_q < bag.rows[best_modded].cond_q) best_modded = i;
         }
     }
-
-    if (part_idx >= 0) {
-        ++bag.rows[part_idx].count;
-    }
-    if (remove_w) {
-        remove_row(bag, weapon_row, &out_idx, nullptr);
-    }
-    if (out_idx < 0) {
-        bag.rows[bag.count] = WeaponBagRow{def.weapon, 1, new_mods, 0, w.cond_q};
-        out_idx = int(bag.count++);
-    }
-    if (part_idx < 0) {
-        bag.rows[bag.count++] = WeaponBagRow{part_item, 1, 0, 0, 0};
-    }
-    if (out_weapon_row) *out_weapon_row = out_idx;
-    return true;
+    if (best_plain >= 0) return WeaponMendChoice{int32_t(best_plain), 0, {}};
+    if (best_modded >= 0) return WeaponMendChoice{int32_t(best_modded), 1, {}};
+    return none;
 }
 
-// 62.6: mending keeps target's mods and consumes 1 unit of donor (donor's mods are lost).
-bool weapon_bag_mend(WeaponBag &bag, int target_row, int donor_row, uint16_t repaired_cond_q, int *out_target_row) {
+// 62.6: mending keeps target's mods and consumes 1 unit of donor; consuming a modded donor requires confirmation.
+bool weapon_bag_mend(WeaponBag &bag, int target_row, int donor_row, uint16_t repaired_cond_q, bool confirm_lose_mods, int *out_target_row) {
     if (!bag.rows || bag.count > bag.capacity) return false;
     if (target_row < 0 || target_row >= int(bag.count) || donor_row < 0 || donor_row >= int(bag.count) || target_row == donor_row) return false;
 
     const WeaponBagRow t = bag.rows[target_row];
     const WeaponBagRow d = bag.rows[donor_row];
     if (t.count == 0 || d.count == 0 || t.item != d.item || !weapon_mod_mask_valid(t.mods) || !weapon_mod_mask_valid(d.mods)) return false;
+    if (d.mods != 0 && !confirm_lose_mods) return false;
 
     int merge_idx = weapon_bag_find(bag, t.item, t.mods, repaired_cond_q, true);
     if (merge_idx == target_row) merge_idx = -1; // same condition: in-place no-op for row count

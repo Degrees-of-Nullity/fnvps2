@@ -218,9 +218,9 @@ RUNS = [
     ("H-5", "pieces", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
     ("H-6", "beside", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
 
-    ("WP-1", "weapon_parts", {}, None, "weapon parts conservation (law 62.8): two weapons, two part kinds, bag cap 3"),
+    ("WP-1", "weapon_parts", {}, None, "weapon parts conservation (law 62.7): two weapons, two part kinds, bag cap 3"),
     ("WP-2", "weapon_parts", {"Change": '{"attach consumes part"}'}, "Conservation", "attaching a part leaves it in the bag"),
-    ("WP-3", "weapon_parts", {"Change": '{"detach checks bag room"}'}, "BagFits", "detaching a part into a full bag exceeds capacity"),
+    ("WP-3", "weapon_parts", {"Change": '{"take checks bag room"}'}, "BagFits", "taking a weapon or part into a full bag exceeds capacity"),
     ("WP-4", "weapon_parts", {"Change": '{"drop keeps mods"}'}, "Conservation", "dropping a modded weapon strips its attached parts"),
     ("WP-5", "weapon_parts", {"Change": '{"sell keeps mods"}'}, "Conservation", "selling a modded weapon strips its attached parts"),
     ("WP-6", "weapon_parts", {"Change": '{"save keeps weapon mods"}'}, "Conservation", "saving drops weapon mod masks and loading loses parts"),

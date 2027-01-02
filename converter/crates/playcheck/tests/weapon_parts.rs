@@ -480,16 +480,44 @@ fn weapon_parts_scope_night_vision_and_sway() {
     assert!(approx(wp::scope_sway_radius(f32::NAN, true), 0.0, 1e-5));
 }
 
-/// 62.5: attach consumes 1 unit atomically; detach gated by allow_detach and bag room.
+/// 62.5: attach consumes 1 unit atomically and cannot be undone; preview reports before/after stats and value without mutating.
 #[test]
-fn weapon_parts_attach_and_detach_atomicity() {
+fn weapon_parts_attach_and_preview() {
     let def = varmint_def();
-    let mut bag = Bag::new(3, true);
+    let base = base_stats(18.0, 5, 0.6, 5.5);
+
+    // Preview of fitting slot 1 (night scope: MOD_ZOOM 15, value 125).
+    let pv = wp::preview(&base, 75, &def, 1, 202);
+    assert_eq!(pv.ok, 1);
+    assert_eq!(pv.slot_index, 1);
+    assert_eq!(pv.effect, MOD_ZOOM);
+    assert_eq!(pv.new_mask, 3);
+    assert_eq!(pv.before.scoped, 0);
+    assert_eq!(pv.after.scoped, 1);
+    assert!(approx(pv.after.sight_fov, 30.0, 1e-5));
+    assert_eq!(pv.value_before, 150);
+    assert_eq!(pv.value_after, 275);
+
+    // Preview of occupied slot, foreign part, and invalid mask returns ok = 0 with after == before.
+    let pv_occ = wp::preview(&base, 75, &def, 2, 202);
+    assert_eq!(pv_occ.ok, 0);
+    assert_eq!(pv_occ.before, pv_occ.after);
+    assert_eq!(pv_occ.value_before, pv_occ.value_after);
+
+    let pv_foreign = wp::preview(&base, 75, &def, 0, 999);
+    assert_eq!(pv_foreign.ok, 0);
+    assert_eq!(pv_foreign.before, pv_foreign.after);
+
+    let pv_bad = wp::preview(&base, 75, &def, 8, 201);
+    assert_eq!(pv_bad.ok, 0);
+    assert_eq!(pv_bad.before.valid_mask, 0);
+
+    // Bag is full (3/3). Splitting a stack of 2 weapons with a part count of 2 would need 4 rows -> refused atomically!
+    let mut bag = Bag::new(3);
     bag.rows.push(WeaponBagRow { item: 100, count: 2, mods: 0, worn: 1, cond_q: 65535 });
     bag.rows.push(WeaponBagRow { item: 201, count: 2, mods: 0, worn: 0, cond_q: 0 });
     bag.rows.push(WeaponBagRow { item: 202, count: 1, mods: 0, worn: 0, cond_q: 0 });
 
-    // Bag is full (3/3). Splitting a stack of 2 weapons with a part count of 2 would need 4 rows -> refused atomically!
     let before = bag.rows.clone();
     assert_eq!(bag.attach(&def, 0, 1), None);
     assert_eq!(bag.rows, before, "failed attach must change nothing");
@@ -499,37 +527,17 @@ fn weapon_parts_attach_and_detach_atomicity() {
     assert_eq!(bag.rows.len(), 3);
     assert_eq!(bag.rows[w_idx].mods, 2);
     assert_eq!(bag.rows[w_idx].count, 1);
+    assert_eq!(wp::bag_find(&bag.rows, 202, 0, 0, false), None);
 
-    // Detaching when the single weapon merges back into an existing plain row frees 1 row and fits part 202 (net delta 0 -> 3/3).
-    let plain_merged = bag.detach(&def, w_idx, 1).expect("merging detach fits at capacity");
-    assert_eq!(bag.rows.len(), 3);
-    assert_eq!(bag.rows[plain_merged].mods, 0);
-    assert_eq!(bag.rows[plain_merged].count, 2);
-    assert_eq!(wp::bag_find(&bag.rows, 202, 0, 0, false).map(|i| bag.rows[i].count), Some(1));
-
-    // Attach again, then replace the plain rifle with another distinct item so detaching cannot merge (net delta +1 -> refused at 3/3).
-    let p202_idx = wp::bag_find(&bag.rows, 202, 0, 0, false).unwrap();
-    let w_idx2 = bag.attach(&def, plain_merged, p202_idx).expect("re-attach should succeed");
-    let plain_idx2 = wp::bag_find(&bag.rows, 100, 0, 65535, true).unwrap();
-    bag.rows[plain_idx2] = WeaponBagRow { item: 999, count: 1, mods: 0, worn: 0, cond_q: 0 };
-    let before_detach = bag.rows.clone();
-    assert_eq!(bag.detach(&def, w_idx2, 1), None, "non-merging detach into full bag must refuse");
-    assert_eq!(bag.rows, before_detach, "failed detach must change nothing");
-
-    // With allow_detach = false, detaching is refused even with spare bag capacity.
+    // Re-attaching the same slot fails without changing anything.
+    bag.rows.push(WeaponBagRow { item: 202, count: 1, mods: 0, worn: 0, cond_q: 0 });
     bag.capacity = 6;
-    bag.allow_detach = false;
-    assert_eq!(bag.detach(&def, w_idx2, 1), None);
-
-    // With allow_detach = true and room, detaching returns 1 unit of part 202.
-    bag.allow_detach = true;
-    let plain_idx = bag.detach(&def, w_idx2, 1).expect("detach should succeed");
-    assert_eq!(bag.rows[plain_idx].mods, 0);
-    assert_eq!(bag.rows[plain_idx].count, 1);
-    assert_eq!(wp::bag_find(&bag.rows, 202, 0, 0, false).map(|i| bag.rows[i].count), Some(1));
+    let before_dup = bag.rows.clone();
+    assert_eq!(bag.attach(&def, w_idx, 3), None);
+    assert_eq!(bag.rows, before_dup);
 }
 
-/// 62.6: distinct rows by (Form, mods), mending keeps target mods, quick buttons match and update in place.
+/// 62.6: distinct rows by (Form, mods), safe mend donor selection and confirmation, quick buttons match and update in place.
 #[test]
 fn weapon_parts_row_identity_mend_and_quick() {
     let plain = WeaponBagRow { item: 100, count: 1, mods: 0, worn: 0, cond_q: 65535 };
@@ -538,14 +546,39 @@ fn weapon_parts_row_identity_mend_and_quick() {
     assert!(wp::bag_same_row(&plain, &WeaponBagRow { worn: 1, ..plain }, true));
     assert!(wp::bag_same_row(&plain, &modded, false), "non-weapons stack by Form alone");
 
-    // Mend keeps target's mods and consumes donor.
-    let mut bag = Bag::new(4, true);
-    bag.rows.push(WeaponBagRow { item: 100, count: 1, mods: 5, worn: 1, cond_q: 20000 });
-    bag.rows.push(WeaponBagRow { item: 100, count: 1, mods: 2, worn: 0, cond_q: 40000 });
-    let t = bag.mend(0, 1, 50000).expect("mend should succeed");
+    // Donor picker prefers plain donors (lowest cond_q first) over modded donors.
+    let mut bag = Bag::new(5);
+    bag.rows.push(WeaponBagRow { item: 100, count: 1, mods: 5, worn: 1, cond_q: 20000 }); // target (0)
+    bag.rows.push(WeaponBagRow { item: 100, count: 1, mods: 2, worn: 0, cond_q: 10000 }); // modded donor, lower cond (1)
+    bag.rows.push(WeaponBagRow { item: 100, count: 1, mods: 0, worn: 0, cond_q: 40000 }); // plain donor (2)
+    bag.rows.push(WeaponBagRow { item: 100, count: 1, mods: 0, worn: 0, cond_q: 30000 }); // plain donor, lowest cond (3)
+    let c1 = bag.pick_mend_donor(0);
+    assert_eq!(c1.donor_row, 3, "must pick lowest-condition plain donor first");
+    assert_eq!(c1.loses_mods, 0);
+
+    // Mending with a plain donor succeeds without confirmation.
+    let t = bag.mend(0, c1.donor_row as usize, 35000, false).expect("plain mend needs no confirmation");
+    assert_eq!(bag.rows[t].mods, 5);
+    assert_eq!(bag.rows[t].cond_q, 35000);
+
+    // Remove remaining plain donor so only the modded donor remains.
+    let p_idx = wp::bag_find(&bag.rows, 100, 0, 40000, true).unwrap();
+    bag.rows.remove(p_idx);
+    let t_idx = wp::bag_find(&bag.rows, 100, 5, 35000, true).unwrap();
+    let c2 = bag.pick_mend_donor(t_idx);
+    assert_eq!(c2.loses_mods, 1, "must warn when only modded donor remains");
+
+    // Refused without confirm_lose_mods, leaving bag untouched.
+    let before_refused = bag.rows.clone();
+    assert_eq!(bag.mend(t_idx, c2.donor_row as usize, 50000, false), None);
+    assert_eq!(bag.rows, before_refused);
+
+    // Succeeds when confirmed, keeping target's mods and consuming donor.
+    let t2 = bag.mend(t_idx, c2.donor_row as usize, 50000, true).expect("confirmed modded mend succeeds");
     assert_eq!(bag.rows.len(), 1);
-    assert_eq!(bag.rows[t].mods, 5, "target keeps its own mods");
-    assert_eq!(bag.rows[t].cond_q, 50000);
+    assert_eq!(bag.rows[t2].mods, 5, "target keeps its own mods");
+    assert_eq!(bag.rows[t2].cond_q, 50000);
+    assert_eq!(bag.pick_mend_donor(t2).donor_row, -1);
 
     // Quick buttons match (Form, mods) exactly and update in place.
     let mut q = WeaponQuick {
@@ -561,41 +594,4 @@ fn weapon_parts_row_identity_mend_and_quick() {
     assert_eq!(wp::quick_pick(&q, 100, 0), None);
     assert_eq!(wp::quick_pick(&q, 100, 4), Some(0));
     assert!(!wp::quick_on_mod_change(&mut q, 100, 4, 9), "invalid new mask refused");
-}
-
-/// 62.7: optional NPC random weapon mods: off by default, deterministic, never overwrites, chance clamp 10..60%.
-#[test]
-fn weapon_parts_npc_random_mods() {
-    // Disabled -> always returns current_mods untouched.
-    for seed in 0..100 {
-        assert_eq!(wp::npc_roll(false, 50, 7, 0, seed), 0);
-        assert_eq!(wp::npc_roll(false, 50, 7, 3, seed), 3);
-    }
-    // Already modded -> never overwritten.
-    for seed in 0..100 {
-        assert_eq!(wp::npc_roll(true, 50, 7, 2, seed), 2);
-    }
-    // Deterministic for identical inputs.
-    for seed in 0..50 {
-        assert_eq!(wp::npc_roll(true, 20, 7, 0, seed), wp::npc_roll(true, 20, 7, 0, seed));
-    }
-    // Chance curve over 2,000 seeds: level 1 => ~10%, level 30 => ~60%, level 255 => ~60% (no overflow).
-    let rate = |level: u8| -> f64 {
-        let hits = (0..2000u32).filter(|&s| wp::npc_roll(true, level, 7, 0, s) != 0).count();
-        hits as f64 / 2000.0
-    };
-    let r1 = rate(1);
-    let r30 = rate(30);
-    let r255 = rate(255);
-    assert!((0.06..=0.14).contains(&r1), "level 1 rate {r1}");
-    assert!((0.54..=0.66).contains(&r30), "level 30 rate {r30}");
-    assert!((0.54..=0.66).contains(&r255), "level 255 rate {r255}");
-
-    // Returned bits are always a subset of available_mask.
-    for avail in [1u8, 2, 3, 4, 5, 6, 7] {
-        for seed in 0..500u32 {
-            let m = wp::npc_roll(true, 30, avail, 0, seed);
-            assert_eq!(m & !avail, 0, "rolled bit outside available_mask {avail}: {m}");
-        }
-    }
 }
