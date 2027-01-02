@@ -76,6 +76,10 @@ $(OUT)/loads.o: core/loads.cpp Makefile | $(OUT)
 $(OUT)/daylight.o: core/daylight.cpp Makefile | $(OUT)
 	$(PREFIX)g++ $(CXXFLAGS) -Os -c $< -o $@
 
+# Pure regional weather rules (#127).
+$(OUT)/weather.o: core/weather.cpp Makefile | $(OUT)
+	$(PREFIX)g++ $(CXXFLAGS) -Os -c $< -o $@
+
 $(OUT)/page.o: ee/page.cpp Makefile | $(OUT)
 	$(PREFIX)g++ $(CXXFLAGS) -Os -c $< -o $@
 

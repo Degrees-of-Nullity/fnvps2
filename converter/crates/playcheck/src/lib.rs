@@ -20,6 +20,7 @@ pub mod tries;
 pub mod trips;
 pub mod under;
 pub mod watch;
+pub mod weather;
 pub mod whole;
 pub mod wild;
 
