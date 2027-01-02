@@ -192,6 +192,7 @@ law 34.5 706776 | Cả 30 danh sách giữ nguyên digest, `ROOM11` còn `>= 2,5
 words REQ-21 ebe8d7 | chưa có: mặc định đĩa hai lớp bắt đầu sau bản 0.1.0
 words REQ-22 5f7811 | chưa có: luật chặn 1 MiB và ngân sách ghi 50 KB/s trong `docs/saving.md` dành cho bản 0.2.0
 words REQ-36 22979c | xem bằng mắt: một lượt chạy qua thị trấn, đặt cạnh GTA San Andreas
+law 24.16 8851b1 | Nút Trái và Phải chỉ đưa ra những vũ khí (tối đa năm món) mà người chơi đã gán chỗ trong túi: không vũ khí nào có hai chỗ, không ai khác tự đổi chỗ, bấm Phải rồi Trái quay lại đúng món cũ, mọi món dùng được đều tới được, còn món đã mất hoặc hỏng thì bỏ qua nhưng giữ nguyên chỗ
 law 24.17 873713 | Nút Lên chỉ dùng đúng món người chơi đã chọn và không bao giờ dùng món khác; người đầy máu không dùng đồ hồi máu, cũng không dùng món cuối cùng cần cho công thức không đòi hỏi kỹ năng; dấu báo hiện khi nút đó có ích
 law 24.18 ad9259 | Những gì đã chọn được lưu lại, còn nguyên khi chết, và trống khi bắt đầu trò chơi mới hoặc mở bản lưu cũ hơn
 law 24.20 41fc03 | Lần đầu mở túi trên vũ khí hoặc đồ dùng, dòng dưới nói nút R2 dùng để làm gì (không nói với thứ khác); khi đã chọn một món loại đó hoặc đóng rồi mở lại túi sau khi đã thấy, dòng đó trở về cân nặng; mỗi loại được báo riêng một lần, và chỉ trong túi mới gán được phím nhanh
