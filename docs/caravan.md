@@ -1,0 +1,67 @@
+# Caravan: rules and opponent
+
+This page describes the pure rules engine and opponent for Caravan (`runtime/play/caravan.h` and `runtime/play/caravan.cpp`). It knows no console, draws nothing, and reads no file. The menu page, card pictures, and reading decks from the player's copy belong to later work; Caravan stays `no` in [features.md](features.md) until it can be played.
+
+The rules follow `third_party/NVForever/docs/spec-notes/caravan.md`, parts 2 to 7. NVForever's Caravan source code was not read for this implementation; all code in `runtime/play/` is written from scratch for this project. Laws `59.1` to `59.12` in [invariants.md](invariants.md) state what must hold, and REQ-122 in [requirements.md](requirements.md) tracks them.
+
+## Memory layout
+
+Every game object has a fixed size, uses zero heap allocation, and uses only `uint8_t`, `uint16_t`, and `uint32_t` fields with alignment at most 4 bytes. Sizes and offsets match identically on the 32-bit PlayStation 2 EE and 64-bit PCs, checked with `static_assert`.
+
+| Struct | Bytes | Contents |
+|---|---:|---|
+| `CaravanCard` | 8 | `form` (u32), `suit` (u8), `rank` (u8), 2 bytes padding |
+| `CaravanSlot` | 36 | one `base` card, up to `CARAVAN_MAX_MODS = 3` attached face cards, `mod_count`, padding |
+| `CaravanTrack` | 868 | up to `CARAVAN_MAX_TRACK_CARDS = 24` slots, `count`, padding |
+| `CaravanTable` | 5,208 | 2 sides by 3 tracks (`tracks[2][3]`) |
+| `CaravanSide` | 2,248 | `deck[272]`, `hand[8]`, `deck_count`, `hand_count`, `opening_done`, `deck_total`, `deck_faces` |
+| `CaravanMove` | 8 | `kind`, `hand_index`, `target_side`, `target_track`, `target_slot`, padding |
+| `CaravanCurrency` | 8 | cap `value` (u32), `count` (u32) |
+| `CaravanPurse` | 72 | `caps`, up to `CARAVAN_MAX_CURRENCIES = 8` other currencies, `other_count` |
+| `CaravanBet` | 28 | `bid`, `ante`, `max_ante`, `player_funds`, `opp_funds`, `pot`, `accepted`, `settled`, padding |
+| `CaravanRecord` | 20 | `winnings`, `losses`, `wins`, `games_lost`, `biggest_ante` |
+| `CaravanGame` | 9,724 | `table`, `side[2]`, `phase`, `turn`, `winner`, `end_reason`, `sold[3]`, `moves`, `rng`, `initial_cards` |
+
+Peak memory during an opponent decision is one `CaravanGame` (9,724 B) plus one scratch `CaravanTable` (5,208 B) for evaluating Joker moves: **14,932 B** (~14.6 KiB, under 0.05% of the PlayStation 2's 32 MiB main memory). Non-Joker moves copy only a single `CaravanTrack` (868 B).
+
+## Integer arithmetic and derived state
+
+All rules, betting, random numbers, and AI scoring use pure integer arithmetic with zero floating-point operations:
+
+- `max_bet_bp` is stored in basis points (`0..10000`) instead of a float; the opponent bid is `(funds / 10000) * bp + ((funds % 10000) * bp) / 10000` so intermediate multiplication cannot overflow `uint32_t`.
+- Opponent skill is an integer in `0..1000`, mapping face-card share linearly from `0` at `<= 10%` to `1000` at `>= 35%`.
+- Random numbers come from `xorshift32` with `caravan_rng_below(rng, n)` computed as `(uint64_t(x) * n) >> 32`. The same seed and moves produce the exact same state and digest on every PC and console.
+- A track's active suit and direction are always derived on demand from its last two base cards and any Queens attached to the last card. Nothing caches suit or direction, so Jack and Joker removals can never leave stale direction or suit state behind.
+
+## Opponent and cycle budget
+
+`caravan_ai_choose` streams over every candidate move in a fixed canonical order (hand cards across all targets, then Discard Track, then Discard Card) without allocating a move list on the stack or heap:
+
+- Immediate winning moves score `+100000`; immediate losses score `-100000`.
+- Non-terminal boards are scored in `int32_t` from sold tracks (`+400 + (v - 21) * 15`), caravans approaching 21 to 26 (`+v * 12`), busted tracks (`-350 - (v - 26) * 10`), breaking opponent sold tracks, and 2-track lead or threat bonuses.
+- Lower skill adds an attack-hesitation penalty (`-((1000 - skill) * 500) / 1000`) to face cards targeting the opponent and adds uniform integer noise in `[-noise, +noise]` where `noise = ((1000 - skill) * 350) / 1000`.
+- `caravan_ai_think_ms` returns an integer delay in `800..1400` ms.
+
+On the 300 MHz PlayStation 2 EE, one 1/30 s picture has 10,000,000 cycles. A typical turn evaluates 20 to 60 legal moves, copying one 868 B track for non-Joker moves and running roughly 150 cycles of board evaluation per candidate: roughly 20,000 to 50,000 cycles (~0.17 ms). Even a heavy turn with 200 candidate moves stays under 300,000 cycles (under 1 ms, under 3% of one picture).
+
+## What was turned down and why
+
+- **Heap containers (`std::vector`):** risk fragmentation on the console and complicate fixed-size saves and bounds proofs.
+- **Floating-point math:** the EE FPU rounds towards zero while PCs round to nearest; integer math guarantees identical results everywhere.
+- **Cached direction and suit fields:** easy to leave stale after Jack or Joker removes the last or second-to-last card.
+- **Unbounded track or modifier arrays:** unbounded memory and unbounded King doubling overflow.
+- **Stack move-list buffer:** risks either truncating legal moves or overflowing the EE stack.
+- **Multi-ply minimax:** adds large branching cost and obscures the spec's skill-scaled noise and attack behavior.
+
+## Open questions resolved
+
+The NVForever notes left eight edge cases open. Each was posted on issue #6 and resolved with the plainest rule:
+
+1. **Asymmetric opening when one side discards** (`59.3`): while either side has an empty track, Discard Track and face cards stay disabled; a side with all 3 tracks filled may play numbered or Ace cards onto its own tracks (drawing 1) or discard and draw. Contract War begins permanently once all 6 tracks are non-empty.
+2. **Queen on a 1-card track and equal adjacent ranks after Jack or Joker** (`59.4`, `59.6`): direction is `NONE` (either direction allowed, repeating the last rank still forbidden). A Queen on a 1-card track sets the suit and leaves direction `NONE`. Multiple Queens flip direction once each and the latest sets the suit.
+3. **Direction and repeat-rank checks with Kings** (`59.4`, `59.7`): use printed base ranks (`1..10`); Kings affect value only.
+4. **Joker on an Ace with Queens present** (`59.8`): compares printed suits (`base.suit == target.base.suit`), removing every other numbered or Ace card of that suit across all 6 tracks while keeping the target Ace.
+5. **Fixed capacity limits** (`59.1`, `59.4`, `59.6`, `59.7`, `59.8`): `CARAVAN_MAX_MODS = 3` attached face cards per base card (Jack always allowed because it removes the slot), `CARAVAN_MAX_TRACK_CARDS = 24` base cards per track (above the 17-card non-busted alternating maximum), and `CARAVAN_MAX_DECK = 272`.
+6. **Final-card win vs out-of-cards** (`59.9`): check 3-track sale first; out-of-cards loss applies only if the game did not end by sale.
+7. **Low-numbered decks and broke player vs positive bid** (`59.1`, `59.2`): decks validate `30..272` valid cards with unique non-zero forms (too few numbered cards loses cleanly by running out of cards); Accept requires `ante > 0` or `bid == 0`.
+8. **Results record** (`59.2`): `winnings` and `biggest_ante` store net `ante` won, matching the §7 observation `18, 0, 1/0, 18` for ante 18 and pot 36.

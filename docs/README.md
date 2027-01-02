@@ -29,6 +29,7 @@ The files on the disc are described in [`format`](../format). The parts of the c
 - [fighters.md](fighters.md) and [hands.md](hands.md): how people fight, and the hands in first person
 - [spec-notes/ragdoll.md](spec-notes/ragdoll.md): how far the joints of a falling body may bend
 - [sound.md](sound.md), [saving.md](saving.md) and [interface.md](interface.md)
+- [caravan.md](caravan.md): the rules, fixed memory layout, and opponent of Caravan
 
 ## How it is checked
 
