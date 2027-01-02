@@ -25,7 +25,7 @@ constexpr uint32_t LAND_HAZE_PROGRAM = 1089; // land_haze_start
 constexpr uint32_t FROM_TOP = 1 << 15, UNSIGNED = 1 << 14;
 
 enum GsRegister : uint32_t {
-    PRIM = 0x00, RGBAQ = 0x01, UV = 0x03, XYZ2 = 0x05, TEX0_1 = 0x06, CLAMP_1 = 0x08, TEX1_1 = 0x14, XYOFFSET_1 = 0x18,
+    PRIM = 0x00, RGBAQ = 0x01, UV = 0x03, XYZ2 = 0x05, TEX0_1 = 0x06, CLAMP_1 = 0x08, FOG = 0x0a, TEX1_1 = 0x14, XYOFFSET_1 = 0x18,
     PRMODECONT = 0x1a, PRMODE = 0x1b, FOGCOL = 0x3d, TEXFLUSH = 0x3f, SCISSOR_1 = 0x40, ALPHA_1 = 0x42, DIMX = 0x44, DTHE = 0x45, COLCLAMP = 0x46, TEST_1 = 0x47, FRAME_1 = 0x4c, ZBUF_1 = 0x4e, BITBLTBUF = 0x50, TRXPOS = 0x51, TRXREG = 0x52, TRXDIR = 0x53, FINISH = 0x61,
 };
 constexpr uint64_t TEST_ALWAYS = uint64_t{1} << 16 | uint64_t{1} << 17;

@@ -165,7 +165,7 @@ fn haze_switch_off_keeps_every_chain_word() {
     scene.haze_active = false;
     let p = paint(&files, &scene, false);
     assert_eq!(p.used.haze_programs, [0; 5]);
-    assert_eq!(p.used.fogcol_count, 0);
+    assert_eq!((p.used.fogcol_count, p.used.fogcol[0]), (1, 0xffffff), "the only fog of a room is the white of law 1.19");
     assert_eq!(p.used.haze_splits, 0);
     assert_eq!(p.used.haze_constants, 0);
     // Same scene with haze on is different (and uses the haze path); off stays the old words.
@@ -181,6 +181,36 @@ fn haze_switch_off_keeps_every_chain_word() {
     indoor.day_active = false;
     let r = paint(&files, &indoor, false);
     assert_eq!(r.used, p.used);
+}
+
+/// 1.19: a colour is cut to 5 bits, which takes 4 of 255 from it, and half of it where it is dark.
+#[test]
+fn what_is_solid_in_a_room_keeps_its_light() {
+    let glass = Indexed { palette: vec![[128, 128, 128, 90]; 256], ..tex(8, 8, Alpha::Blend) };
+    let room = room_file(vec![near_mesh(0), far_mesh(0), near_mesh(1)], vec![plain(), glass]);
+    let models = model_file(vec![near_mesh(0)]);
+    let files = Files { room: &room, models: &models, things: None, cast: vec![] };
+    // What is in the hand comes after the glass, and is solid again.
+    let mut scene = Scene::new(camera_ahead());
+    scene.has_held = true;
+    scene.held = Placed { part: 0, frame: Frame { axis: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], at: [0.0; 3] }, tint: [1.0; 3] };
+    let p = paint(&files, &scene, false).used;
+    assert!(p.solid >= 2 && p.lifted == p.solid, "{} of {} solid batches keep their light", p.lifted, p.solid);
+
+    // What the GS makes of it: fog, then the table, then 5 bits.
+    let shown = |v: i32, white: i32| (-4..4).map(|d| (((v * white + 255 * (256 - white)) >> 8) + d).clamp(0, 255) & 0xf8).sum::<i32>() as f32 / 8.0;
+    let (mut with, mut without) = (0.0f32, 0.0f32);
+    for v in 4..=240 {
+        with = with.max((shown(v, p.white as i32) - v as f32).abs());
+        without = without.max((shown(v, 256) - v as f32).abs());
+    }
+    assert!(with <= 4.0 && without >= 4.0, "off by {with} at most, and by {without} without");
+    let dark = (4..=64).map(|v| shown(v, p.white as i32) - v as f32).sum::<f32>() / 61.0;
+    assert!(dark.abs() < 0.6, "what is dark is off by {dark} on the average");
+
+    // Outdoors the fog is the haze, and where there is no world nothing is mixed with it.
+    let out = paint(&files, &haze_scene(camera_ahead()), false).used;
+    assert_eq!((out.lifted, out.fogcol[0]), (0, fogcol_word([11, 22, 33])));
 }
 
 #[test]

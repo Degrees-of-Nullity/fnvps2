@@ -52,6 +52,7 @@ struct Use {
     uint32_t fogcol_count, fogcol[4];
     uint32_t haze_splits, haze_constants;
     uint32_t haze_q4w, haze_q5w, haze_q6[4], haze_tag[8];
+    uint32_t solid, lifted, white; // batches that cover without the haze, those of them that get a little white, and how much of it: 256 is none
 };
 
 struct Machine {
@@ -83,6 +84,8 @@ struct Machine {
     }
     uint64_t matrix = 0;
     bool dithers = false;
+    bool by_tag = true; // what is drawn mixes and has fog as its tag says, and not as the register says
+    uint32_t attributes = 0, fog_share = 0, fog_color = 0;
 
     // What is the light on people is of no interest to other programs.
     void program(uint32_t start) {
@@ -94,6 +97,13 @@ struct Machine {
         const bool packed = start == PACKED_PROGRAM || start == PACKED_HAZE_PROGRAM || start == PACKED_BLEND_HAZE_PROGRAM;
         const uint32_t top = tops, in = top + packed;
         if (!dithers || !even(matrix)) fail("weak light is cut to stripes of colours");
+        const bool mixes = memory[top].u[1] >> 21 & 1;
+        if (!by_tag && mixes) fail("what has to mix covers");
+        if (!by_tag && attributes != (1 << 3 | 1 << 4 | 1 << 5)) fail("something solid is drawn as what it is not");
+        if (!mixes && !cc[6].u[0]) {
+            ++use.solid;
+            if (!by_tag && fog_color == 0xffffff) ++use.lifted, use.white = fog_share;
+        }
         if (packed != row_used) return fail("numbers for another program");
         row_used = false;
         if (!flats.empty()) fail("a triangle over the menus");
@@ -157,6 +167,10 @@ struct Machine {
                 for (uint32_t i = 0; i < loops; ++i, p += 4) {
                     if (p[2] == 0x44) matrix = p[0] | uint64_t(p[1]) << 32;
                     if (p[2] == 0x45) dithers = p[0];
+                    if (p[2] == PRMODECONT) by_tag = p[0] & 1;
+                    if (p[2] == PRMODE && !by_tag) attributes = p[0]; // before that it would not count
+                    if (p[2] == 0x0a) fog_share = p[1] >> 24;
+                    if (p[2] == 0x3d) fog_color = p[0] & 0xffffff;
                     if (p[2] == 0x3d) {
                         if (use.fogcol_count < 4) use.fogcol[use.fogcol_count] = p[0] & 0xffffff;
                         ++use.fogcol_count;
