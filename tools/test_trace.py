@@ -459,6 +459,20 @@ def test_the_page_for_everybody_is_english_and_says_nothing_of_the_owners_list(t
     assert data["kinds"]["law"] == "Laws" and not data["vi"] and not data["ownList"] and "Claim one" in page and '<html lang="en">' in page
 
 
+def test_a_wish_in_another_form_is_refused_and_not_passed_over():
+    good = "| REQ-01 | A wish with a \\| in it. | 2026-12-24 | present | no | 1.1 | `docs/design.md` | No model: a test is enough | `real_test` |\n"
+    old = "| REQ-02 | Of the time before two columns came. | 2026-12-24 | present | no | 1.1 | `real_test` |\n"
+    more = "| REQ-03 | One column too many. | 2026-12-24 | present | no | 1.1 | none | none | `real_test` | what is this |\n"
+    unended = "  | REQ-04 | Without an end\n"
+    wishes, bad = trace.parse_requirements(good + old + more + unended)
+    assert list(wishes) == ["REQ-01"]
+    assert [e.partition(", so")[0] for e in bad] == [
+        "docs/requirements.md line 2: REQ-02 has 7 columns in place of 9",
+        "docs/requirements.md line 3: REQ-03 has 10 columns in place of 9",
+        "docs/requirements.md line 4: REQ-04 has 1 columns in place of 9",
+    ]
+
+
 def test_wish_refuses_missing_design_page_non_design_path_and_missing_heading(tmp_path, monkeypatch):
     monkeypatch.setattr(trace, "DESIGN_GRACE", frozenset(), raising=False)
     monkeypatch.setattr(trace, "FORMAL_GRACE", frozenset(), raising=False)
