@@ -1,8 +1,8 @@
 # What is there, beside NVForever
 
-[NVForever](https://github.com/Forever-Engine/NVForever) plays the same game on a PC, and we follow its rules. This page takes 85 things that the game can do and says which of them version 0.1.0 has.
+[NVForever](https://github.com/Forever-Engine/NVForever) plays the same game on a PC, and we follow its rules. This page takes 86 things that the game can do and says which of them version 0.1.0 has.
 
-32 are there, 19 are there in part, and 34 are missing. NVForever 0.10.2 has all 85. Its own status page still lists some of them as partly built, such as crafting and the card game.
+32 are there, 19 are there in part, and 35 are missing. NVForever 0.10.2 has all 86. Its own status page still lists some of them as partly built, such as crafting and the card game.
 
 The list was made by reading the code of both programs, twice and separately. Where the two readings did not agree, the code was looked at again. Nobody has played both games side by side for it, so a "yes" means that the code is there. How it goes for a player is told in [release.md](release.md).
 
@@ -110,6 +110,7 @@ The list was made by reading the code of both programs, twice and separately. Wh
 | Fast travel | no |  |
 | Compass with quest marks | yes |  |
 | Day and night | part | Shadows on the ground stay where they are, and lamps outdoors have no halo. |
+| The light of the Pip-Boy | no | Nothing lights the way at night. Both readings of the code had missed this one; a player asked for it. |
 | Weather | no | Every place has one sky. It changes with the hour only. |
 | Waiting | yes |  |
 | Sleeping, beds that belong to somebody | yes |  |

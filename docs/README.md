@@ -7,7 +7,7 @@ Most of these pages were written by AI agents while they worked. Many are diarie
 - [guide.md](guide.md): the buttons and pages of the game
 - [troubleshooting.md](troubleshooting.md): what to do when something does not work
 - [release.md](release.md): what version 0.1.0 has, what is missing, and what was measured
-- [features.md](features.md): 85 things that the game can do, and which of them are there
+- [features.md](features.md): 86 things that the game can do, and which of them are there
 
 ## For whoever wants to know how it works, or change it
 
