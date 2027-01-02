@@ -133,6 +133,8 @@ figures: PCSX2's are not reliable. What is planned next is in `roadmap.md`, what
 | | ``undone: why`` instead, while nothing asks for it | yes |
 | test of a law | the law's number at the beginning of the comment right above it: `/// 24.6: what it asks` | no; it is then shown as a test without a law |
 | wish, a row of `requirements.md` | the laws without which it is not fulfilled; or `none`, and then what shows it: a test, a tool, `By eye:`, `Owner:`, `Nothing yet:` | yes |
+| | in **Design**, one or more backticked paths in `docs/` or `format/` (with optional `#heading` checked against the file) | yes; older wishes on `DESIGN_GRACE` may say `none` until filled |
+| | in **Formal**, one or more backticked paths in `proofs/` (or `tools/test_world_vsm.py`), or `No model: <reason>` saying why | yes; older wishes on `FORMAL_GRACE` may say `none` until filled |
 | fault, a row of `bugs.md` | ``Test: `name` ``, or `No test: why` | yes, by `check_bugs.py` |
 | sentence that the Vietnamese page shows (`python tools/trace.py page vi`) | its line in `tools/trace.vi` (`python tools/trace.py vi` prints those that lack one) | no; that page shows the English one |
 
