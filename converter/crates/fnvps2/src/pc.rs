@@ -112,6 +112,7 @@ mod tests {
 
     const GB: u64 = 1 << 30;
 
+    /// 59.1: each pace turns into the expected thread limit and percentage text.
     #[test]
     fn a_pace_is_a_number_of_threads() {
         let all = |there| [Pace::Gently, Pace::Fast, Pace::Threads(6), Pace::Threads(0)].map(|p| p.threads(there));
@@ -121,6 +122,7 @@ mod tests {
         assert_eq!((share(6, 16), share(16, 16)), ("6 of 16 processor threads (38 %)".into(), "16 of 16 processor threads (100 %)".into()));
     }
 
+    /// 59.2: battery, low total memory and low free memory each warn before the work starts.
     #[test]
     fn who_should_do_something_first_is_told_so() {
         let pc = |free, there, on_battery| Pc { threads: 8, memory: Some((free * GB, there * GB)), on_battery }.warnings();
@@ -131,6 +133,20 @@ mod tests {
         assert!(Pc { threads: 8, memory: None, on_battery: false }.warnings().is_empty());
     }
 
+    /// 59.2: warnings turn on strictly below 6 GB total and 5 GB free, and busy share stays within 0 to 100 %.
+    #[test]
+    fn warnings_hold_at_the_exact_memory_and_busy_borders() {
+        let pc = |free, there, on_battery| Pc { threads: 8, memory: Some((free, there)), on_battery }.warnings();
+        assert_eq!(pc(5 * GB, 6 * GB, false), Vec::<String>::new(), "at the borders: no warning");
+        assert!(matches!(&pc(5 * GB - 1, 6 * GB, false)[..], [m] if m.contains("Only") && m.contains("free")));
+        assert!(matches!(&pc(5 * GB, 6 * GB - 1, false)[..], [m] if m.contains("This PC has") && !m.contains("Only")));
+        assert!(matches!(&pc(5 * GB - 1, 6 * GB - 1, true)[..], [b, m] if b.contains("battery") && m.contains("This PC has") && !m.contains("Only")));
+        assert_eq!(Busy { idle: 200, all: 200 }.since(Busy { idle: 100, all: 200 }), 0);
+        assert_eq!(Busy { idle: 100, all: 300 }.since(Busy { idle: 100, all: 200 }), 100);
+        assert_eq!(Busy { idle: 500, all: 300 }.since(Busy { idle: 100, all: 200 }), 0);
+    }
+
+    /// 59.2: processor busy share, free memory and the work's own memory are formatted cleanly.
     #[test]
     fn it_says_how_busy_the_pc_is() {
         let (a, b) = (Busy { idle: 100, all: 200 }, Busy { idle: 148, all: 300 });
