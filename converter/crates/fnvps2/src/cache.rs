@@ -241,18 +241,19 @@ pub fn place(chosen: Option<&Path>, out: &Path) -> PathBuf {
     if names.is_empty() || noted() || ours() { dir.to_path_buf() } else { dir.join(FOLDER) }
 }
 
-/// Whether a file under an entry's name in our cache folder is ours: its first bytes are our magic,
-/// or it is shorter than the magic, as a write cut short before the magic was whole.
+/// Whether a file under an entry's name in our cache folder is ours: its first bytes match our magic,
+/// or it is empty or holds a prefix of our magic from a write cut short before the magic was whole.
 fn ours_entry(file: &Path) -> bool {
     let Ok(meta) = std::fs::metadata(file) else { return false };
     if !meta.is_file() {
         return false;
     }
-    if meta.len() < MAGIC.len() as u64 {
+    if meta.len() == 0 {
         return true;
     }
+    let n = (meta.len() as usize).min(MAGIC.len());
     let mut head = [0u8; 8];
-    std::fs::File::open(file).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head == MAGIC
+    std::fs::File::open(file).and_then(|mut f| f.read_exact(&mut head[..n])).is_ok() && MAGIC.starts_with(&head[..n])
 }
 
 /// What stands behind the two numbers in a name that we give to a file, and the second number: it says what the file was made from.
@@ -604,5 +605,21 @@ mod tests {
         std::fs::write(&file, &other_beginning).unwrap();
         assert!(cache.put(&room).is_err(), "a file that does not begin with our magic is left alone");
         assert_eq!(std::fs::read(&file).unwrap(), other_beginning);
+    }
+
+    #[test]
+    fn short_file_of_another_program_is_not_overwritten_by_cache() {
+        let f = Folder::new("short-stranger");
+        let cache = Cache::open(&f.path("kept"), "a").unwrap();
+        let mut room = roomtool::pottery::build(1).rounded();
+        room.id = 77;
+        let room_file = cache.file(77);
+        let part_file = cache.part("kiln");
+        std::fs::write(&room_file, b"theirs").unwrap();
+        std::fs::write(&part_file, b"x").unwrap();
+        assert!(cache.put(&room).is_err(), "must not overwrite a short stranger room file");
+        assert!(cache.put_part("kiln", b"hot").is_err(), "must not overwrite a 1-byte stranger part file");
+        assert_eq!(std::fs::read(&room_file).unwrap(), b"theirs");
+        assert_eq!(std::fs::read(&part_file).unwrap(), b"x");
     }
 }
