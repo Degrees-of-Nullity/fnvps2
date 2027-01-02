@@ -220,3 +220,4 @@ law 66.3 8d4151 | Một ô chỉ đặt lại khi bước vào lại sau ít nh�
 lacks 66.3 b4a964 | chưa làm: đang chờ mã nguồn và phép thử `wider_respawn`
 law 66.4 142832 | Lưu và nạp `RespawnSnapshot` giữ nguyên khóa cấp vùng, `last_left_hour`/`visited`/`player_inside` của ô, trạng thái sống/chết/đồ nhiệm vụ trên xác/cấp cố định của nhân vật, và số lượng đồ trong hòm; nạp lại khi đang ở trong không bao giờ kích hoạt đặt lại, và tổng số nhân vật cùng các nhân vật được bảo vệ và đồ trong hòm an toàn được bảo toàn qua mọi chuỗi thời gian, ra vào, đặt lại, lưu và nạp
 lacks 66.4 b4a964 | chưa làm: đang chờ mã nguồn và phép thử `wider_respawn`
+words REQ-129 e78311 | Chưa có: mã nguồn và phép thử.

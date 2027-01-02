@@ -36,6 +36,7 @@ Each row is one wish for the project, in one sentence. Numbers that are missing 
 | REQ-20 | Expand gradually to the whole base game and later its add-ons. | 2026-12-24 | after 0.1.0 | no | none | `docs/whole-game.md`, `docs/roadmap.md` | none | `docs/whole-game.md`, `docs/roadmap.md`. Nothing yet: it begins after 0.1.0 |
 | REQ-21 | Target a dual-layer DVD layout by default for the whole game, while keeping 0.1.0 on one layer. | 2026-12-25 | after 0.1.0; 0.1.0 fits on one layer | no | none | `docs/whole-game.md#disc-4489-mib-a-dvd-r` | none | `docs/whole-game.md`. Nothing yet: two-layer disc default begins after 0.1.0 |
 | REQ-22 | Keep each saved game within 1 MiB and retain two saves per 8 MiB memory card (2 MiB at most). | 2026-12-25 | current saves are a few KiB; limit test scheduled | no | none | `docs/saving.md`, `docs/whole-game.md#memory-card-8-mb`, `format/save.md` | none | `format/save.md`. Nothing yet: 1 MiB cap law and 50 KB/s write-time budget in `docs/saving.md` are for 0.2.0 |
+| REQ-129 | Scale enemies and goods by level, respawn people and things after 72 hours away, follow through doors, fast travel, and repair for money (rules only; Part 1 in progress). | 2027-01-02 | Part 1 model in progress; Parts 2 to 4 not started | no | 66.1, 66.2, 66.3, 66.4 | `docs/wider-world.md` | `proofs/tla/WiderRespawn.tla` | `proofs/tla/WiderRespawn.tla`. Nothing yet: implementation and tests |
 
 ## Smoothness and presentation
 | ID | Requirement | Since | Status | Accepted | Laws | Design | Formal | Evidence |
