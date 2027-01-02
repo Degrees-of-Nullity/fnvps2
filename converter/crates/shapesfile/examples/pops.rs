@@ -368,7 +368,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             };
             let near = blame[0].1.max(1e-9);
+            let far = blame[1].1.max(1e-9);
             let (cause, whom) = why(blame[0]).map(|w| (w, 0)).or_else(|| why(blame[1]).map(|w| (w, 1))).unwrap_or(("only its picture", 0));
+            // Ground that is where it was within three in a hundred has only another colour.
+            let cause = if cause == "ground" && near / far < 1.03 { "ground's colour" } else { cause };
             *things.entry((blame[whom].2.get(blame[whom].0 as usize).map_or(0, |w| if w.0.1 == 254 { 0 } else { w.0.0 }), cause)).or_default() += 1;
             *by.entry((RINGS.iter().position(|&r| 1.0 / near < r).unwrap(), cause)).or_default() += 1;
         }
@@ -381,7 +384,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut sum: BTreeMap<(usize, &str), f64> = BTreeMap::new();
     for a in &all { for (k, n) in &a.3 { *sum.entry(*k).or_default() += f64::from(*n) } }
     println!("{} steps. Of all dots that show something this many change, in %: half of the steps {:.2}, one in ten {:.2}, the most {:.2}; all together {:.3}", all.len(), 100.0 * all[all.len() / 2].0, 100.0 * all[all.len() / 10].0, 100.0 * all[0].0, 100.0 * sum.values().sum::<f64>() / whole);
-    let causes = ["level", "parts of it", "card or shape", "comes or goes", "ground", "only its picture"];
+    let causes = ["level", "parts of it", "card or shape", "comes or goes", "ground", "ground's colour", "only its picture"];
     println!("{:>12} {}", "nearer than", causes.map(|c| format!("{c:>17}")).concat());
     for k in 0..RINGS.len() { println!("{:>12} {}", if RINGS[k] == f32::MAX { "the rest".into() } else { RINGS[k].to_string() }, causes.map(|c| format!("{:>17.3}", 100.0 * sum.get(&(k, c)).unwrap_or(&0.0) / whole)).concat()) }
     let mut whose: HashMap<(u32, &str), (f64, u32)> = HashMap::new();

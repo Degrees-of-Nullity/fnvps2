@@ -486,7 +486,7 @@ fn by_hand(cell: (i16, i16), patch: usize, s: usize, far: bool) -> Vec<(u32, Vec
                 let c = colors(SIDE * SIDE)[j * SIDE + i];
                 std::array::from_fn(|k| ((f64::from(c[k]) * f64::from(TWO[t as usize].1[k]) / 256.0 + 0.5).floor() as u64).min(255) as u8)
             };
-            let uv = if far { [0.0; 2] } else { [i - px, j - py].map(|v| v as f32 / 2.0 - 2.0) };
+            let uv = if far { [i, j].map(|v| v as f32 / 16.0 - 1.0) } else { [i - px, j - py].map(|v| v as f32 / 2.0 - 2.0) };
             of.entry(t).or_default().push((place, uv, [color[0], color[1], color[2], 128]));
         }
     }
@@ -762,4 +762,27 @@ fn each_place_names_the_ground_under_it() {
         assert!(said.contains("the place (1, 1) does not name the ground under it"), "{other:?}: {said}");
     }
     assert_eq!(said(&|n| { n.retain(|n| !near(n)); n.push(Name::Ground(0, 0, 0, 2, false)) }), Ok(()), "whatever its step");
+}
+
+/// Law 57.26: the grain of the distant ground changes how bright a dot is, not how bright the land is, and nobody sees where it begins again.
+#[test]
+fn the_grain_of_distant_ground_keeps_its_light_and_has_no_edge() {
+    extern "C" { fn reader_grain(pixels: *mut u8, palette: *mut u32); }
+    const SIDE: usize = 64;
+    let (mut pixels, mut palette) = ([0u8; SIDE * SIDE / 2], [0u32; 16]);
+    unsafe { reader_grain(pixels.as_mut_ptr(), palette.as_mut_ptr()) }
+    for c in palette { assert!(c >> 24 == 128 && c & 255 == c >> 8 & 255 && c & 255 == c >> 16 & 255, "{c:08x} is no grey") }
+    assert!(palette.windows(2).all(|p| p[0] & 255 < p[1] & 255), "{palette:x?}");
+    let at = |x: usize, y: usize| { let i = y % SIDE * SIDE + x % SIDE; f64::from(palette[usize::from(pixels[i / 2] >> (4 * (i % 2)) & 15)] & 255) };
+    let all = || (0..SIDE).flat_map(|y| (0..SIDE).map(move |x| (x, y)));
+    let mean = all().map(|(x, y)| at(x, y)).sum::<f64>() / (SIDE * SIDE) as f64;
+    assert!((mean - 128.0).abs() < 0.5, "the land is {mean} of 128 as bright");
+    let much = (all().map(|(x, y)| (at(x, y) - mean).powi(2)).sum::<f64>() / (SIDE * SIDE) as f64).sqrt();
+    assert!((6.0..32.0).contains(&much), "{much} of 128 is no grain, or a pattern");
+    // From one dot to the next, along each line of the picture and across it: where it begins again as anywhere else.
+    for across in [false, true] {
+        let step = |k: usize| (0..SIDE).map(|i| if across { (at(i, k + 1) - at(i, k)).abs() } else { (at(k + 1, i) - at(k, i)).abs() }).sum::<f64>();
+        let most = (0..SIDE - 1).map(step).fold(0.0, f64::max);
+        assert!(step(SIDE - 1) <= most, "its edge: {} where {most} is the most elsewhere", step(SIDE - 1));
+    }
 }
