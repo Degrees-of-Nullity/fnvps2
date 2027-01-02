@@ -1,7 +1,7 @@
 //! How near what is made of a body is to the game's model, for each part of it, as it stands.
 
 use crate::maths::V3;
-use crate::reduce::{to_triangle, Body, Group};
+use crate::reduce::{to_triangle, Body, Group, Vertex};
 use crate::shape::at;
 use gamedata::Transform;
 use std::collections::HashMap;
@@ -39,6 +39,7 @@ impl std::fmt::Display for Fit {
 
 /// Hair is told by its group, the others by a word in the name of their bone.
 const PARTS: [(&str, &[&str]); 7] = [("hair", &[]), ("feet", &["Foot", "Toe"]), ("legs", &["Thigh", "Calf"]), ("hands", &["Hand", "Finger", "Thumb"]), ("head", &["Head"]), ("arms", &["Arm", "Clavicle", "Fore"]), ("trunk", &[""])];
+const HEAD: usize = 4;
 /// An edge is where one of the game's is when it is so near, in units: across the round end of a sleeve ours go straight.
 const NEAR: f32 = 2.0;
 
@@ -77,6 +78,15 @@ fn without_caps(b: &Body) -> Body {
     Body { vertices: b.vertices.clone(), triangles, tri_tags }
 }
 
+/// Of which part a point is. A drawn net has points where the game has none, and all of it is face.
+fn part_of(v: &Vertex, known: &HashMap<Key, usize>) -> usize {
+    match v.group {
+        Group::Hair => 0,
+        Group::Face | Group::Eye | Group::Mouth => HEAD,
+        _ => known.get(&key(v.position)).copied().unwrap_or(PARTS.len() - 1),
+    }
+}
+
 /// By the bone that holds most of a point; those of `made` are among the game's, before bones were given up.
 pub fn fits(m: &Models) -> Vec<Fit> {
     let (full, dressed, made) = (without_caps(&m.full), without_caps(&m.dressed), without_caps(&m.made));
@@ -85,10 +95,7 @@ pub fn fits(m: &Models) -> Vec<Fit> {
         let bone = v.holds.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or("", |h| &m.bones[h.0]);
         part.entry(key(v.position)).or_insert_with(|| PARTS.iter().position(|p| p.1.iter().any(|n| bone.contains(n))).unwrap_or(PARTS.len() - 1));
     }
-    let of = |b: &Body, i: u32| match &b.vertices[i as usize] {
-        v if v.group == Group::Hair => 0,
-        v => part.get(&key(v.position)).copied().unwrap_or(PARTS.len() - 1),
-    };
+    let of = |b: &Body, i: u32| part_of(&b.vertices[i as usize], &part);
     let places = |b: &Body| -> Vec<V3> { b.vertices.iter().map(|v| at(&v.holds, &m.still)).collect() };
     let surface = |b: &Body| -> Vec<[V3; 3]> { let p = places(b); b.triangles.iter().map(|t| t.map(|i| p[i as usize])).collect() };
     let far = |p: V3, to: &[[V3; 3]]| to.iter().map(|t| to_triangle(p, t)).fold(f32::MAX, f32::min).sqrt();
@@ -120,7 +127,16 @@ pub fn fits(m: &Models) -> Vec<Fit> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::reduce::Vertex;
+
+    /// The points of a net were once counted to the trunk, and a face of 406 triangles was one of 240.
+    #[test]
+    fn a_drawn_face_is_head_wherever_its_points_are() {
+        let v = |group: Group, at: V3| Vertex { position: at, drawn: at, normal: [0.0, 0.0, 1.0], uv: [0.0; 2], color: [1.0; 3], texture: 0, holds: vec![(0, 1.0, at)], group, keep: false, shift: [[0.0; 3]; 2], other: None };
+        let (there, elsewhere) = ([1.0, 2.0, 3.0], [9.0, 9.0, 9.0]);
+        let known = HashMap::from([(key(there), 2)]);
+        let parts = [Group::Hair, Group::Face, Group::Eye, Group::Mouth, Group::Rest].map(|g| [there, elsewhere].map(|at| PARTS[part_of(&v(g, at), &known)].0));
+        assert_eq!(parts, [["hair"; 2], ["head"; 2], ["head"; 2], ["head"; 2], ["legs", "trunk"]]);
+    }
 
     #[test]
     fn without_caps_uses_tri_tags_even_when_cap_vertex_is_first() {
