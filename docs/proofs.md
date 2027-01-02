@@ -316,6 +316,26 @@ engine's functions beside a copy of these rules by chance. **Not in the model:**
 
 **Not in the model:** Verlet point positions, collision sweeps, resting-pose quantization (`pack_rest_pose`), the exact 8-slot `REST_POSE_SLOTS` size, and starvation of `CORPSE_DATA_SLOTS = 3` when all 8 resting slots fill up (noted separately on #14).
 
+## Stripped-body cache
+`proofs/tla/Under.tla`, `run.py --only U-`, three seconds. Models `Cap = 2` (6 in code), three actors (where entry 1 fails to fit and entries 2 and 3 fit), the eviction cooldown (`rest`), equipping looted clothes (`LooksAndStrip`), and room leave/load (`runtime/play/under.cpp`, `runtime/ee/game.cpp:dress()`, chapter 58).
+
+`CacheBounded`: at most `Cap` cached entries. `UnfitDoesNotBlockFit`: an unfit cached entry never sorts ahead of and blocks a needed fitting entry. `CooldownRespected`: a full cache does not evict while `rest > 0` without a new strip. `WearsSynced`: equipping looted clothes keeps `wears` in sync with `stripped` after `dress()`. `CleanAfterLeave`: leaving a room clears the cache and cooldown.
+
+| | Rule left out | What breaks |
+|---|---|---|
+| U-1 | none; 295 states | nothing |
+| U-2 | failed entry sorts with loaded ones (`unfit stays first`) | `UnfitDoesNotBlockFit` (35 states, 4 steps) |
+| U-3 | evicts during cooldown (`ignore cooldown`) | `CooldownRespected` (80 states, 5 steps) |
+| U-4 | `looks_new()` skips `under_turn()` (`skip turn on looks`) | `WearsSynced` (3 states, 2 steps) |
+| U-5 | leaving a room keeps cache (`keep cache on leave`) | `CleanAfterLeave` (3 states, 2 steps) |
+
+**Not in the model:** exact 6-slot cache size, actor distances, bone compatibility (`under_alike`), and `UNDER.DAT` bounds (checked separately by `proofs/esbmc/under.cpp`).
+
+## Hold-L1 target lock
+`proofs/tla/LockOn.tla`, `run.py --only L-7` to `L-21` (and `lockon_live.cfg` for liveness). Models `runtime/play/lock_on.cpp` (law 24.6) with two body slots and three NPC form IDs recycled across slots. `L-7` checks 48,756 states in eight seconds with no violation; `L-9` through `L-21` each drop one rule (`slot only`, `auto relock`, `no vats drop`, `no page drop`, `no load drop`, `lock friend`, `keep after release`, `keep after sight lost`, `rearm in place`, `flick grabs free aim`, `reload drops`, `vats loses target`).
+
+**Not in the model:** lazy raycasting in `mark_best_seen()` (which only checks the single `pick_best()` winner before `lock_update()` runs; noted separately on #14), multi-part vs single-point sight checks, and continuous shoulder-offset geometry.
+
 ## Related work
 The nearest is the work on DMA races in programs for the Cell processor, whose cores also move data between main memory and small private ones, with
 double buffering. Donaldson, Kroening and Rümmer turn a C program into one with assertions about the memory flow controller, find races with bounded model

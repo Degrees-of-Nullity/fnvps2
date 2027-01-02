@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "keeper": "Keeper.tla", "ragdoll": "Ragdoll.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "keeper": "Keeper.tla", "ragdoll": "Ragdoll.tla", "under": "Under.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -223,6 +223,11 @@ RUNS = [
     ("RG-4", "ragdoll", {"Change": '{"skip release on evict"}'}, "SlotsBijection", "evicting a corpse skips releasing its slots"),
     ("RG-5", "ragdoll", {"Change": '{"keep data after cache"}'}, "RestHasPose", "caching a resting pose keeps its data slot too"),
     ("RG-6", "ragdoll", {"Change": '{"keep rest on load"}'}, "RestBijection", "loading a save leaves rest_used set"),
+    ("U-1", "under", {}, None, "stripped-body cache, eviction cooldown and looks_new (chapter 58)"),
+    ("U-2", "under", {"Change": '{"unfit stays first"}'}, "UnfitDoesNotBlockFit", "failed entry sorts ahead of fresh fitting entry"),
+    ("U-3", "under", {"Change": '{"ignore cooldown"}'}, "CooldownRespected", "evicts during the 20 s cooldown without a new strip"),
+    ("U-4", "under", {"Change": '{"skip turn on looks"}'}, "WearsSynced", "looks_new short-circuits under_turn leaving wears stale"),
+    ("U-5", "under", {"Change": '{"keep cache on leave"}', "INVARIANTS": "TypeOK CleanAfterLeave"}, "CleanAfterLeave", "leaving a room keeps old cache and cooldown"),
     ("H-1", "wait", {"Timely": "FALSE"}, "FlipInBlank", "without: from the interrupt to the flip takes less than the blank"),
     ("H-2", "wait", {"Drained": "FALSE"}, "NoOverlap", "as it was, without: the GIF's FIFO is empty before the first frame of a room"),
     ("H-3", "wait", {"Drained": "FALSE", "Change": '{"flusha at begin"}'}, None, "the same with FLUSHA in begin(), as it is"),

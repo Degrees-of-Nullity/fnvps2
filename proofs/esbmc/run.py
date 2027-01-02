@@ -26,6 +26,8 @@ ROUNDS = {
     "acts": "acts_check:0:4,acts_check:1:674,acts_check:2:4,acts_check:3:32",
     "sounds": "sounds_check:0:7,sounds_check:1:16",
     "ways": "ways_check:0:11,ways_check:1:5,ways_check:2:5,ways_check:3:4,ways_check:4:42",
+    "under": "under_check:0:5",
+    "aim": "29:42,2:18",
 }
 
 SOLVER = {"sounds": "z3", "ways": "z3"}  # the others go to Bitwuzla, which has no answer to these in five minutes
@@ -44,8 +46,9 @@ def tool():
 
 def ask(program, name, reached):
     """The answer: None when all laws hold, else the first that does not, or what went wrong."""
-    words = [program, HERE / f"{name}.cpp", "--std", "c++20", "--32", "--force-malloc-success", "--unwind", "5", *(["--unwindsetname", ROUNDS[name]] if ROUNDS[name] else []),
-             *([f"--{SOLVER[name]}"] if name in SOLVER else []), *(f"-I{ROOT / 'runtime' / d}" for d in ("", "core")), f"-I{HERE / 'headers'}", *(["-DREACHED"] if reached else [])]
+    unwind_flag = "--unwindset" if ROUNDS[name].split(",")[0].count(":") == 1 else "--unwindsetname"
+    words = [program, HERE / f"{name}.cpp", "--std", "c++20", "--32", "--force-malloc-success", "--unwind", "5", *([unwind_flag, ROUNDS[name]] if ROUNDS[name] else []),
+             *([f"--{SOLVER[name]}"] if name in SOLVER else []), *(f"-I{ROOT / 'runtime' / d}" for d in ("", "core", "story", "play")), f"-I{HERE / 'headers'}", *(["-DREACHED"] if reached else [])]
     # Microsoft's headers use C's word for bool, and need help with <math.h>.
     words += [f"-I{HERE / 'headers/windows'}", "-D_Bool=bool"] if os.name == "nt" else ["-I/usr/include/x86_64-linux-gnu"]
     log = OUT / f"{name}{'-reached' if reached else ''}.log"
