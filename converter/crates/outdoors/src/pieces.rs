@@ -204,19 +204,6 @@ fn thin(far: f32, leaves: usize) -> usize {
     one.min(leaves / LEAVES).max(THIN)
 }
 
-/// A leaf that is there twice, front and back at the same place with the same picture, is a body without thickness: the first reduction leaves
-/// nothing of it, and all yuccas were bare. One is enough, for both sides of everything are drawn.
-fn one_sided(mut mesh: Mesh) -> Mesh {
-    let mut known = HashSet::new();
-    let points = &mesh.points;
-    mesh.triangles.retain(|t| {
-        let mut corners = t.map(|i| { let p = &points[i as usize]; [p.position[0], p.position[1], p.position[2], p.uv[0], p.uv[1]].map(|v| (v + 0.0).to_bits()) });
-        corners.sort_unstable();
-        known.insert(corners)
-    });
-    mesh
-}
-
 fn is_utility_pole(path: &str) -> bool {
     let name = path.rsplit(['\\', '/']).next().unwrap_or(path).to_ascii_lowercase();
     name.starts_with("utilitypole") || name.contains("windmill") || name.contains("flagpole")
@@ -269,7 +256,7 @@ impl Source {
                     .into_iter()
                     .filter_map(|(_, mesh)| Some(Mesh { texture: texture?, ..mesh }))
                     .flat_map(|mesh| {
-                        let pieces = if alpha == room::Alpha::Cutout { one_sided(mesh.weld()) } else { mesh.weld() }.pieces();
+                        let pieces = if alpha == room::Alpha::Cutout { mesh.weld().one_sided() } else { mesh.weld() }.pieces();
                         let crown = if is_plant(path) && alpha == room::Alpha::Cutout && pieces.len() >= CROWN { extent(&mesh).filter(|e| e.2 < FIELD) } else { None };
                         let leaves = pieces.len();
                         pieces.into_iter().enumerate().map(move |(i, p)| (p, leaves, crown.map(|(m, r, l)| (m, r, l, i))))

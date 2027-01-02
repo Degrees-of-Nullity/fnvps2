@@ -1,7 +1,7 @@
 //! Triangle meshes and their reduction to a triangle budget.
 
 use meshopt::{SimplifyOptions, SimplifyVertex, VertexDataAdapter};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// How many units of movement a normal, a colour or a texture coordinate that is wrong by 1 counts as.
 const NORMAL_WEIGHT: f32 = 0.5;
@@ -98,6 +98,20 @@ impl Mesh {
             &lock, 0, error, options, None,
         );
         Mesh { texture: self.texture, points: self.points.clone(), triangles: out.as_chunks::<3>().0.to_vec() }
+    }
+
+    /// A sheet that is there twice, front and back at the same place with the same picture, is a body without thickness: the first reduction leaves
+    /// nothing of it. One is enough, for both sides of everything are drawn.
+    #[must_use]
+    pub fn one_sided(mut self) -> Mesh {
+        let mut known = HashSet::new();
+        let points = &self.points;
+        self.triangles.retain(|t| {
+            let mut corners = t.map(|i| { let p = &points[i as usize]; [p.position[0], p.position[1], p.position[2], p.uv[0], p.uv[1]].map(|v| (v + 0.0).to_bits()) });
+            corners.sort_unstable();
+            known.insert(corners)
+        });
+        self
     }
 
     /// The parts that are not joined to each other, each with only its own points.

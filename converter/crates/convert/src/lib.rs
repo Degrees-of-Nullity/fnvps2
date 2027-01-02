@@ -307,7 +307,7 @@ impl Rooms<'_> {
             mesh.triangles.extend(l.triangles.iter().map(|t| t.map(|i| i + first)));
         }
         let (owners, pieces): (Vec<u32>, Vec<Mesh>) = by_texture.into_iter().collect::<Vec<_>>().into_par_iter()
-            .flat_map_iter(|((n, _), m)| m.weld().pieces().into_iter().map(move |m| (objects[n].loose, m))).unzip();
+            .flat_map_iter(|((n, _), m)| pieces_of(&m).into_iter().map(move |m| (objects[n].loose, m))).unzip();
 
         let before: usize = pieces.iter().map(|m| m.triangles.len()).sum();
         let read: usize = parts().map(|(_, p)| p.triangles.len()).sum();
@@ -387,8 +387,13 @@ pub fn yaw(way: &Way) -> f32 {
     std::f32::consts::FRAC_PI_2 - way.turn[2]
 }
 
-/// For each piece the points where it meets another one, when both are parts of the building: there a
-/// gap would show. Empty for the rest.
+/// What hangs together of a mesh.
+fn pieces_of(m: &Mesh) -> Vec<Mesh> {
+    m.weld().one_sided().pieces()
+}
+
+/// For each piece the points where it meets another one, when one of them is a part of the building, as a floor with a
+/// stone set in it: there a gap would show.
 fn seams(pieces: &[Mesh]) -> Vec<Vec<bool>> {
     const BUILDING: f32 = 100.0;
     let large = |m: &Mesh| {
@@ -399,14 +404,15 @@ fn seams(pieces: &[Mesh]) -> Vec<Vec<bool>> {
         (0..3).filter(|&i| long(i)).count() >= 2
     };
     let place = |p: &Point| p.position.map(|v| (v * 8.0).round() as i32);
-    let mut owner: HashMap<[i32; 3], Option<usize>> = HashMap::new();
-    let large: Vec<bool> = pieces.iter().map(large).collect();
-    for (i, m) in pieces.iter().enumerate().filter(|(i, _)| large[*i]) {
+    // Whose it is, none when it is more than one's, and whether one of them is large.
+    let mut owner: HashMap<[i32; 3], (Option<usize>, bool)> = HashMap::new();
+    for (i, m) in pieces.iter().enumerate() {
+        let large = large(m);
         for p in &m.points {
-            owner.entry(place(p)).and_modify(|o| *o = o.filter(|&o| o == i)).or_insert(Some(i));
+            owner.entry(place(p)).and_modify(|o| *o = (o.0.filter(|&o| o == i), o.1 || large)).or_insert((Some(i), large));
         }
     }
-    pieces.iter().zip(&large).map(|(m, &l)| if l { m.points.iter().map(|p| owner[&place(p)].is_none()).collect() } else { vec![] }).collect()
+    pieces.iter().map(|m| m.points.iter().map(|p| matches!(owner[&place(p)], (None, true))).collect()).collect()
 }
 
 /// Places to look from: the start, and wide floors (not table tops) far from each other that have a roof.
@@ -493,6 +499,44 @@ fn floor_near_centre(solid: &[[[f32; 3]; 3]]) -> [f32; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn square(wide: f32, n: u32, hole: Option<[u32; 2]>, at: impl Fn(f32, f32) -> [f32; 3]) -> Mesh {
+        let place = |i: u32| i as f32 * wide / n as f32;
+        let points = (0..=n).flat_map(|i| (0..=n).map(move |k| (i, k))).map(|(i, k)| Point { position: at(place(i), place(k)), normal: [0.0; 3], uv: [place(i) / 64.0, place(k) / 64.0], color: [1.0; 3] }).collect();
+        let triangles = (0..n).flat_map(|i| (0..n).map(move |k| (i, k))).filter(|&(i, k)| hole.is_none_or(|[a, b]| !(a..b).contains(&i) || !(a..b).contains(&k)))
+            .flat_map(|(i, k)| { let c = |a: u32, b: u32| (i + a) * (n + 1) + k + b; [[c(0, 0), c(1, 0), c(1, 1)], [c(0, 0), c(1, 1), c(0, 1)]] }).collect();
+        Mesh { texture: 0, points, triangles }
+    }
+
+    /// Law 1.16: the glass of a mirror was gone, and sheets that hang in a cave.
+    #[test]
+    fn a_sheet_with_a_front_and_a_back_does_not_vanish() {
+        for n in [1, 6] {
+            let mut both = square(80.0, n, None, |x, z| [x, 0.0, z]);
+            let (front, corners) = (both.triangles.clone(), both.points.len() as u32);
+            // The back has its own corners: it looks the other way, and its light is another.
+            both.points.iter_mut().for_each(|p| p.normal = [0.0, -1.0, 0.0]);
+            both.points.extend(both.points.clone().into_iter().map(|p| Point { normal: [0.0, 1.0, 0.0], color: [0.5; 3], ..p }));
+            both.triangles.extend(front.iter().map(|t| [t[0] + corners, t[2] + corners, t[1] + corners]));
+            for error in [0.5, 2.0, 8.0] {
+                let left: f32 = pieces_of(&both).iter().map(|m| m.simplify_piece(error, &[])).map(|m| m.triangles.iter().map(|t| area(&t.map(|i| m.points[i as usize].position))).sum::<f32>()).sum();
+                assert!(left > 0.99 * 80.0 * 80.0, "{left} of 6400 at {error}, of {n} by {n} squares");
+            }
+        }
+    }
+
+    /// Law 1.16: one saw through the floor of a cave beside the stones that are set in it.
+    #[test]
+    fn a_stone_keeps_the_edge_that_it_has_with_the_floor() {
+        let high = |x: f32, y: f32| 6.0 * (x * 0.05).sin() * (y * 0.07).cos();
+        let floor = square(480.0, 12, Some([5, 7]), |x, y| [x, y, high(x, y)]);
+        let stone = square(80.0, 2, None, |x, y| { let (x, y) = (x + 200.0, y + 200.0); let edge = x == 200.0 || x == 280.0 || y == 200.0 || y == 280.0; [x, y, high(x, y) + if edge { 0.0 } else { 25.0 }] });
+        // And a cup that stands on it and shares nothing with it.
+        let cup = square(10.0, 2, None, |x, y| [x + 51.0, y + 51.0, 30.0]);
+        let fixed = seams(&[floor.pieces().remove(0), stone.clone(), cup]);
+        let held = |k: usize| fixed[k].iter().filter(|f| **f).count();
+        assert_eq!((held(0), held(1), held(2)), (8, 8, 0), "the stone has eight corners in the floor");
+    }
 
     #[test]
     fn the_start_is_on_a_floor() {
