@@ -220,3 +220,4 @@ law 68.3 a14328 | Tội bị chứng kiến đối với một phe sẽ bật `b
 lacks 68.3 bcd62e | chưa làm: đang chờ mã nguồn và phép thử `sides`
 law 68.4 11d8ec | `DisguiseState` và `DisguiseActor` là struct kích thước cố định, không con trỏ (căn lề tối đa 4 B) có thể sao chép để lưu/nạp nguyên vẹn các phe đang mặc, phe bị lộ, khe trang bị, danh tiếng đã cất và hiện tại, bộ đếm xung, tư thù và cờ giao chiến mà không cấp phát heap hay mất danh tiếng thật qua mọi chuỗi mặc, cởi, phạm tội, xung và lưu
 lacks 68.4 bcd62e | chưa làm: đang chờ mã nguồn và phép thử `sides`
+words REQ-131 e78311 | Chưa có: mã nguồn và phép thử.
