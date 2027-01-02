@@ -73,7 +73,7 @@ extern "C" {
     fn sever_ffi_read_death_watch(p: *mut c_void, out: *mut c_int);
     fn sever_ffi_save_roundtrip(p: *mut c_void, who: u16, out_zero: *mut u8, out_version: *mut u32) -> c_int;
     fn sever_ffi_actor_check(data: *const c_void, size: u32) -> *const c_char;
-    fn sever_ffi_sever_chain_words() -> u32;
+    fn sever_ffi_show_light(p: *mut c_void, out_piece: *mut f32, out_owner: *mut f32) -> c_int;
     fn sever_ffi_chain_test(
         batch_zeros: *const u32,
         batch_tris: *const u32,
@@ -297,10 +297,13 @@ pub fn actor_check(file: &Aligned) -> Result<(), String> {
     Err(unsafe { CStr::from_ptr(msg) }.to_string_lossy().into_owned())
 }
 
+/// The light on the piece that flies and on the one it came from, when both are in the picture: tint, flat, towards.
 #[must_use]
-pub fn sever_chain_words() -> u32 {
-    // SAFETY: pure constant call.
-    unsafe { sever_ffi_sever_chain_words() }
+pub fn show_light(p: &mut Playing) -> Option<([f32; 7], [f32; 7])> {
+    let (mut piece, mut owner) = ([0.0; 7], [0.0; 7]);
+    // SAFETY: valid Playing handle and output buffers.
+    let seen = unsafe { sever_ffi_show_light(p.raw.cast(), piece.as_mut_ptr(), owner.as_mut_ptr()) != 0 };
+    seen.then_some((piece, owner))
 }
 
 pub struct ChainTestOut {

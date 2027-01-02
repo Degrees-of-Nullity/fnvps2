@@ -264,6 +264,7 @@ fn chains_fit() {
     scene.actors[ACTORS - 1].parts = pick_parts.as_ptr();
     scene.actors[ACTORS - 1].part = 1;
     scene.actors[ACTORS - 1].pick_rgb = [224, 160, 58];
+    scene.actors[0].gone_mask = 1 << 1;
     scene.has_sever = true;
     scene.sever = ActorSever { who: 0, part: 2, pad: [0; 3], pose: pose.as_ptr(), feet: [0.0; 3], yaw: 0.0, lit: EVEN };
     for i in 0..SPRITES {

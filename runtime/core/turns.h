@@ -7,7 +7,6 @@ struct Turns {
     struct Turn {
         uint32_t *chain;
         uint32_t *packets[MAX_ACTORS]; // where the corners of an actor are, with room for the largest of the bodies
-        uint32_t *sever_moving;        // double-buffered moving packets for Scene::sever (law 21.34)
         Cast cast[MAX_ACTORS];
     } turn[2];
     uint32_t next;                  // the one that is written next

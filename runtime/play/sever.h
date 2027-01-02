@@ -65,7 +65,6 @@ struct SeverState {
     uint8_t off;               // single switch (default 0 = ON)
     uint8_t dropped_weapons;   // weapons removed/dropped on L_ARM/R_ARM loss (last sever_hit)
     uint8_t dropped_head_gear; // worn head items removed on HEAD loss (last sever_hit)
-    uint8_t skipped_batches;   // batches skipped by sever_moving C_MAX/B_MAX guard
     uint8_t death_pending;     // staged by strike/blast before st.hurt()
     uint8_t death_handled;     // set by sever_before_death so limb_after() does not double-roll
 };

@@ -760,9 +760,10 @@ struct Drawing {
         cut.flush();
     }
 
-    // Separate DMA path for one detached severed part (bypasses drawn |= 1<<who, bounded by SEVER_*_MAX, law 21.34).
+    // A part that somebody has lost and that lies or flies by itself (law 21.34). Its owner leaves these batches out, so their corners go where
+    // the owner would have them.
     void sever(const ActorSever &in) {
-        if (in.who >= g.cast_count || in.part < 1u || in.part > ACTOR_BATCH_MAX_PART || !g.sever_moving) return;
+        if (in.who >= g.cast_count || in.part < 1u || in.part > ACTOR_BATCH_MAX_PART) return;
         const Cast &c = g.cast[in.who];
         const ActorHeader *file = c.body->file;
         if (file->batches == 0) return;
@@ -777,69 +778,35 @@ struct Drawing {
 
         const auto *b = actor_table<ActorBatch>(file, file->batch_offset);
         const auto *index = actor_table<uint16_t>(file, file->index_offset);
-        const Look sev_look = view_look(view, eye, nullptr);
-        uint32_t sel_idx[SEVER_BATCHES_MAX];
-        const uint32_t *sel_still[SEVER_BATCHES_MAX];
-        uint32_t *sel_mov[SEVER_BATCHES_MAX];
-        uint32_t used_b = 0, used_c = 0;
-        uint32_t *dst = g.sever_moving;
-        // Pass 0: primary part batches; Pass 1: matching piece caps (never overflow SEVER_*_MAX).
-        for (int pass = 0; pass < 2; ++pass) {
-            const uint32_t *still = c.body->still;
-            for (uint32_t i = 0; i < file->batches; ++i) {
-                const uint32_t s = actor_still_qwords(b[i].count);
-                const uint32_t part = b[i].zero & ACTOR_BATCH_PART_MASK;
-                const bool is_tcap = (b[i].zero & ACTOR_BATCH_TORSO_CAP) != 0;
-                const bool is_pcap = (b[i].zero & ACTOR_BATCH_PIECE_CAP) != 0;
-                const bool match = part == sv.part && (pass == 0 ? (!is_tcap && !is_pcap) : is_pcap);
-                if (match && used_b < SEVER_BATCHES_MAX && used_c + b[i].count <= SEVER_CORNERS_MAX) {
-                    actor_moving(file, b[i], g.points, dst);
-                    if (haze && actor_batch_needs_haze(sev_look, index, g.points, b[i].first, b[i].count))
-                        dst[4 + 4 * b[i].count] = VIF_MSCAL | PEOPLE_HAZE_PROGRAM;
-                    sel_idx[used_b] = i;
-                    sel_still[used_b] = still;
-                    sel_mov[used_b] = dst;
-                    dst += actor_moving_qwords(b[i].count) * 4;
-                    used_c += b[i].count;
-                    ++used_b;
-                }
-                still += s * 4;
-            }
-        }
-        if (used_b == 0) return;
-        stats.batches += used_b;
-        stats.triangles += used_c / 3;
-        constants(w, sev_look, NORMAL_DEPTH, sv.lit.tint, haze);
+        const auto *corner = actor_table<ActorCorner>(file, file->corner_offset);
+        const Look look = view_look(view, eye, nullptr);
+        const auto mine = [&](const ActorBatch &batch) { return (batch.zero & ACTOR_BATCH_PART_MASK) == sv.part && !(batch.zero & ACTOR_BATCH_TORSO_CAP); };
         uint8_t code[ACTOR_POINTS];
         cut.within(limits);
-        cut.set_haze(sev_look, haze);
+        cut.set_haze(look, haze);
         for (uint32_t i = 0; i < file->points; ++i) code[i] = view_code(cut.sorter, g.points[i]);
-        const auto *corner = actor_table<ActorCorner>(file, file->corner_offset);
-        bool any_unlit = false;
-        for (uint32_t k = 0; k < used_b; ++k) {
-            const ActorBatch &bi = b[sel_idx[k]];
-            if (bi.zero & ACTOR_BATCH_UNLIT) {
-                any_unlit = true;
-                continue;
-            }
-            const uint32_t s = actor_still_qwords(bi.count), m = actor_moving_qwords(bi.count);
-            use(c.body->texture + bi.texture);
-            w.ref({sel_still[k], s});
-            w.ref({sel_mov[k], m});
-            clip_actor_batch(bi, code, index, corner, sel_mov[k]);
-        }
-        cut.flush();
-        if (any_unlit) {
-            static constexpr float WHITE_TINT[3] = {1.0f, 1.0f, 1.0f};
-            constants(w, sev_look, NORMAL_DEPTH, WHITE_TINT, haze);
-            for (uint32_t k = 0; k < used_b; ++k) {
-                const ActorBatch &bi = b[sel_idx[k]];
-                if (!(bi.zero & ACTOR_BATCH_UNLIT)) continue;
-                const uint32_t s = actor_still_qwords(bi.count), m = actor_moving_qwords(bi.count);
-                use(c.body->texture + bi.texture);
-                w.ref({sel_still[k], s});
-                w.ref({sel_mov[k], m});
-                clip_actor_batch(bi, code, index, corner, sel_mov[k]);
+        static constexpr float WHITE_TINT[3] = {1.0f, 1.0f, 1.0f};
+        for (const bool unlit : {false, true}) {
+            const uint32_t *still = c.body->still;
+            uint32_t *moving = c.moving;
+            bool begun = false;
+            for (uint32_t i = 0; i < file->batches; ++i) {
+                const uint32_t s = actor_still_qwords(b[i].count), m = actor_moving_qwords(b[i].count);
+                if (mine(b[i]) && ((b[i].zero & ACTOR_BATCH_UNLIT) != 0) == unlit) {
+                    if (!begun) constants(w, look, NORMAL_DEPTH, unlit ? WHITE_TINT : sv.lit.tint, haze);
+                    begun = true;
+                    actor_moving(file, b[i], g.points, moving);
+                    if (haze && actor_batch_needs_haze(look, index, g.points, b[i].first, b[i].count))
+                        moving[4 + 4 * b[i].count] = VIF_MSCAL | PEOPLE_HAZE_PROGRAM;
+                    use(c.body->texture + b[i].texture);
+                    w.ref({still, s});
+                    w.ref({moving, m});
+                    clip_actor_batch(b[i], code, index, corner, moving);
+                    ++stats.batches;
+                    stats.triangles += b[i].count / 3;
+                }
+                still += s * 4;
+                moving += m * 4;
             }
             cut.flush();
         }
@@ -1036,10 +1003,6 @@ RoomLoad room_load(const RoomHeader *room) {
     return load;
 }
 
-uint32_t sever_chain_words() {
-    return CONSTANTS_WORDS + SEVER_BATCHES_MAX * (2u * REF_WORDS + registers_words(1));
-}
-
 uint32_t chain_words(const Stage &g, const RoomLoad &most) {
     // The room, in three runs. Leaving out batches that are not seen never makes more changes. Of a piece of land behind the new one only the sky is
     // drawn, and the purse pays for it.
@@ -1051,15 +1014,21 @@ uint32_t chain_words(const Stage &g, const RoomLoad &most) {
     // Their panes are drawn apart, and what the room has of light afterwards. The change to a pane's texture is counted with its part.
     if (has_panes(g.things.file)) words += (MAX_THINGS + 1) * (CONSTANTS_WORDS + haze_extra);
     if (has_panes(g.head.file)) words += 3u * (CONSTANTS_WORDS + haze_extra);
-    uint32_t most_actor_batches = 0;
+    uint32_t most_changes = 0, most_repeats = 0;
     bool any_unlit = g.cast_unlit;
     for (uint32_t i = 0; i < g.cast_count; ++i) any_unlit |= actor_has_unlit(g.cast[i].body->file);
     const uint32_t unlit_extra = any_unlit ? (CONSTANTS_WORDS + haze_extra + registers_words(1)) : 0;
     for (uint32_t i = 0; i < g.cast_count; ++i) {
-        words += CONSTANTS_WORDS + haze_extra + unlit_extra + cast_listed_words(g.cast[i].body->file);
-        if (g.cast[i].body->file->batches > most_actor_batches) most_actor_batches = g.cast[i].body->file->batches;
+        const uint32_t listed = cast_listed_words(g.cast[i].body->file), batches = g.cast[i].body->file->batches;
+        const uint32_t changes = (listed - batches * 2 * REF_WORDS) / registers_words(1), repeats = batches - changes;
+        words += CONSTANTS_WORDS + haze_extra + unlit_extra + listed;
+        if (changes > most_changes) most_changes = changes;
+        if (repeats > most_repeats) most_repeats = repeats;
     }
-    if (g.cast_count > 0) words += sever_chain_words() + (any_unlit ? CONSTANTS_WORDS + haze_extra : 0) + CONSTANTS_WORDS + 2 * haze_extra + most_actor_batches * registers_words(1);
+    // Of one a part may fly by itself: each batch still comes once, but the piece has its own light, and the two may change the texture with every batch.
+    // And who is picked is listed in two goes.
+    if (g.cast_count > 0) words += (any_unlit ? 2u : 1u) * (CONSTANTS_WORDS + haze_extra) + most_repeats * registers_words(1);
+    if (g.cast_count > 0) words += CONSTANTS_WORDS + haze_extra + most_changes * registers_words(1);
     words += g.with_land ? g.open : CUT_BATCHES * batch_words(BATCH_VERTICES);
     if (g.picture_count > SHEET_SHADOW && g.pictures && g.pictures[SHEET_SHADOW]) words += registers_words(1) + batch_words(MAX_ACTORS * 6);
     // Two triangles, a packet and a texture for each sprite is the worst; mostly they share them.

@@ -411,37 +411,15 @@ int law_draw(const LawFiles *files, const Scene *scene, bool console, bool calle
         }
     }
     Memory points(ACTOR_POINTS * 4); // of this call: tests run side by side
-    uint32_t *const sever_moving = take(SEVER_MOVING_WORDS);
     Stage stage{room, chain_first_add(room), tex0, 0, sets[0], sets[1]};
     stage.outdoors = scene->haze_active;
     stage.sky = day_find_sky(room);
     stage.cast = cast;
     stage.cast_count = files->cast_count;
     stage.points = reinterpret_cast<float (*)[4]>(points.at);
-    stage.sever_moving = sever_moving;
     stage.pictures = pictures;
     stage.picture_count = 32;
     memcpy(stage.origin, files->origin, 12);
-    if (scene->has_sever && scene->sever.who < files->cast_count && scene->sever.part >= 1u && scene->sever.part <= ACTOR_BATCH_MAX_PART) {
-        const ActorHeader *a = files->cast[scene->sever.who];
-        const auto *b = actor_table<ActorBatch>(a, a->batch_offset);
-        uint32_t used_b = 0, used_c = 0, *dst = sever_moving;
-        for (int pass = 0; pass < 2; ++pass) {
-            for (uint32_t i = 0; i < a->batches; ++i) {
-                const uint32_t part = b[i].zero & ACTOR_BATCH_PART_MASK;
-                const bool is_tcap = (b[i].zero & ACTOR_BATCH_TORSO_CAP) != 0;
-                const bool is_pcap = (b[i].zero & ACTOR_BATCH_PIECE_CAP) != 0;
-                const bool match = part == scene->sever.part && (pass == 0 ? (!is_tcap && !is_pcap) : is_pcap);
-                if (match && used_b < SEVER_BATCHES_MAX && used_c + b[i].count <= SEVER_CORNERS_MAX) {
-                    packets[low(dst)] = actor_moving_qwords(b[i].count);
-                    dst += actor_moving_qwords(b[i].count) * 4;
-                    used_c += b[i].count;
-                    ++used_b;
-                }
-            }
-        }
-    }
-
     Memory chain(room_for);
     const uint32_t *end = chain_build(chain.at, stage, *scene, 0, use->stats);
     use->words = uint32_t(end - chain.at);

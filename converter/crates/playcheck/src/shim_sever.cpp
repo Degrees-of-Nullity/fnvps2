@@ -102,10 +102,9 @@ void sever_ffi_set_zero(Playing *p, uint16_t who, uint8_t z0, uint8_t z1) {
     pn->zero[1] = z1;
 }
 
-void sever_ffi_get_drop_counts(Playing *p, uint8_t out[3]) {
+void sever_ffi_get_drop_counts(Playing *p, uint8_t out[2]) {
     out[0] = p->game.sever.dropped_weapons;
     out[1] = p->game.sever.dropped_head_gear;
-    out[2] = p->game.sever.skipped_batches;
 }
 
 void sever_ffi_set_off(Playing *p, int off) { p->game.sever.off = off ? 1 : 0; }
@@ -405,7 +404,23 @@ const char *sever_ffi_actor_check(const void *data, uint32_t size) {
     return actor_check(static_cast<const ActorHeader *>(data), size);
 }
 
-uint32_t sever_ffi_sever_chain_words() { return sever_chain_words(); }
+// The light on the piece and on its owner, as the picture has them. Whether both are in it.
+int sever_ffi_show_light(Playing *p, float out_piece[7], float out_owner[7]) {
+    static Scene sc;
+    sc = {};
+    static const Plane everywhere[CLIP_PLANES] = {{{0, 0, 0}, 1e9f}, {{0, 0, 0}, 1e9f}, {{0, 0, 0}, 1e9f}, {{0, 0, 0}, 1e9f}, {{0, 0, 0}, 1e9f}};
+    play::people_show(p->game, sc, everywhere);
+    play::sever_show(p->game, sc, nullptr);
+    if (!sc.has_sever) return 0;
+    static_assert(sizeof(Lit) == 7 * sizeof(float));
+    for (uint32_t i = 0; i < sc.actor_count; ++i) {
+        if (sc.actors[i].who != sc.sever.who) continue;
+        memcpy(out_piece, &sc.sever.lit, sizeof(Lit));
+        memcpy(out_owner, &sc.actors[i].lit, sizeof(Lit));
+        return 1;
+    }
+    return 0;
+}
 
 static uint8_t *g_chain_pool = nullptr;
 static size_t g_chain_pool_size = 0;

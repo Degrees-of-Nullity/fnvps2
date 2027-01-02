@@ -120,6 +120,53 @@ fn turns_make_sizes_npc_slots_to_cast_when_mine_is_last() {
     assert_eq!(chain_saved % (2 * (ACTORS as u32 - 1)), 0, "chain saving {chain_saved} B must divide across 2*(ACTORS-1) slots");
 }
 
+/// A piece that flies has its corners where its owner would have them: nothing of the one is in the other's place, and both are whole.
+#[test]
+fn a_piece_and_its_owner_are_as_if_each_were_alone() {
+    const PART: u8 = 2;
+    let (models, mut flown) = (empty_models(), 0);
+    for seed in 0..40 {
+        let mut r = Random(seed * 7919 + 11);
+        let eye = Camera { eye: [-600.0, 0.0, 0.0], yaw: 0.0, pitch: 0.0, roll: 0.0, closer: 0.0 };
+        let room = room_of(&soup(&mut r, eye.eye, 20, 900.0), 1);
+        let skin = Skin::random(&mut r, 400, 0);
+        let mut bytes = skin.write();
+        let number = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        let (batches, table) = (number(12), number(44));
+        let of: Vec<u32> = (0..batches).map(|i| [0, 2, 2 | 8, 2 | 16, 2 | 64][(i + seed as usize) % 5]).collect();
+        let corners: Vec<u32> = (0..batches).map(|i| number(table + i * 16 + 8) as u32).collect();
+        for (i, part) in of.iter().enumerate() {
+            bytes[table + i * 16 + 12..table + i * 16 + 16].copy_from_slice(&part.to_le_bytes());
+        }
+        let file = File::actor(&bytes);
+        let files = Files { room: &room, models: &models, things: None, cast: vec![&file] };
+        let (stands, flies) = (skin.pose(&mut r), skin.pose(&mut r));
+        let mut owner = Scene::new(eye);
+        owner.stand(0, &stands, r.point(200.0), 0.3);
+        owner.actors[0].gone_mask = 1 << (PART - 1);
+        let mut piece = Scene::new(eye);
+        piece.has_sever = true;
+        piece.sever = ActorSever { who: 0, part: PART, pad: [0; 3], pose: flies.as_ptr(), feet: r.point(200.0), yaw: 1.1, lit: EVEN };
+        let mut both = owner.clone();
+        both.has_sever = true;
+        both.sever = piece.sever;
+        let drawn = |scene: &Scene| {
+            let p = paint(&files, scene, false);
+            let none = paint(&files, &Scene::new(eye), false);
+            assert!(p.used.words <= p.used.bound);
+            (p.drawn[none.drawn.len()..].to_vec(), p.used.triangles - none.used.triangles)
+        };
+        let (one, other, all) = (drawn(&owner), drawn(&piece), drawn(&both));
+        assert_eq!(all.0, [one.0, other.0].concat(), "seed {seed}");
+        if other.1 > 0 {
+            let whole: u32 = of.iter().zip(&corners).filter(|(&p, _)| p & 7 == 2 && p & 8 == 0).map(|(_, n)| n / 3).sum();
+            assert_eq!(other.1, whole, "seed {seed}: a piece is not whole");
+            flown += 1;
+        }
+    }
+    assert!(flown > 20, "{flown}");
+}
+
 #[test]
 fn turns_make_handles_empty_cast_single_slot_smaller_player_and_oom() {
     let models = empty_models();
@@ -139,6 +186,5 @@ fn turns_make_handles_empty_cast_single_slot_smaller_player_and_oom() {
     assert!(turns_make_edge(&rev, 2, 1, -1));    // player smaller than NPC
     assert!(turns_make_edge(&empty, 2, 0, -1));  // empty cast (cast_count == 0)
     assert!(!turns_make_edge(&one, 2, 0, 0));    // OOM on packet
-    assert!(!turns_make_edge(&one, 2, 0, 2));    // OOM on sever_moving
-    assert!(!turns_make_edge(&one, 2, 0, 6));    // OOM on chain
+    assert!(!turns_make_edge(&one, 2, 0, 4));    // OOM on chain
 }

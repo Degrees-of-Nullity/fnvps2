@@ -551,6 +551,8 @@ void sever_show(Game &g, Scene &out, const Plane *screen) {
     copy3(sv.feet, sp.pos[0]);
     for (float &t : sv.lit.tint) t = 1.0f;
     sv.lit.flat = 1.0f;
+    for (uint32_t i = 0; i < out.actor_count; ++i)
+        if (out.actors[i].who == slot) sv.lit = out.actors[i].lit;
     out.has_sever = true;
 }
 

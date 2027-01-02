@@ -28,10 +28,6 @@ struct Placed {
 constexpr float MOST_TINT = 1.75f;
 // An actor in the room. `pose` has a joint for each of its bones: whatever the caller wants, as long as the places are
 // those of the file's animations or between them.
-constexpr uint32_t SEVER_BATCHES_MAX = 4;
-constexpr uint32_t SEVER_CORNERS_MAX = 160;
-constexpr uint32_t SEVER_MOVING_WORDS = (2u * SEVER_BATCHES_MAX + SEVER_CORNERS_MAX) * 4u; // 672 words = 2,688 B/turn (5,376 B double-buffered)
-
 struct Actor {
     uint32_t who; // its number in the cast of the stage; each at most once in a scene
     const Joint *pose;
@@ -73,7 +69,7 @@ struct Scene {
     uint32_t placed_count, thing_count, actor_count, sprite_count, shadow_count;
     bool bare; // nothing of the room is in it: behind everything lies the dark of the pages
     bool has_held, held_came; // the second: it is a part of the models that came with the room
-    bool has_sever;           // draw `sever` via its dedicated DMA path (law 21.34)
+    bool has_sever;           // draw `sever`, which its owner has lost (law 21.34)
     Placed placed[MAX_PLACED];
     Placed things[MAX_THINGS]; // parts of the models that came with the room
     Actor actors[MAX_ACTORS];
@@ -134,7 +130,6 @@ struct Stage {
     const Cast *cast = nullptr;
     uint32_t cast_count = 0;
     float (*points)[4] = nullptr; // room for ACTOR_POINTS of the actor that is being drawn, on 16 bytes
-    uint32_t *sever_moving = nullptr; // double-buffered moving packets for Scene::sever (SEVER_MOVING_WORDS words)
     const uint64_t *pictures = nullptr; // the textures of the menus
     uint32_t picture_count = 0;
     float origin[3] = {};     // where the room's corners and batches are counted from; everything else is in the world
@@ -161,7 +156,6 @@ uint32_t chain_first_add(const RoomHeader *room);
 struct RoomLoad { uint32_t batches, changes, layers = 0; }; // layers: batches that lie on something (room_layer), of a room indoors
 RoomLoad room_load(const RoomHeader *room);
 // Worst-case chain words reserved for Scene::sever (law 21.34).
-uint32_t sever_chain_words();
 // Most words that any scene can take in a chain, with this room or with any that has no more than `most`.
 uint32_t chain_words(const Stage &s, const RoomLoad &most);
 inline uint32_t chain_words(const Stage &s) { return chain_words(s, room_load(s.room)); }

@@ -330,8 +330,7 @@ fn actor_check_rejects_invalid_batch_zero_bits() {
 }
 
 #[test]
-fn chain_filters_parts_caps_and_caps_sever_moving_without_overflow() {
-    assert!(sever::sever_chain_words() > 0, "chain_words must reserve sever DMA space");
+fn chain_filters_parts_and_caps() {
     // Batches: 0=body(part 0), 1=head(part 2), 2=head torso cap(part 2|8), 3=head piece cap(part 2|16).
     let zeros = [0, 2, 2 | ACTOR_BATCH_TORSO_CAP, 2 | ACTOR_BATCH_PIECE_CAP];
     let tris = [1, 1, 1, 1];
@@ -348,13 +347,30 @@ fn chain_filters_parts_caps_and_caps_sever_moving_without_overflow() {
     // Torso exploded: whole body hidden (0 body batches drawn).
     let exploded = sever::chain_test(&zeros, &tris, 0x3f | 0x40, None);
     assert_eq!(exploded.batches_stat, 0);
+}
 
-    // Overflow guard (C_MAX=160, B_MAX=4): 5 head batches totaling > 160 corners -> must skip excess safely.
-    let big_zeros = [2, 2 | ACTOR_BATCH_PIECE_CAP, 2, 2, 2];
-    let big_tris = [24, 16, 20, 20, 20]; // corners: 72, 48, 60, 60, 60 (total 300 > 160)
-    let ov = sever::chain_test(&big_zeros, &big_tris, 1 << SEVER_HEAD, Some(2));
-    assert!(ov.batches_stat <= 4, "sever_moving must never exceed B_MAX=4 or C_MAX=160, got {}", ov.batches_stat);
-    assert!(ov.triangles_stat * 3 <= 160, "sever_moving corners must stay <= 160, got {}", ov.triangles_stat * 3);
+/// A head of a person has some hundred triangles in a dozen batches.
+#[test]
+fn a_piece_that_flies_is_whole() {
+    let zeros = [2, 2 | ACTOR_BATCH_PIECE_CAP, 2, 2, 2, 2 | ACTOR_BATCH_TORSO_CAP, 0];
+    let tris = [24, 16, 24, 24, 24, 7, 24];
+    let out = sever::chain_test(&zeros, &tris, 1 << SEVER_HEAD, Some(2));
+    assert_eq!(out.batches_stat, 7, "of the head and the body something is missing");
+    assert_eq!(out.triangles_stat, tris.iter().sum::<u32>() as i32);
+}
+
+/// It is not brighter than the one it came from.
+#[test]
+fn a_piece_is_as_bright_as_its_owner() {
+    with_game(|p| {
+        let who = sever::first_npc(p);
+        sever::kill_actor(p, who);
+        assert!(sever::hit(p, who, SEVER_HEAD, SEVER_CUT, [1.0, 0.2, 0.5], false));
+        sever::step(p, 1.0 / 60.0);
+        let (piece, owner) = sever::show_light(p).expect("both are seen");
+        assert_ne!(owner, [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0], "a place with no light of its own shows nothing");
+        assert_eq!(piece, owner);
+    });
 }
 
 #[test]

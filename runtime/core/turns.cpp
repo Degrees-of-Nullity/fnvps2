@@ -29,12 +29,6 @@ bool turns_make(Turns &t, Stage &s, const Body *bodies, uint32_t count, uint32_t
             t.wears[i] = bodies + l; // so chain_words counts the most there can be
             turn.cast[i] = cast_build(turn.packets[i], bodies[l], s.tex0);
         }
-        if (s.cast_count > 0) {
-            turn.sever_moving = static_cast<uint32_t *>(take(SEVER_MOVING_WORDS * 4u));
-            if (!turn.sever_moving) return false;
-        } else {
-            turn.sever_moving = nullptr;
-        }
     }
     s.cast = t.turn[0].cast;
     const uint32_t length = chain_words(s, most);
@@ -51,7 +45,6 @@ const uint32_t *turns_build(Turns &t, Stage &s, const Scene &scene, uint32_t fra
     for (uint32_t i = 0; i < s.cast_count; ++i)
         if (own.cast[i].body != t.wears[i]) own.cast[i] = cast_build(own.packets[i], *t.wears[i], s.tex0);
     s.cast = own.cast;
-    s.sever_moving = own.sever_moving;
     chain_build(own.chain, s, scene, frame_address, stats);
     return own.chain;
 }
