@@ -67,7 +67,9 @@ static_assert(sizeof(ActorShift) == 8 && sizeof(ActorRun) == 4 && sizeof(ActorBo
 
 enum BoneRole : uint32_t { BONE_PLAIN = 0, BONE_HEAD = 1, BONE_WEAPON = 2, BONE_NECK = 3, BONE_ROLES };
 enum AnimationRole : uint32_t { ANIMATION_IDLE = 0, ANIMATION_WALK = 1, ANIMATION_RUN = 2, ANIMATION_AIM = 3, ANIMATION_SIT = 4, ANIMATION_LIE = 5, ANIMATION_STRIKE = 6, ANIMATION_HIT = 7,
-    ANIMATION_CROUCH = 8, ANIMATION_CREEP = 9, ANIMATION_ROLES };
+    ANIMATION_CROUCH = 8, ANIMATION_CREEP = 9,
+    ANIMATION_HOLD = 10, // and the nine behind it: with a weapon out, one for each kind from story::WEAPON_HANDS on
+    ANIMATION_ROLES = 20 };
 
 constexpr uint8_t NO_BONE = 0xff;
 constexpr uint32_t NO_PARENT = 0xffffffff;

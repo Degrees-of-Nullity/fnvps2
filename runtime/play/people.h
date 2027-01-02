@@ -46,9 +46,11 @@ struct Walker {
     uint8_t game_before;    // the role that game_time_before is of
     uint8_t gait_flags;     // GAIT_* bits
     bool moves, creature;
-    bool waits;             // where it is there is no ground yet (play::ground): it cannot fall, and goes along the map alone
-    bool strode;            // it did
-    bool left;
+    bool waits : 1;         // where it is there is no ground yet (play::ground): it cannot fall, and goes along the map alone
+    bool strode : 1;        // it did
+    bool left : 1;
+    uint8_t holds;          // what kind of weapon it has out, story::WEAPON_*; 0: none so far
+    uint8_t held;           // the kind of which its hands are seen now, and times 16 the one of `before`
 };
 constexpr float NO_FACING = 100.0f;
 enum : uint8_t { GAIT_WANT = 1, GAIT_MOVE = 2, GAIT_BACK = 4, GAIT_AIR_READY = 8, GAIT_ACTIVE = 16, GAIT_BLOCK = 32, GAIT_ARMED = 64, GAIT_OUT = 128 };
@@ -196,6 +198,8 @@ float people_hip(const Walker &);
 float people_speed(const Walker &, AnimationRole goes);
 constexpr float GUARD_AT = 0.2f; // seconds: here a blow (ANIMATION_STRIKE) has its arms raised, and who guards themselves stays
 bool people_pose(const Walker &, Joint *);
+const ActorAnimation *people_movement(const Walker &, uint8_t role, bool before = false); // what it does in that role, with what it holds; null: nothing
+
 // Precomputes the held RUN air-pose code for every body file of the loaded pack, and for the player when dressed;
 // appear() only decodes it, so no step after loading searches for an air pose (law 36.7).
 void people_pack_air(People &, const PackHeader *);

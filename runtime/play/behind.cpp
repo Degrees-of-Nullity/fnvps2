@@ -107,6 +107,7 @@ void behind_body(Game &g, float dt) {
         w.role = ANIMATION_STRIKE; // a throw is drawn back as a blow is
         w.time = GUARD_AT, rate = 0;
     } else w.role = uint8_t(g.me.low ? ANIMATION_CROUCH : g.story.state->player.armed ? ANIMATION_AIM : ANIMATION_IDLE);
+    if (const story::Weapon *weapon = g.story.state->player.armed && g.battle.arms.item ? g.story.weapon(g.battle.arms.item) : nullptr) w.holds = weapon->kind;
     if (GAIT_ON && !g.me.grounded && !seat && w.role != ANIMATION_STRIKE && w.role != ANIMATION_HIT) rate = 0.0f;
     if (GAIT_ON) {
         const bool armed = g.story.state->player.armed;
@@ -127,7 +128,7 @@ void behind_body(Game &g, float dt) {
     if (g.story.state->player.armed && !seat) to = g.me.yaw;
     const float by = angle(to - w.body.yaw);
     w.body.yaw = angle(w.body.yaw + fmaxf(-TURN * dt, fminf(TURN * dt, by)));
-    if (!actor_animation(w.file, AnimationRole(w.role))) w.role = ANIMATION_IDLE;
+    if (!people_movement(w, w.role)) w.role = ANIMATION_IDLE;
     if (GAIT_ON) {
         const bool moving = speed > WALKS && (w.role == ANIMATION_WALK || w.role == ANIMATION_RUN || w.role == ANIMATION_CREEP);
         if (moving) w.gait_way = atan2f(y, x);

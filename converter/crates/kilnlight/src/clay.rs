@@ -304,6 +304,19 @@ pub fn person(l: &Look) -> Actor {
         (q[LEG], q[LEG + 2]) = (swing(0.16), swing(-0.2));
         (q, [0.0, 0.0, -0.6])
     });
+    // With something to hit with: the right hand beside the ear, the left before the chest.
+    s.moves(10 + 1, 3.0, 6, 0.0, move |t| {
+        let breath = (t * TAU).sin();
+        let mut q = vec![still; n];
+        q[0] = around(-0.3);
+        q[2] = around(0.25);
+        q[3] = mul(around(-0.3), swing(1.0 + 0.04 * breath));
+        q[4] = swing(1.9);
+        q[5] = mul(around(0.3), swing(0.9 + 0.03 * breath));
+        q[6] = swing(1.1);
+        (q[LEG], q[LEG + 2]) = (swing(0.2), swing(-0.2));
+        (q, [0.0, 0.0, -0.8])
+    });
     // Crouched, still and going: the knees bent, the back low, the head up.
     let low = move |t: f32, wide: f32| {
         let mut q = vec![still; n];

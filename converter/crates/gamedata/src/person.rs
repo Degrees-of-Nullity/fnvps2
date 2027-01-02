@@ -68,6 +68,8 @@ pub struct Moves {
     pub run: Option<String>,
     /// Standing with a weapon raised.
     pub aim: Option<String>,
+    /// The same for each kind of weapon, by `GetWeaponAnimType` from 1 on. Of people only; empty when one is missing.
+    pub holds: Vec<String>,
     /// On a chair, and in a bed. Only people do that.
     pub sit: Option<String>,
     pub lie: Option<String>,
@@ -106,6 +108,7 @@ impl Game {
             idle: set.remove(&Move::Idle).or_else(|| idle_fallbacks(folder, body).into_iter().find(|p| self.exists(p))),
             walk: set.remove(&Move::Forward),
             run: set.remove(&Move::FastForward),
+            holds: if who.is_creature() { vec![] } else { HOLDS.iter().map(|h| format!("{folder}\\{h}aim.kf")).map(|p| self.exists(&p).then_some(p)).collect::<Option<_>>().unwrap_or_default() },
             aim: ["2hraim", "1hpaim", "h2haim"].iter().map(|n| format!("{folder}\\{n}.kf")).find(|p| self.exists(p)),
             sit: Some(format!("{folder}\\idleanims\\{}", crate::seat::SIT)).filter(|p| !who.is_creature() && self.exists(p)),
             lie: Some(format!("{folder}\\idleanims\\{}", crate::seat::LIE)).filter(|p| !who.is_creature() && self.exists(p)),

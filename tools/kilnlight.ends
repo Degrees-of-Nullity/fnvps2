@@ -9,6 +9,7 @@ why 2026-12-28: the state holds what is too little for the hour and the days, an
 why 2026-12-28: Story::show marks TOLD_LOAD when scheduling ON_LOAD (Fault 13, law 12.2); without TOLD_LOAD all 4 runs match before; all 4 runs reach the same end
 why 2026-12-29: twenty places on the body and STORY.DAT v18 (16.7 to 16.9, e42374e2): Kilnlight picks up and wears the kiln cap with the apron (44 -> 47 errands, digest 3a1c8e5a, 7 dead)
 why 2026-12-30: 5efbbec7 (1dd9c24d, law 37.4) added Fight::helped to the Debug string hashed by Signs::picture; 18 of 18 kilnlight files are byte-identical and all 4 runs still end 47 of 47 errands, digest 3a1c8e5a, 7 dead
+why 2027-01-02: each kind of weapon is held in its own way (law 55.31), so a hand, and what it holds, is elsewhere in the fight after errand 40; the ends are the same
 on Windows AMD64
 run own, behind, 25
 end 47 of 47 errands, digest 3a1c8e5a, 7 dead
@@ -402,25 +403,25 @@ end 47 of 47 errands, digest 3a1c8e5a, 7 dead
 71 39 6be6631ac44a5c1b5b9f0b789
 72 39 991d05415e4676943
 72 40 d1051a80
-73 40 6b2b0e8ca745cd9b733f6cf74
-74 40 44841ef473d012daa53035694
-75 40 563d05939422cf5ed34a90be5
-76 40 7328
-76 41 f5b1784d9911b5f5c391c
-77 41 582be189f6b0675d76efea6e6
-78 41 b28929de0dc87f37061511e98
-79 41 5a4ce216a9d0820
-79 42 e
-79 43 c
-79 44 66b2354c
-80 44 2f1e14624b10712106c310eca
-81 44 7aa986f5cdcaae6f0014ec077
-82 44 afc04f4d3f07b2d6c40c2023e
-83 44 32b3
-83 45 83123795b385646fea973
-84 46 63bd5bf26378accb132466ed9
-85 46 cbfe62a08f466257
-85 47 6
+73 40 6b2b0e8cae24f5d2b129822c8
+74 40 e94e200bdf85617f5cbb9075d
+75 40 0a0e05c67a0a3e07f83cf0bd2
+76 40 3a5a
+76 41 29df848ae518b94cce874
+77 41 418e3e5d5c349d4f4677df176
+78 41 e5c3f7817639d4c598c5d2646
+79 41 1eeab320f088bce
+79 42 9
+79 43 5
+79 44 a53a30f8
+80 44 acbbf6a54ea03074052cd1b94
+81 44 2337474c818beaa17854cbf02
+82 44 58bac1de9f073905e4782a29c
+83 44 28a0
+83 45 46421c550a0dd8d842b3e
+84 46 70e17d11d55306706d5ba2d73
+85 46 c28b08e36054f63d
+85 47 e
 run own, eyes, 29.97
 end 47 of 47 errands, digest 3a1c8e5a, 7 dead
 0 0 ad9321ca7a053d394ea8bc87d97ac3
@@ -538,25 +539,25 @@ end 47 of 47 errands, digest 3a1c8e5a, 7 dead
 74 39 82996289d39dbc8ad55e900ef62b87
 75 39 98b18de3e6d599a1a16
 75 40 0ab90cbe579
-76 40 bca6c167753dde0b38d249868d03b8
-77 40 a05b73c9db31822cc3e1b56ac909b4
-78 40 b582d1feb6b57094b1d1bfd31591b1
-79 40 0f508691a72ac66e239476e79adcd4
-80 40 e38c3ed809f1f55
-80 41 d20a84d62f91ab2
-81 41 7fe417f23fca035ebca730f1e9eec4
-82 41 e87348fa92d2a5f374afe1fd516a8c
-83 41 7cbcf1c34d71991eb964c83e628ea5
-84 41 9
-84 42 a
-84 43 e
-84 44 7aa388026fcbe37e1d10f3a7092
-85 44 f4717fb5c4fa81df0a5c616a6451f2
-86 44 40c2f3aaa18fc2f3a0c288bfd37436
-87 44 8c90e9a5f598d5fe0
-87 45 cbcb37c2884c8
-88 45 4d1f21589c20
-88 46 d4dc3951dd50c44057
-89 46 c3d00c1e70f29c7457928839966aeb
-90 46 a5
-90 47 9
+76 40 bca6c1678a5dee93f5a28505b09144
+77 40 43f5a2863462c56588fc8af00f6a47
+78 40 c5fb2ec714a123aa4efa5922505a9c
+79 40 47ae45fb556ade24f669e954309b7a
+80 40 60854612cfd04c9
+80 41 bdb8f018d2f485e
+81 41 0a91c28550417fc4d8a9df9e281130
+82 41 23be99120e79f4a4512403d0fb2b48
+83 41 10071efa585c2e3381ad84ca239399
+84 41 5
+84 42 4
+84 43 0
+84 44 abfb556181909985ab565a27914
+85 44 02a6bdf97790ffae2f4492cc208349
+86 44 c6170486bd8bfc9d407e76e6b7fe9b
+87 44 b86cf666c8a7f0da9
+87 45 f9fa98e47ce7c
+88 45 954dcb993b73
+88 46 aa7aba8c10f27c2629
+89 46 4f9dec42470af01176dd7f71a72b17
+90 46 16
+90 47 4

@@ -1,7 +1,8 @@
 //! Movement: laws 36.1 to 36.6.
 
-use kilnlight::rats::more::{NEST, OLD, PEGS, PEG_GUN, RAT_KIND, RATS, SLY};
+use kilnlight::rats::more::{NEST, OLD, PEGS, PEG_GUN, POKER, RAT_KIND, RATS, SLY};
 use kilnlight::tale;
+use playcheck::aimed::{event, Event};
 use playcheck::playing::{errands, gait_sizes, Files, Input, Playing, L1, R1, SQUARE, TRIANGLE};
 use playcheck::Aligned;
 use room::Collision;
@@ -70,8 +71,12 @@ fn replace_cast(orig: &[u8], room: &room::Room, bodies: &[(u16, Vec<u8>)]) -> Ve
     story::with_ways(cast, &ways)
 }
 fn set_with_gun() -> Set {
+    set_armed(PEG_GUN)
+}
+/// The rats are people, and each has this weapon and pegs for a gun.
+fn set_armed(weapon: u32) -> Set {
     let mut t = tale::make();
-    let [kind, gun, pegs] = [RAT_KIND, PEG_GUN, PEGS].map(|i| t.story.known_form(i).unwrap());
+    let [kind, gun, pegs] = [RAT_KIND, weapon, PEGS].map(|i| t.story.known_form(i).unwrap());
     let (first, _) = t.story.links([gun, 1, pegs, 60]);
     let rat = t.story.persons.iter_mut().find(|p| p.form == kind).unwrap();
     (rat.first_item, rat.items) = (first, 2);
@@ -301,6 +306,72 @@ fn armed_movement_keeps_aim_weapon() {
     }
     np.gait(Some(true));
     assert!(npc_checked > 10, "the armed rat never moved in a fight ({npc_checked})");
+}
+
+/// 55.31: a poker is held as what one hits with is held, by the player and by others. A body without a movement for that kind of weapon, as ours is
+/// for a gun, has the one for all. And from one to the other the hands go, they do not jump.
+#[test]
+fn each_kind_of_weapon_is_held_in_its_own_way() {
+    const AIM: u32 = 3;
+    const HOLD_BLOW: u32 = actor::HOLD + 1;
+    let _guard = SWITCH.lock().unwrap_or_else(|e| e.into_inner());
+    let far = |a: [f32; 16], b: [f32; 16]| (12..15).map(|i| (a[i] - b[i]).powi(2)).sum::<f32>().sqrt();
+    let s = set();
+    let (me, poker, gun) = (s.f(id::ME), s.f(POKER), s.f(PEG_GUN));
+    let mut p = s.armed_behind(PICTURE);
+    p.give(poker, 1);
+    let hand = p.find_bone(me, 2, 0);
+    let mut last = p.bone(me, hand).unwrap();
+    assert!(far(last, p.role_bone(me, AIM, hand).unwrap()) < 0.5, "a gun as everything");
+    for (item, role, other) in [(poker, HOLD_BLOW, AIM), (gun, AIM, HOLD_BLOW)] {
+        event(&mut p, Event::Wear, item);
+        let (mut jump, mut way) = (0.0f32, 0.0);
+        for _ in 0..90 {
+            p.step(Some(&Input::default()), PICTURE).unwrap();
+            let now = p.bone(me, hand).unwrap();
+            (jump, way, last) = (jump.max(far(now, last)), way + far(now, last), now);
+        }
+        assert!(far(last, p.role_bone(me, role, hand).unwrap()) < 0.5, "{item:x} is held as the movement {role} has it");
+        assert!(far(last, p.role_bone(me, other, hand).unwrap()) > 8.0, "{item:x} is not held as the movement {other} has it");
+        assert!(way > 8.0 && jump < way * 0.45, "the hand jumps {jump:.1} of {way:.1} units");
+    }
+    // And on the way, where only the upper half holds it: seen from the feet, on the ground and in the air.
+    for jumps in [false, true] {
+        for (item, role) in [(poker, HOLD_BLOW), (gun, AIM)] {
+            p.put([-100.0, -200.0, 0.0]);
+            let seen = |p: &Playing| { let (b, f) = (p.bone(me, hand).unwrap(), p.state().feet); [b[12] - f[0], b[13] - f[1], b[14] - f[2]] };
+            let (mut last, mut jump, mut way, mut walked) = ([0.0f32; 3], 0.0f32, 0.0f32, 0);
+            for i in 0..40 {
+                if i == 15 { event(&mut p, Event::Wear, item) }
+                let up = if jumps && i == 13 { 8 } else { 0 };
+                let walks = p.step(Some(&Input { walk: [0.0, 0.5], pressed: up, held: up, ..Default::default() }), PICTURE).unwrap().role;
+                let now = seen(&p);
+                if i >= 15 {
+                    let d = (0..3).map(|k| (now[k] - last[k]).powi(2)).sum::<f32>().sqrt();
+                    (jump, way, walked) = (jump.max(d), way + d, walked + u32::from(walks == 1 || walks == 2));
+                }
+                last = now;
+            }
+            assert!(walked > 15, "{walked} pictures on the way");
+            assert!(way > 8.0 && jump < way * 0.3, "to movement {role} on the way (in the air: {jumps}): the hand jumps {jump:.1} of {way:.1} units");
+        }
+    }
+    // Somebody who fights with it: while they stand and do not strike just now, and while they walk.
+    let armed = set_armed(POKER);
+    let mut p = armed.yard_play(true, false);
+    let rat = armed.f(RATS[0]);
+    p.enemies(rat);
+    let hand = p.find_bone(rat, 2, 0);
+    let (mut stands, mut walks) = (0, 0);
+    for _ in 0..600 {
+        p.set_value(16, 1e9);
+        p.step(Some(&Input::default()), PICTURE).unwrap();
+        let (role, aim) = (p.role(rat), p.aim_bone(rat, hand).unwrap());
+        if role != 3 && role != 1 && role != 2 { continue }
+        assert!(far(aim, p.role_bone(rat, HOLD_BLOW, hand).unwrap()) < 0.01, "what the others call aiming is the movement of the poker");
+        if role == 3 { stands += 1 } else { walks += 1 }
+    }
+    assert!(stands > 20 && walks > 5, "{stands} pictures standing ready, {walks} on the way");
 }
 
 /// Measure the largest slide of a grounded foot as a share of all its ways in the measured frames.
