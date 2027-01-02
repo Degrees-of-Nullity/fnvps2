@@ -16,7 +16,8 @@ ZIP_SHA256 = "5dcd53dfe118fa5b1433ae74c6b350937c88a01aa2aa4c4cc0f052fe4c63e21d"
 JAR = f"build/tools/apalache-{VERSION}/apalache-{VERSION}/lib/apalache.jar"
 RUNS = [("it holds at the start", "AnyAll", "Init", "Ind", 0, True), ("every step keeps it", "AnyAll", "IndInit", "Ind", 1, True), ("the laws follow from it", "AnyAll", "IndInit", "Wanted", 0, True),
         *((f"without: {rule}", f"Out{i}", "IndInit", "Ind", 1, False) for i, rule in enumerate(("a block waits for its pictures", "only what is whole is drawn", "the list waits for its shapes",
-                                                                                          "the last level stays", "a failed read gives its block back")))]
+                                                                                          "the last level stays", "a failed read gives its block back",
+                                                                                          "ahead waits for current", "ahead never evicts list")))]
 
 
 def tool():

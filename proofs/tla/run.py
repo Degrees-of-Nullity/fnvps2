@@ -40,8 +40,14 @@ def left_out(name):
     return {"Change": f'{{"{name}"}}', "VIEW": None}
 
 
-def store_without(rule):
-    return {"Change": f'{{"{rule}"}}', "SPECIFICATION": "Safe", "PROPERTIES": None} if rule != "old wishes are forgotten" else {"Change": f'{{"{rule}"}}'}
+def store_without(rule, extra=None):
+    base = dict(extra or {})
+    if rule not in ("old wishes are forgotten", "ahead gives way to current", "an unfinished table lets go", "aim lets go on turn or stop"):
+        base.update({"SPECIFICATION": "Safe", "PROPERTIES": None})
+    return {**base, "Change": f'{{"{rule}"}}'}
+
+
+PACE = {"Blocks": "{1, 2}", "Count": "5", "Span": "1", "Pictures": "1", "Pace": "TRUE", "SPECIFICATION": "SpecPace", "PROPERTIES": "S4"}
 
 
 SAVES = {"Saves": "TRUE", "Hits": "1"}
@@ -110,6 +116,12 @@ RUNS = [
     ("M-6", "store", store_without("a failed read gives its block back"), "S5", "a read that failed keeps its block"),
     ("M-7", "store", {**store_without("old wishes are forgotten"), "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "fine levels that nobody wants any more are never thrown away"),
     ("M-8", "store", {"Blocks": "{1, 2}", "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "no block to spare beside what is drawn"),
+    ("M-9", "store", PACE, None, "five places, two blocks, one picture, directional two-step Ahead, finishing hold, and aim-ahead hold"),
+    ("M-10", "store", store_without("ahead waits for current", PACE), "AheadAfterCurrent", "Ahead read starts while the current place still has wishes"),
+    ("M-11", "store", {**store_without("ahead gives way to current", PACE), "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "Ahead fine levels stay pinned and starve the current place"),
+    ("M-12", "store", store_without("ahead never evicts list", PACE), "S3", "Ahead evicts a shape of the drawn list"),
+    ("M-13", "store", {**store_without("an unfinished table lets go", PACE), "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "an unfinishable table leaves finishing stuck when walking on"),
+    ("M-14", "store", {**store_without("aim lets go on turn or stop", PACE), "INVARIANTS": "TypeOK", "PROPERTIES": "S4"}, "S4", "aim holds a neighbour forever after turning round or stopping"),
 
     ("L-1", "locked", {"Doors": "{d1, d2, d3}", "Scripts": "{}"}, None, "nobody is locked in for good: our doors, no scripts"),
     ("L-2", "locked", {}, None, "the same with scripts that only open"),
