@@ -24,6 +24,7 @@ The files on the disc are described in [`format`](../format). The parts of the c
 ## Single subjects
 
 - [map.md](map.md) and [outdoors.md](outdoors.md): the land outdoors, and how it comes from the disc while you walk
+- [models.md](models.md): model, lighting, texture, and character-skin choices for 0.1.2 (laws `1.15` to `1.19`, `55.29` to `55.40`, `57.26` to `57.28`)
 - [vu1.md](vu1.md) and [packing.md](packing.md): drawing triangles, and unpacking files
 - [opening.md](opening.md), [town.md](town.md) and [belongings.md](belongings.md): the story, the town, taking and trading
 - [fighters.md](fighters.md) and [hands.md](hands.md): how people fight, and the hands in first person
