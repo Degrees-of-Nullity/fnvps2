@@ -31,6 +31,7 @@ The files on the disc are described in [`format`](../format). The parts of the c
 - [spec-notes/ragdoll.md](spec-notes/ragdoll.md): how far the joints of a falling body may bend
 - [sound.md](sound.md), [saving.md](saving.md) and [interface.md](interface.md)
 - [weapon-parts.md](weapon-parts.md): rules, reckoning order, save fit, hand safety, and memory budget for up to three weapon parts
+- [challenges.md](challenges.md): rules, event buckets, combat notice throttle, deferred rewards, and save layout for challenges
 
 ## How it is checked
 
