@@ -227,7 +227,7 @@ fn steam_games(steam: &Path) -> Vec<PathBuf> {
 
 /// The folders in a `libraryfolders.vdf`: `"path" "D:\\Games"`, in old ones `"1" "D:\\Games"`.
 fn libraries_in(vdf: &str) -> Vec<PathBuf> {
-    let named = |k: &str| k.eq_ignore_ascii_case("path") || k.bytes().all(|b| b.is_ascii_digit());
+    let named = |k: &str| k.eq_ignore_ascii_case("path") || (!k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()));
     // The numbers of the games in a library look like the old form, but have no path.
     pairs(vdf).into_iter().filter(|(k, v)| named(k) && v.contains(['\\', '/'])).map(|(_, v)| PathBuf::from(v)).collect()
 }
@@ -235,9 +235,16 @@ fn libraries_in(vdf: &str) -> Vec<PathBuf> {
 /// Every key with a text in Valve's format, whatever block it is in.
 fn pairs(vdf: &str) -> Vec<(String, String)> {
     let (mut out, mut key) = (vec![], None);
-    let mut it = vdf.chars();
+    let mut it = vdf.chars().peekable();
     while let Some(c) = it.next() {
         match c {
+            '/' if it.peek() == Some(&'/') => {
+                for next in it.by_ref() {
+                    if next == '\n' {
+                        break;
+                    }
+                }
+            }
             '{' | '}' => key = None,
             '"' => {
                 let mut text = String::new();
@@ -310,6 +317,12 @@ mod tests {
         assert_eq!(libraries_in(new), [Path::new("C:\\Steam"), Path::new("D:\\Big \"Games\"")]);
         assert_eq!(libraries_in(r#""LibraryFolders" { "TimeNextStatsReport" "123" "1" "E:\\Steam" }"#), [Path::new("E:\\Steam")]);
         assert!(libraries_in("\"path\" \"").is_empty());
+    }
+
+    #[test]
+    fn steam_vdf_ignores_comments_and_empty_keys() {
+        let vdf = "// \"ignored\" \"Z:\\\\Fake\"\n\"libraryfolders\" { \"\" \"Y:\\\\EmptyKey\" \"0\" { \"path\" \"C:\\\\Steam\" } }";
+        assert_eq!(libraries_in(vdf), [Path::new("C:\\Steam")]);
     }
 
     #[test]
