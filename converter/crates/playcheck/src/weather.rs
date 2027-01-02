@@ -114,6 +114,24 @@ impl Default for WeatherDef {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WeatherBlendSnap {
+    pub sky_upper: [f32; 3],
+    pub sky_lower: [f32; 3],
+    pub horizon: [f32; 3],
+    pub fog: [f32; 3],
+    pub ambient: [f32; 3],
+    pub sunlight: [f32; 3],
+    pub fog_near: f32,
+    pub fog_far: f32,
+    pub fog_power: f32,
+    pub sun_glare: f32,
+    pub has_fog: u8,
+    pub valid: u8,
+    pub pad: [u8; 2],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct WeatherSave {
     pub current: u16,
     pub prev: u16,
@@ -123,6 +141,7 @@ pub struct WeatherSave {
     pub sampled_cell_y: i16,
     pub fade: f32,
     pub override_seconds: f32,
+    pub last_hour: f32,
     pub rng_lo: u32,
     pub rng_hi: u32,
     pub held: u8,
@@ -130,6 +149,7 @@ pub struct WeatherSave {
     pub has_sample: u8,
     pub pad: u8,
     pub last_hour_int: i32,
+    pub snap: WeatherBlendSnap,
 }
 
 #[repr(C)]
@@ -145,6 +165,7 @@ pub struct WeatherState {
     pub sampled_cell_y: i16,
     pub fade: f32,
     pub override_seconds: f32,
+    pub last_hour: f32,
     pub rng_lo: u32,
     pub rng_hi: u32,
     pub last_eligible_sig: u32,
@@ -153,6 +174,7 @@ pub struct WeatherState {
     pub has_sample: u8,
     pub has_hour: u8,
     pub last_hour_int: i32,
+    pub snap: WeatherBlendSnap,
 }
 
 #[repr(C)]
@@ -203,8 +225,9 @@ const _: () = {
     assert!(core::mem::size_of::<WeatherRegion>() == 16);
     assert!(core::mem::size_of::<WeatherClimate>() == 12);
     assert!(core::mem::size_of::<WeatherDef>() == 140);
-    assert!(core::mem::size_of::<WeatherSave>() == 36);
-    assert!(core::mem::size_of::<WeatherState>() == 44);
+    assert!(core::mem::size_of::<WeatherBlendSnap>() == 92);
+    assert!(core::mem::size_of::<WeatherSave>() == 132);
+    assert!(core::mem::size_of::<WeatherState>() == 140);
     assert!(core::mem::size_of::<WeatherSample>() == 104);
 };
 

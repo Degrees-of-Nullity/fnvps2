@@ -15,7 +15,8 @@ All records are flat, fixed-size plain data with `alignof <= 4` so layouts match
 | `WeatherEntry` | `Form weather; Form global; int32_t chance;` (8 B) | One `WLST`/`RDWT` list entry |
 | `WeatherClimate` | `Form form; uint8_t sunrise_begin; uint8_t sunrise_end; uint8_t sunset_begin; uint8_t sunset_end; uint8_t volatility; uint8_t entry_count; uint16_t entry_offset; uint16_t pad;` (12 B) | Worldspace climate (`CLMT`); times are 10-minute units (`value / 6.0` hours) |
 | `WeatherDef` | `Form form; uint8_t trans_delta; uint8_t sun_glare; uint8_t flags; uint8_t has_six_times; uint8_t pad[2]; float fog_day_near, fog_day_far, fog_night_near, fog_night_far, fog_day_power, fog_night_power; uint8_t sky_upper[6][3], sky_lower[6][3], horizon[6][3], fog[6][3], ambient[6][3], sunlight[6][3];` (140 B) | One `WTHR` record: fade byte, classification bits (`1` Pleasant, `2` Cloudy, `4` Rainy, `8` Snow), fog ranges/powers, and 6-time RGB colors |
-| `WeatherSave` | `Form current, prev, last_list_pick, sampled_region; int16_t sampled_cell_x, sampled_cell_y; float fade, override_seconds; uint32_t rng_lo, rng_hi; uint8_t held, script_active, has_sample, pad; int32_t last_hour_int;` (36 B) | Exact save/load snapshot inside the save file |
+| `WeatherBlendSnap` | `float sky_upper[3], sky_lower[3], horizon[3], fog[3], ambient[3], sunlight[3], fog_near, fog_far, fog_power, sun_glare; uint8_t has_fog, valid, pad[2];` (92 B) | Exact shown blended values captured when interrupting a mid-fade toward a third sky |
+| `WeatherSave` | `Form current, prev, last_list_pick, sampled_region; int16_t sampled_cell_x, sampled_cell_y; float fade, override_seconds, last_hour; uint32_t rng_lo, rng_hi; uint8_t held, script_active, has_sample, pad; int32_t last_hour_int; WeatherBlendSnap snap;` (132 B) | Exact save/load snapshot inside the save file (including any in-progress blended start) |
 
 ### Static table size budget (base game scale)
 
@@ -28,10 +29,10 @@ Based on the spec notes (~31 regions with weather blocks, ~98 weather records ac
 | `WeatherRegion` (31 regions) | 31 × 16 B | **496 B** |
 | `WeatherEntry` (~120 list entries) | 120 × 8 B | **960 B** |
 | `WeatherPoint` (~400 vertices) | 400 × 8 B | **3,200 B** |
-| `WeatherState` / `WeatherSave` | 1 instance | **44 B / 36 B** |
-| **Total main RAM overhead** | — | **~18.7 KiB** |
+| `WeatherState` / `WeatherSave` | 1 instance | **140 B / 132 B** |
+| **Total main RAM overhead** | — | **~18.8 KiB** |
 
-On the PlayStation 2's 32 MiB RAM, 18.7 KiB is negligible.
+On the PlayStation 2's 32 MiB RAM, 18.8 KiB is negligible.
 
 ## 2. How a fade fits inside 4 MiB of PS2 video memory
 
@@ -53,7 +54,9 @@ A naive double-buffered sky holding two full 32-bit skies at once would take `2 
 - **Cell-grid lookup (`64.1`):** exterior cell is `(floor(x / 4096), floor(y / 4096))`. Region polygon membership uses exact edge/vertex inclusion (`cross == 0` within segment bounds counts as **inside**) plus even-odd ray casting. Only cell crossings, start, travel/door/load, worldspace change, and coming outdoors re-sample the outline.
 - **Eligibility and RNG (`64.2`):** gated entries (`global != 0 && value != 0`) take priority over ungated entries. Weighted draw uses `splitmix64` seeded in state and saved; all-zero chances fall back to uniform.
 - **Fade timing (`64.3`):** target weather `trans_delta` sets duration `0.01 + 0.24 × trans_delta / 255` game hours (converted from `SetWeatherTransitionTimeOverride` real seconds at timescale 30 when active). Walking starts a fade (`fade = 0`); start, teleport, unheld doors/loads, and `ForceWeather` snap (`fade = 1, prev = 0`).
-- **Two orders during one fade (`64.3`):** `ForceWeather` cancels the fade and snaps to the new target. `SetWeather` keeps the currently targeted `current` as the new `prev` (unless already settled, in which case `current` moves to `prev`) and restarts `fade = 0` toward the new target so the sky never stalls between two states.
+- **Interrupting a fade (`64.3`, `64.5`):** `ForceWeather`, doors, and journeys may snap. Any smooth interruption (`SetWeather`, walking across a border, `ReleaseWeatherOverride`) never jumps:
+  - **Reversing back** (`A -> B`, then `A` again while unmixed): swap `prev` and `current` and flip `fade = 1 - fade` (0 extra bytes, zero jump).
+  - **Turning to a third sky** (`A -> B`, then `C` mid-fade): capture the exact currently shown blended values into `WeatherBlendSnap` (92 B, saved inside `WeatherSave`), set `current = C`, and reset `fade = 0`, blending linearly from the snapshot to `C`.
 - **Haze and light continuity (`64.5`):** unset fog ranges (`far <= near`) fall back to the opposite day/night range; if both are unset, fog is disabled (`has_fog = 0`). During a fade, haze color, fog near/far/power, sky colors, ambient/sunlight RGB, and sun glare linearly interpolate by `fade`. Walking never snaps haze or light from one frame to the next.
 - **Indoors (`64.1`, `64.4`):** sampled outdoor list stays unchanged indoors; `IsRaining`, `IsSnowing`, and wind speed return `0`.
 
@@ -74,6 +77,6 @@ A naive double-buffered sky holding two full 32-bit skies at once would take `2 
 | Overlapping overriding regions | Highest `priority`, then lowest `Form` | Marked `[hypothesis]` in `world.md` §6. |
 | Indoors `IsRaining` / `IsSnowing` / wind | Return `0` indoors | Matches observed indoor `GetWindSpeed = 0` and outdoor-only weather FX. |
 | 6-time `WTHR` midnight column | Ignored (night stays flat from `sunset_end` to `sunrise_begin`) | Matches observed night sky measurements in `world.md` §6. |
-| `SetWeather` during an active fade | Replaces target, moves old `current` to `prev`, resets `fade = 0` | Guarantees clean arrival at the newest order without staying stuck between two skies. |
+| `SetWeather` / border / release during an active fade | Reverse (`fade = 1 - fade`) when returning to `prev`; snapshot mixed values (`WeatherBlendSnap`, 92 B) for a third sky | Zero-jump continuity requested by owner review on #17. |
 | `ReleaseWeatherOverride` fade | Fades to `last_list_pick` using its `trans_delta` | Spec notes record instant end of hold (`o36b`) without measuring fade duration. |
 | Unlisted unheld script weather on load | Replaced by the list's roll | Matches `world.md` §6 `restore_saved` rule. |

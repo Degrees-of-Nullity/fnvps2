@@ -158,19 +158,74 @@ void snap_to(WeatherState &st, uint16_t target) {
     st.current = target;
     st.prev = 0;
     st.fade = 1.0f;
+    st.snap = WeatherBlendSnap{};
 }
 
-void start_fade(WeatherState &st, uint16_t target) {
+void start_fade(WeatherState &st, const WeatherWorld &w, uint16_t target) {
     if (!target) return;
-    if (target == st.current && st.prev == 0) return;
+    const bool fading = (st.prev != 0 || st.snap.valid != 0);
+    if (!fading && target == st.current) return;
+    if (fading && target == st.current) return;
+
+    if (!st.snap.valid && st.prev != 0 && target == st.prev) {
+        // Reversing back to outgoing weather: flip fade = 1 - fade.
+        const uint16_t old_cur = st.current;
+        st.current = target;
+        const float nf = clampf(1.0f - st.fade, 0.0f, 1.0f);
+        if (nf >= 1.0f) {
+            st.prev = 0;
+            st.fade = 1.0f;
+        } else {
+            st.prev = old_cur;
+            st.fade = nf;
+        }
+        return;
+    }
+
+    if (fading && st.fade > 0.0f && st.fade < 1.0f) {
+        // Third sky mid-fade: snapshot exact currently shown blended values.
+        const WeatherSample cur_shown = weather_eval(st, w, st.sampled_worldspace, st.last_hour, false);
+        WeatherBlendSnap snap{};
+        for (int i = 0; i < 3; ++i) {
+            snap.sky_upper[i] = cur_shown.sky_upper[i];
+            snap.sky_lower[i] = cur_shown.sky_lower[i];
+            snap.horizon[i] = cur_shown.horizon[i];
+            snap.fog[i] = cur_shown.fog[i];
+            snap.ambient[i] = cur_shown.ambient[i];
+            snap.sunlight[i] = cur_shown.sunlight[i];
+        }
+        snap.fog_near = cur_shown.fog_near;
+        snap.fog_far = cur_shown.fog_far;
+        snap.fog_power = cur_shown.fog_power;
+        snap.sun_glare = cur_shown.sun_glare;
+        snap.has_fog = cur_shown.has_fog;
+        snap.valid = cur_shown.valid;
+        st.snap = snap;
+        st.prev = st.current;
+        st.current = target;
+        st.fade = 0.0f;
+        return;
+    }
+
+    if (fading && st.fade == 0.0f) {
+        // Nothing of the interrupted target was shown yet: keep outgoing state and retarget.
+        st.current = target;
+        if (!st.snap.valid && st.current == st.prev) {
+            st.prev = 0;
+            st.fade = 1.0f;
+        }
+        return;
+    }
+
     st.prev = st.current ? st.current : target;
     st.current = target;
+    st.snap = WeatherBlendSnap{};
     st.fade = (st.prev == st.current) ? 1.0f : 0.0f;
     if (st.fade >= 1.0f) st.prev = 0;
 }
 
 void advance_fade(WeatherState &st, const WeatherWorld &w, float dt_hours) {
-    if (st.prev == 0 || !(dt_hours > 0.0f) || !isfinite(dt_hours)) return;
+    if ((st.prev == 0 && !st.snap.valid) || !(dt_hours > 0.0f) || !isfinite(dt_hours)) return;
     const WeatherDef *cur = find_weather(w, st.current);
     const uint8_t td = cur ? cur->trans_delta : uint8_t(255);
     const float dur = weather_transition_hours(td, st.override_seconds);
@@ -182,6 +237,7 @@ void advance_fade(WeatherState &st, const WeatherWorld &w, float dt_hours) {
     if (st.fade >= 1.0f || !isfinite(st.fade)) {
         st.fade = 1.0f;
         st.prev = 0;
+        st.snap = WeatherBlendSnap{};
     }
 }
 
@@ -337,7 +393,8 @@ void weather_init(WeatherState &st, const WeatherWorld &w, uint16_t worldspace, 
     st = WeatherState{};
     st.rng_lo = uint32_t(seed & 0xffffffffULL);
     st.rng_hi = uint32_t(seed >> 32);
-    st.last_hour_int = int32_t(floorf(wrap_hour(hour)));
+    st.last_hour = wrap_hour(hour);
+    st.last_hour_int = int32_t(floorf(st.last_hour));
     st.has_hour = 1;
     st.sampled_worldspace = worldspace;
     weather_cell_of(x, y, &st.sampled_cell_x, &st.sampled_cell_y);
@@ -359,6 +416,7 @@ void weather_init(WeatherState &st, const WeatherWorld &w, uint16_t worldspace, 
 }
 
 void weather_step(WeatherState &st, const WeatherWorld &w, uint16_t worldspace, float x, float y, float dt_game_hours, float hour, bool indoors) {
+    st.last_hour = wrap_hour(hour);
     advance_fade(st, w, dt_game_hours);
     if (indoors) return;
 
@@ -381,7 +439,7 @@ void weather_step(WeatherState &st, const WeatherWorld &w, uint16_t worldspace, 
     const uint32_t sig = eligible_signature(w, list, has_gated);
     const bool eligible_changed = (sig != st.last_eligible_sig);
 
-    const int32_t h_int = int32_t(floorf(wrap_hour(hour)));
+    const int32_t h_int = int32_t(floorf(st.last_hour));
     bool whole_hour_roll = false;
     if (!st.has_hour || h_int != st.last_hour_int) {
         st.last_hour_int = h_int;
@@ -398,13 +456,14 @@ void weather_step(WeatherState &st, const WeatherWorld &w, uint16_t worldspace, 
         st.last_list_pick = pick ? pick : w.default_weather;
         if (!st.held && st.last_list_pick != 0) {
             st.script_active = 0;
-            start_fade(st, st.last_list_pick);
+            start_fade(st, w, st.last_list_pick);
         }
     }
 }
 
 void weather_travel(WeatherState &st, const WeatherWorld &w, uint16_t worldspace, float x, float y, float hour, bool indoors, bool same_world_climate_only) {
-    st.last_hour_int = int32_t(floorf(wrap_hour(hour)));
+    st.last_hour = wrap_hour(hour);
+    st.last_hour_int = int32_t(floorf(st.last_hour));
     st.has_hour = 1;
     if (!same_world_climate_only) {
         st.sampled_worldspace = worldspace;
@@ -421,11 +480,11 @@ void weather_travel(WeatherState &st, const WeatherWorld &w, uint16_t worldspace
     }
 }
 
-void weather_set(WeatherState &st, const WeatherWorld &, uint16_t weather_form, bool override_flag) {
+void weather_set(WeatherState &st, const WeatherWorld &w, uint16_t weather_form, bool override_flag) {
     if (!weather_form) return;
     st.held = override_flag ? 1 : 0;
     st.script_active = 1;
-    start_fade(st, weather_form);
+    start_fade(st, w, weather_form);
 }
 
 void weather_force(WeatherState &st, const WeatherWorld &, uint16_t weather_form, bool override_flag) {
@@ -440,7 +499,7 @@ void weather_release_override(WeatherState &st, const WeatherWorld &w) {
     st.held = 0;
     st.script_active = 0;
     const uint16_t pick = st.last_list_pick ? st.last_list_pick : w.default_weather;
-    if (pick) start_fade(st, pick);
+    if (pick) start_fade(st, w, pick);
 }
 
 void weather_set_transition_override(WeatherState &st, float seconds) {
@@ -457,12 +516,14 @@ WeatherSave weather_save(const WeatherState &st) {
     sv.sampled_cell_y = st.sampled_cell_y;
     sv.fade = st.fade;
     sv.override_seconds = st.override_seconds;
+    sv.last_hour = st.last_hour;
     sv.rng_lo = st.rng_lo;
     sv.rng_hi = st.rng_hi;
     sv.held = st.held;
     sv.script_active = st.script_active;
     sv.has_sample = st.has_sample;
     sv.last_hour_int = st.last_hour_int;
+    sv.snap = st.snap;
     return sv;
 }
 
@@ -474,7 +535,8 @@ void weather_load(WeatherState &st, const WeatherWorld &w, const WeatherSave &sv
     st.sampled_worldspace = worldspace;
     weather_cell_of(x, y, &st.sampled_cell_x, &st.sampled_cell_y);
     st.has_sample = 1;
-    st.last_hour_int = int32_t(floorf(wrap_hour(hour)));
+    st.last_hour = wrap_hour(hour);
+    st.last_hour_int = int32_t(floorf(st.last_hour));
     st.has_hour = 1;
     st.sampled_region = indoors ? sv.sampled_region : weather_region_at(w, worldspace, x, y);
 
@@ -483,7 +545,7 @@ void weather_load(WeatherState &st, const WeatherWorld &w, const WeatherSave &sv
     st.last_list_pick = pick ? pick : w.default_weather;
 
     const float clamped_fade = isfinite(sv.fade) ? clampf(sv.fade, 0.0f, 1.0f) : 1.0f;
-    const bool valid_fade = (sv.prev != 0 && clamped_fade < 1.0f);
+    const bool valid_fade = ((sv.prev != 0 || sv.snap.valid != 0) && clamped_fade < 1.0f);
 
     if (sv.held != 0 && sv.current != 0) {
         st.held = 1;
@@ -491,6 +553,7 @@ void weather_load(WeatherState &st, const WeatherWorld &w, const WeatherSave &sv
         st.current = sv.current;
         st.prev = valid_fade ? sv.prev : 0;
         st.fade = valid_fade ? clamped_fade : 1.0f;
+        st.snap = (valid_fade && sv.snap.valid) ? sv.snap : WeatherBlendSnap{};
         return;
     }
     if (sv.current != 0 && list_contains(list, sv.current)) {
@@ -499,6 +562,7 @@ void weather_load(WeatherState &st, const WeatherWorld &w, const WeatherSave &sv
         st.current = sv.current;
         st.prev = valid_fade ? sv.prev : 0;
         st.fade = valid_fade ? clamped_fade : 1.0f;
+        st.snap = (valid_fade && sv.snap.valid) ? sv.snap : WeatherBlendSnap{};
         return;
     }
     snap_to(st, st.last_list_pick ? st.last_list_pick : w.default_weather);
@@ -516,10 +580,34 @@ WeatherSample weather_eval(const WeatherState &st, const WeatherWorld &w, uint16
     const float ss_e = c ? float(c->sunset_end) / 6.0f : 20.0f;
 
     const EvalOne ec = eval_single(*cur, hour, sr_b, sr_e, ss_b, ss_e);
-    const float pct = (st.prev == 0) ? 1.0f : clampf(st.fade, 0.0f, 1.0f);
-    const WeatherDef *prv = (st.prev != 0 && pct < 1.0f) ? find_weather(w, st.prev) : nullptr;
-    if (prv) {
-        const EvalOne ep = eval_single(*prv, hour, sr_b, sr_e, ss_b, ss_e);
+    const bool fading = (st.prev != 0 || st.snap.valid != 0);
+    const float pct = !fading ? 1.0f : clampf(st.fade, 0.0f, 1.0f);
+
+    bool has_ep = false;
+    EvalOne ep{};
+    if (fading && pct < 1.0f) {
+        if (st.snap.valid) {
+            for (int i = 0; i < 3; ++i) {
+                ep.sky_upper[i] = st.snap.sky_upper[i];
+                ep.sky_lower[i] = st.snap.sky_lower[i];
+                ep.horizon[i] = st.snap.horizon[i];
+                ep.fog[i] = st.snap.fog[i];
+                ep.ambient[i] = st.snap.ambient[i];
+                ep.sunlight[i] = st.snap.sunlight[i];
+            }
+            ep.fog_near = st.snap.fog_near;
+            ep.fog_far = st.snap.fog_far;
+            ep.fog_power = st.snap.fog_power;
+            ep.sun_glare = st.snap.sun_glare;
+            ep.has_fog = st.snap.has_fog;
+            has_ep = true;
+        } else if (const WeatherDef *prv = find_weather(w, st.prev)) {
+            ep = eval_single(*prv, hour, sr_b, sr_e, ss_b, ss_e);
+            has_ep = true;
+        }
+    }
+
+    if (has_ep) {
         for (int i = 0; i < 3; ++i) {
             out.sky_upper[i] = lerpf(ep.sky_upper[i], ec.sky_upper[i], pct);
             out.sky_lower[i] = lerpf(ep.sky_lower[i], ec.sky_lower[i], pct);
@@ -561,7 +649,7 @@ WeatherSample weather_eval(const WeatherState &st, const WeatherWorld &w, uint16
         out.has_fog = ec.has_fog;
     }
 
-    const bool settled = (st.prev == 0 && pct >= 1.0f);
+    const bool settled = (!fading && pct >= 1.0f);
     out.percent = pct;
     out.pleasant = (cur->flags & WEATHER_PLEASANT) ? pct : 0.0f;
     out.cloudy = (cur->flags & WEATHER_CLOUDY) ? pct : 0.0f;

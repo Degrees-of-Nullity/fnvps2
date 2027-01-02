@@ -239,6 +239,7 @@ RUNS = [
     ("WE-7", "weather", {"Change": '{"release noop unheld"}'}, "ReleaseNoOpUnheld", "releasing when not held disturbs the sky"),
     ("WE-8", "weather", {"Change": '{"set during fade resets"}'}, "SettledConsistent", "a second SetWeather during a fade clears prev with fade 0"),
     ("WE-9", "weather", {"Change": '{"force clears prev"}'}, "SettledConsistent", "ForceWeather snaps fade to 1 without clearing prev"),
+    ("WE-10", "weather", {"Change": '{"fade reversal and third-sky smooth"}'}, "NoMidFadeJump", "reversing or ordering a third sky mid-fade jumps"),
 ]
 
 DEEP = [

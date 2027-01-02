@@ -96,6 +96,23 @@ struct WeatherDef {
 };
 static_assert(sizeof(WeatherDef) == 140 && alignof(WeatherDef) <= 4);
 
+struct WeatherBlendSnap {
+    float sky_upper[3];
+    float sky_lower[3];
+    float horizon[3];
+    float fog[3];
+    float ambient[3];
+    float sunlight[3];
+    float fog_near;
+    float fog_far;
+    float fog_power;
+    float sun_glare;
+    uint8_t has_fog;
+    uint8_t valid;
+    uint8_t pad[2];
+};
+static_assert(sizeof(WeatherBlendSnap) == 92 && alignof(WeatherBlendSnap) <= 4);
+
 struct WeatherSave {
     uint16_t current;
     uint16_t prev;
@@ -105,6 +122,7 @@ struct WeatherSave {
     int16_t sampled_cell_y;
     float fade;
     float override_seconds;
+    float last_hour;
     uint32_t rng_lo;
     uint32_t rng_hi;
     uint8_t held;
@@ -112,8 +130,9 @@ struct WeatherSave {
     uint8_t has_sample;
     uint8_t pad;
     int32_t last_hour_int;
+    WeatherBlendSnap snap;
 };
-static_assert(sizeof(WeatherSave) == 36 && alignof(WeatherSave) <= 4);
+static_assert(sizeof(WeatherSave) == 132 && alignof(WeatherSave) <= 4);
 
 struct WeatherState {
     uint16_t current;
@@ -126,6 +145,7 @@ struct WeatherState {
     int16_t sampled_cell_y;
     float fade;
     float override_seconds;
+    float last_hour;
     uint32_t rng_lo;
     uint32_t rng_hi;
     uint32_t last_eligible_sig;
@@ -134,8 +154,9 @@ struct WeatherState {
     uint8_t has_sample;
     uint8_t has_hour;
     int32_t last_hour_int;
+    WeatherBlendSnap snap;
 };
-static_assert(sizeof(WeatherState) == 44 && alignof(WeatherState) <= 4);
+static_assert(sizeof(WeatherState) == 140 && alignof(WeatherState) <= 4);
 
 struct WeatherSample {
     float sky_upper[3];

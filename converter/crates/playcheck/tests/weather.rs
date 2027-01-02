@@ -288,9 +288,9 @@ fn weather_fade_timing_and_story_orders() {
     assert_eq!(st.current, 20);
     assert_eq!(st.prev, 10);
 
-    // Second SetWeather during active fade replaces target cleanly (old current 20 -> prev, fade resets to 0).
+    // Second SetWeather during active fade (at fade=0, nothing shown yet of w20) keeps prev=10 and replaces target with w30.
     ww::set(&mut st, &w, 30, true);
-    assert_eq!(st.prev, 20);
+    assert_eq!(st.prev, 10);
     assert_eq!(st.current, 30);
     assert!(approx(st.fade, 0.0, 1e-5));
     assert_eq!(st.held, 1);
@@ -412,6 +412,124 @@ fn weather_haze_fog_and_light_continuity() {
     ww::step(&mut st, &w, 1, CELL_SIZE + 10.0, 100.0, ww::transition_hours(120, 0.0) * 0.5, 12.0, false);
     let half = ww::eval(&st, &w, 1, 12.0, false);
     assert!(approx(half.sky_upper[0], 150.0, 1.0), "halfway between 200 and 100");
+}
+
+/// 64.3, 64.5: exhaustive check of every sequence of up to 4 events at 5 fade moments — no jump without ForceWeather or door.
+#[test]
+fn weather_no_jump_exhaustive_sequences() {
+    let mut w = sample_world();
+    // Give each weather distinct fog distances so jumps in color OR fog distance show up immediately.
+    w.weathers[0].fog_day_near = 100.0;
+    w.weathers[0].fog_day_far = 1000.0;
+    w.weathers[1].fog_day_near = 200.0;
+    w.weathers[1].fog_day_far = 600.0;
+    w.weathers[2].fog_day_near = 50.0;
+    w.weathers[2].fog_day_far = 300.0;
+
+    let sample_diff_ok = |a: &ww::WeatherSample, b: &ww::WeatherSample, max_step_rgb: f32, max_step_dist: f32| -> bool {
+        for i in 0..3 {
+            if (a.sky_upper[i] - b.sky_upper[i]).abs() > max_step_rgb
+                || (a.ambient[i] - b.ambient[i]).abs() > max_step_rgb
+                || (a.fog[i] - b.fog[i]).abs() > max_step_rgb
+                || (a.sunlight[i] - b.sunlight[i]).abs() > max_step_rgb
+            {
+                return false;
+            }
+        }
+        (a.fog_near - b.fog_near).abs() <= max_step_dist && (a.fog_far - b.fog_far).abs() <= max_step_dist
+    };
+
+    // Reversal exact check: A (200) -> B (100) at 40% shows 160; ordering A again flips fade to 0.6 -> STILL 160!
+    let mut rev = ww::init(&w, 1, 100.0, 100.0, 12.0, 1, false);
+    ww::set(&mut rev, &w, 20, false);
+    ww::step(&mut rev, &w, 1, 100.0, 100.0, ww::transition_hours(120, 0.0) * 0.4, 12.0, false);
+    let mid_ab = ww::eval(&rev, &w, 1, 12.0, false);
+    ww::set(&mut rev, &w, 10, false);
+    let mid_ba = ww::eval(&rev, &w, 1, 12.0, false);
+    assert!(approx(mid_ab.sky_upper[0], mid_ba.sky_upper[0], 1e-2), "reversal jumped: {} -> {}", mid_ab.sky_upper[0], mid_ba.sky_upper[0]);
+    assert!(approx(rev.fade, 0.6, 1e-3), "reversal must flip fade to 1 - 0.4 = 0.6, got {}", rev.fade);
+
+    // Third-sky exact check: A (200) -> B (100) at 40% shows 160; ordering C (40) snapshots 160 and starts at fade=0 -> STILL 160!
+    let mut third = ww::init(&w, 1, 100.0, 100.0, 12.0, 1, false);
+    ww::set(&mut third, &w, 20, false);
+    ww::step(&mut third, &w, 1, 100.0, 100.0, ww::transition_hours(120, 0.0) * 0.4, 12.0, false);
+    let before_c = ww::eval(&third, &w, 1, 12.0, false);
+    ww::set(&mut third, &w, 30, true);
+    let at_c = ww::eval(&third, &w, 1, 12.0, false);
+    assert!(approx(before_c.sky_upper[0], at_c.sky_upper[0], 1e-2), "third sky jumped: {} -> {}", before_c.sky_upper[0], at_c.sky_upper[0]);
+    assert!(approx(before_c.fog_far, at_c.fog_far, 1e-2), "third sky fog_far jumped: {} -> {}", before_c.fog_far, at_c.fog_far);
+    assert_eq!(third.snap.valid, 1);
+
+    // Exhaustive sequences of up to 4 events across 5 fade moments {0.0, 0.25, 0.5, 0.75, 1.0}.
+    // Events: 0=WalkOver, 1=WalkBack, 2=SetThird(30, true), 3=Release, 4=Save, 5=Load.
+    let moments = [0.0f32, 0.25, 0.5, 0.75, 1.0];
+    let mut checked = 0usize;
+    let fastest_dt = 0.002f32;
+    let max_rgb_jump = 255.0 * (fastest_dt / 0.01) + 0.5;
+    let max_dist_jump = 1000.0 * (fastest_dt / 0.01) + 1.0;
+
+    let mut stack: Vec<(ww::WeatherState, f32, f32, Option<(ww::WeatherSave, f32, f32)>, usize)> = Vec::new();
+    for &m in &moments {
+        let mut s = ww::init(&w, 1, 100.0, 100.0, 12.0, 7, false);
+        ww::step(&mut s, &w, 1, CELL_SIZE + 10.0, 100.0, 0.0, 12.0, false);
+        if m > 0.0 {
+            ww::step(&mut s, &w, 1, CELL_SIZE + 10.0, 100.0, ww::transition_hours(120, 0.0) * m, 12.0, false);
+        }
+        stack.push((s, CELL_SIZE + 10.0, 100.0, None, 0));
+    }
+
+    while let Some((st, x, y, saved, depth)) = stack.pop() {
+        let before = ww::eval(&st, &w, 1, 12.0, false);
+        for ev in 0..6 {
+            let mut next = st;
+            let mut nx = x;
+            let ny = y;
+            let mut nsaved = saved;
+            let mut skip_jump_check = false;
+            match ev {
+                0 => {
+                    nx = CELL_SIZE + 10.0;
+                    ww::step(&mut next, &w, 1, nx, ny, 0.0, 12.0, false);
+                }
+                1 => {
+                    nx = 100.0;
+                    ww::step(&mut next, &w, 1, nx, ny, 0.0, 12.0, false);
+                }
+                2 => ww::set(&mut next, &w, 30, true),
+                3 => ww::release_override(&mut next, &w),
+                4 => nsaved = Some((ww::save(&next), nx, ny)),
+                _ => {
+                    if let Some((sv, sx, sy)) = saved {
+                        next = ww::load(&w, &sv, 1, sx, sy, 12.0, false);
+                        nx = sx;
+                        skip_jump_check = true; // loading a different earlier moment jumps to that saved picture
+                    } else {
+                        continue;
+                    }
+                }
+            }
+            let after = ww::eval(&next, &w, 1, 12.0, false);
+            checked += 1;
+            if !skip_jump_check {
+                assert!(
+                    sample_diff_ok(&before, &after, 0.05, 0.1),
+                    "jump on event {ev} at depth {depth}: before={before:?}, after={after:?}, st={st:?}, next={next:?}"
+                );
+            }
+            // One small advance step must also move smoothly.
+            let mut stepped = next;
+            ww::step(&mut stepped, &w, 1, nx, ny, fastest_dt, 12.0, false);
+            let after_step = ww::eval(&stepped, &w, 1, 12.0, false);
+            assert!(
+                sample_diff_ok(&after, &after_step, max_rgb_jump, max_dist_jump),
+                "step jump after event {ev} at depth {depth}: after={after:?}, after_step={after_step:?}"
+            );
+            if depth + 1 < 4 {
+                stack.push((stepped, nx, ny, nsaved, depth + 1));
+            }
+        }
+    }
+    assert!(checked > 2_000, "checked={checked}");
 }
 
 /// 64.6: save/load round-trip (held across worlds, unheld listed vs unlisted, clamped fade) and exhaustive small-case DFS.
