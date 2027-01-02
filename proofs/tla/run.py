@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "weapon_parts": "WeaponParts.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "weapon_parts": "WeaponParts.tla", "challenges": "Challenges.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -240,6 +240,16 @@ RUNS = [
     ("WP-8", "weapon_parts", {"Change": '{"equip swaps hand"}'}, "OneInHand", "equipping a second weapon leaves the first in hand"),
     ("WP-9", "weapon_parts", {"Change": '{"mend keeps target mods"}'}, "Conservation", "mending overwrites the target's parts with the donor's"),
     ("WP-10", "weapon_parts", {"Change": '{"mend drops donor from hand"}'}, "HandInBag", "mending leaves the consumed donor weapon in hand"),
+
+    ("CH-1", "challenges", {}, None, "deferred challenge rewards (law 63.7): non-recurring and recurring across death, save, load"),
+    ("CH-2", "challenges", {"Change": '{"save keeps pending"}'}, "ExactReward", "saving drops unrun pending rewards and loading loses them"),
+    ("CH-3", "challenges", {"Change": '{"reward clears pending"}'}, "ExactReward", "running a reward leaves it queued and gives it twice"),
+    ("CH-4", "challenges", {"Change": '{"non-recurring stops"}'}, "NonRecurringOnce", "non-recurring challenge completes more than once"),
+    ("CH-5", "challenges", {"Change": '{"load restores given"}'}, "ExactReward", "loading keeps rewards given after the save"),
+    ("CH-6", "challenges", {"Change": '{"dead runs no reward"}'}, "AliveForReward", "reward script executes while the player is dead"),
+    ("CH-7", "challenges", {"Change": '{"finish queues reward"}'}, "ExactReward", "completing a challenge forgets to queue its reward"),
+    ("CH-8", "challenges", {"Change": '{"progress keeps completion notice"}'}, "CompletionTold", "progress notice overwrites a pending completion notice"),
+    ("CH-9", "challenges", {"Change": '{"stat27 cascade completes chain"}'}, "Stat27Exact", "stat-27 cascade stops after the first completion"),
 ]
 
 DEEP = [
