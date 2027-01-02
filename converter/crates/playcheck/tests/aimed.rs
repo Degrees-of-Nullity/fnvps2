@@ -3364,3 +3364,34 @@ fn mine_in_hand_says_why_and_where_an_old_one_lies() {
     assert_eq!(left.len(), 1, "the old mine was taken: {left:?}");
     assert!(left[0].1[6] == 2.0 && left[0].1[7] < 0.0 && left[0].1[0] == was[0] && left[0].1[1] == was[1], "the old mine moved: {left:?}");
 }
+
+/// 24.9: pressing L2 to scroll while a menu is open must not silence Hint 4 (VATS).
+#[test]
+fn scrolling_a_menu_with_l2_does_not_silence_the_vats_hint() {
+    let set = set_of(patient, &[], Some(quick()));
+    let mut p = armed(&set);
+    let rat = set.rats()[0];
+    ready(&set, &mut p, rat);
+    p.lock_option(Some(false));
+    p.hints_option(Some(true));
+    // Open the Pip-Boy (busy == true) and press L2 as when scrolling up.
+    p.open_page(playcheck::menus::Page::Book, 0);
+    p.step(Some(&Input { held: L2, pressed: L2, ..Default::default() }), PICTURE).unwrap();
+    p.open_page(playcheck::menus::Page::None, 0);
+    for _ in 0..400 {
+        if p.notes() == 0 {
+            break;
+        }
+        p.step(Some(&Input::default()), PICTURE).unwrap();
+    }
+    // Wait with enemy in sight and weapon drawn: Hint 4 (shown == 4) must appear after ~4 s.
+    let mut saw_vats_hint = false;
+    for _ in 0..200 {
+        p.step(Some(&Input::default()), PICTURE).unwrap();
+        if p.hints_state().1 == 4 {
+            saw_vats_hint = true;
+            break;
+        }
+    }
+    assert!(saw_vats_hint, "L2 pressed while a menu was open silenced Hint 4 (hints={:?})", p.hints_state());
+}

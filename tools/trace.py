@@ -42,16 +42,12 @@ NO_MODEL_RE = re.compile(r"^No model:\s*(.*)$", re.I)
 
 # Existing wishes allowed to say `none` in Design or Formal until their design/proof is written.
 # These sets may only get shorter; a new wish gets no grace, and a wish that is filled must be removed.
-DESIGN_GRACE = frozenset({
-    "REQ-08", "REQ-10", "REQ-11", "REQ-12", "REQ-13", "REQ-18",
-    "REQ-43", "REQ-44", "REQ-46", "REQ-58", "REQ-59", "REQ-66", "REQ-67", "REQ-95",
-})
+DESIGN_GRACE = frozenset({"REQ-43", "REQ-44", "REQ-46"})
 FORMAL_GRACE = frozenset({
-    "REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05", "REQ-07", "REQ-08", "REQ-09",
-    "REQ-13", "REQ-15", "REQ-20", "REQ-21", "REQ-22", "REQ-33", "REQ-34",
+    "REQ-01", "REQ-02", "REQ-03", "REQ-04",
+    "REQ-20", "REQ-21", "REQ-22", "REQ-33", "REQ-34",
     "REQ-40", "REQ-41", "REQ-42", "REQ-43", "REQ-44", "REQ-45", "REQ-46",
     "REQ-50", "REQ-51", "REQ-52", "REQ-53", "REQ-54", "REQ-55",
-    "REQ-58", "REQ-63", "REQ-66", "REQ-67", "REQ-95",
 })
 REPO_PATH_RE = re.compile(r"(?<![/\w.-])((?:converter/crates|runtime|tools|docs|format|proofs)/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)(?![\w.-])")
 BASE_FILE_RE = re.compile(r"(?<![/\w.-])([A-Za-z0-9_.-]+\.(?:rs|cpp|c|h|def|py|md|vsm|tla|errands))(?![\w.-])")

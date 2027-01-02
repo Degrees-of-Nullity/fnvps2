@@ -938,7 +938,7 @@ void play_step(Game &g, const Input &pad, float real) {
     g.menus.quiet = aiming_plays(g.aiming);
     const bool stands_still = menus_hold(g.menus);
     const bool froze = !was_still && stands_still;
-    if (pad.pressed & BUTTON_L2 && g.aims) g.hints.l2_pressed = true;
+    if (!busy && (pad.pressed & BUTTON_L2) && g.aims) g.hints.l2_pressed = true;
     // The lock takes the cross as it takes the stick (law 37.2): one way, the next enemy on that side; held up or down, along the body.
     Input held = in;
     if (key.fresh & BUTTON_RIGHT) held.push_x = held.look_x = 1.0f; // one picture, a whole push

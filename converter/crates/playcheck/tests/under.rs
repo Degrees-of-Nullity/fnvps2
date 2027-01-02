@@ -205,6 +205,26 @@ fn what_does_not_fit_is_asked_for_once() {
     assert_eq!((w.drawn(&p, potter), w.of(&p, potter)), (None, Some(0)));
 }
 
+/// 58.1, 58.3: a body that did not fit sits behind those that have not failed, and is dropped from spare slots once nobody needs it.
+#[test]
+fn a_body_that_did_not_fit_does_not_block_another() {
+    let set = set_with(1);
+    let under = Aligned::new(&set.under);
+    let (potter, twin) = (set.f(id::POTTER), set.f(TWIN));
+    let mut p = set.playing();
+    let mut w = Wardrobe::new(&under).unwrap();
+    w.dress(&p, 0);
+    p.hand(potter, set.f(CLOTHES[0].0), -1);
+    assert_eq!(pictures(&mut p, &mut w, EACH, 0), 1);
+    assert_eq!((w.of(&p, potter), w.drawn(&p, potter)), (Some(0), None));
+    // Now strip the twin with a different entry; it must precede the unfit entry so trimming from the back keeps it.
+    p.hand(twin, set.f(CLOTHES[1].0), -1);
+    assert_eq!(w.wants(&p), vec![1, 0], "unfit entry must sit after a new entry");
+    // Put the potter's coat back on: the unneeded unfit entry must not stay in spare cache slots.
+    p.hand(potter, set.f(CLOTHES[0].0), 1);
+    assert_eq!(w.wants(&p), vec![1], "unneeded unfit entry must not take a spare slot");
+}
+
 /// 58.3: seven stand there, and each of them lacks something else.
 #[test]
 fn of_more_than_six_the_farthest_stays_dressed() {

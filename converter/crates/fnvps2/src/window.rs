@@ -27,16 +27,18 @@ pub struct Heard {
 
 impl Heard {
     pub fn line(&mut self, line: &str) {
-        if let Some((n, of, what)) = step(line) {
-            let (what, more) = what.split_once(". ").unwrap_or((what, ""));
-            *self = Heard { step: n, of, what: what.into(), more: more.into(), far: self.far, ..Heard::default() };
-        } else if let Some((done, percent, left)) = counted(line) {
-            // Each list begins with a line that nothing is done yet.
-            if self.lists == 0 || percent < self.percent { self.lists += 1 }
-            (self.percent, self.more) = (percent, format!("{done}, {left}"));
-        } else if line.starts_with("Ready after ") {
-            (self.ready, self.far) = (true, 1000);
-            self.made = line.split_once(": ").and_then(|(_, r)| r.rsplit_once(" (shown as ")).map(|(path, _)| path.into());
+        if !self.ready {
+            if let Some((n, of, what)) = step(line) {
+                let (what, more) = what.split_once(". ").unwrap_or((what, ""));
+                *self = Heard { step: n, of, what: what.into(), more: more.into(), far: self.far, ..Heard::default() };
+            } else if let Some((done, percent, left)) = counted(line) {
+                // Each list begins with a line that nothing is done yet.
+                if self.lists == 0 || percent < self.percent { self.lists += 1 }
+                (self.percent, self.more) = (percent, format!("{done}, {left}"));
+            } else if line.starts_with("Ready after ") {
+                (self.ready, self.far) = (true, 1000);
+                self.made = line.split_once(": ").and_then(|(_, r)| r.rsplit_once(" (shown as ")).map(|(path, _)| path.into());
+            }
         }
         let of = |n: usize| SHARES.get(n).copied().unwrap_or_default();
         let before: u32 = SHARES.iter().take(self.step.saturating_sub(1)).map(|s| s.0).sum();
@@ -66,7 +68,8 @@ impl Heard {
 fn step(line: &str) -> Option<(usize, usize, &str)> {
     let (n, rest) = line.strip_prefix("Step ")?.split_once(" of ")?;
     let (of, what) = rest.split_once(": ")?;
-    Some((n.parse().ok()?, of.parse().ok()?, what.trim()))
+    let (n, of): (usize, usize) = (n.parse().ok()?, of.parse().ok()?);
+    (n >= 1 && n <= of && of <= SHARES.len()).then_some((n, of, what.trim()))
 }
 
 /// `  84 of 148 pieces of the land (56 %), about 15 min left`, or `  writing the image: 40 %, ...`: what is counted, the part of it, and the rest.
@@ -189,6 +192,20 @@ mod tests {
             best = h.far();
         }
         assert!(h.ready && h.far() == 1000 && h.made.as_deref() == Some("out\\opening.iso"));
+    }
+
+    /// 59.3: out-of-range Step lines do not jump the bar to 100%, and lines after Ready do not clear completion.
+    #[test]
+    fn out_of_range_step_line_does_not_jump_progress_to_full() {
+        let mut h = hear(&["Step 1 of 8: the story"]);
+        let at_step_1 = h.far();
+        h.line("Step 9 of 8: nonsense");
+        h.line("Step 0 of 8: nonsense");
+        assert!(h.far() < 1000 && !h.ready, "out-of-range step jumped progress: {h:?}");
+        assert_eq!(h.far(), at_step_1, "out-of-range step must leave progress unchanged");
+        h.line("Ready after 1 min: /out.iso (shown as 1 MB)");
+        h.line("Step 1 of 8: late");
+        assert!(h.ready && h.far() == 1000 && h.made.as_deref() == Some("/out.iso"), "late step cleared ready state: {h:?}");
     }
 
     /// 59.1: the window builds a command accepted by `fnvps2 opening` with the chosen game, output and thread limit.

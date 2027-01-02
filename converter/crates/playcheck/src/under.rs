@@ -14,6 +14,7 @@ extern "C" {
     fn under_ffi_turn(w: *mut c_void, p: *const c_void) -> c_int;
     fn under_ffi_drawn(w: *const c_void, p: *const c_void, who: Form) -> c_int;
     fn under_ffi_of(w: *const c_void, p: *const c_void, who: Form) -> c_int;
+    fn under_ffi_wants(w: *const c_void, p: *const c_void, out: *mut u16) -> u32;
     fn under_ffi_arrive(p: *mut c_void);
     fn under_ffi_give(p: *mut c_void, who: Form, item: Form, n: c_int);
 }
@@ -82,6 +83,14 @@ impl<'a> Wardrobe<'a> {
     pub fn of(&self, p: &Playing, who: Form) -> Option<usize> {
         // SAFETY: as above.
         usize::try_from(unsafe { under_ffi_of(self.raw, p.raw(), who) }).ok()
+    }
+    /// The entries currently requested by `under_wants`, in priority order.
+    #[must_use]
+    pub fn wants(&self, p: &Playing) -> Vec<u16> {
+        let mut out = [0u16; 6];
+        // SAFETY: both are there, and `out` holds UNDER_AT_ONCE (6) entries.
+        let n = unsafe { under_ffi_wants(self.raw, p.raw(), out.as_mut_ptr()) } as usize;
+        out[..n].to_vec()
     }
 }
 impl Drop for Wardrobe<'_> {

@@ -253,6 +253,8 @@ extern "C" {
     fn playing_bone_low(p: *const Raw, who: Form, bone: c_int, out: *mut f32) -> c_int;
     fn playing_room_load(p: *mut Raw, room: c_int, at: *const f32, yaw: f32);
     fn playing_kill_no_ground(p: *mut Raw, who: Form, dt: f32);
+    fn playing_step_no_ground(p: *mut Raw, who: Form, seen_last: c_int, dt: f32);
+    fn playing_corpse_slots(p: *const Raw, who: Form, out: *mut c_int);
     fn playing_shadows(p: *mut Raw, on: c_int);
     fn playing_shadows_read(p: *const Raw, max_out: c_int, at: *mut f32, radius: *mut f32, normal: *mut f32, alpha: *mut c_int) -> c_int;
     fn playing_shadows_probe_first(p: *mut Raw, lift_z: f32, sits: c_int, gone_mask: u32, bare: c_int, out_z: *mut f32, out_radius: *mut f32, out_alpha: *mut c_int) -> c_int;
@@ -1823,6 +1825,17 @@ impl<'a> Playing<'a> {
     /// Kills `who` and steps `people_step` with `g.room == nullptr` (unloaded ground fallback).
     pub fn kill_no_ground(&mut self, who: Form, dt: f32) {
         unsafe { playing_kill_no_ground(self.raw, who, dt) }
+    }
+    /// Steps `people_step` with `g.room == null` after setting `seen_last` on `who`'s corpse.
+    pub fn step_no_ground(&mut self, who: Form, seen_last: bool, dt: f32) {
+        unsafe { playing_step_no_ground(self.raw, who, i32::from(seen_last), dt) }
+    }
+    /// Returns `(state, data_slot, rest_slot, rest_used_count, data_used_count)`.
+    #[must_use]
+    pub fn corpse_slots(&self, who: Form) -> (i32, i32, i32, i32, i32) {
+        let mut out = [0i32; 5];
+        unsafe { playing_corpse_slots(self.raw, who, out.as_mut_ptr()) };
+        (out[0], out[1], out[2], out[3], out[4])
     }
     /// Toggles the single visual soft-shadow switch (`laws 31.1-31.3`).
     pub fn set_shadows(&mut self, on: bool) {

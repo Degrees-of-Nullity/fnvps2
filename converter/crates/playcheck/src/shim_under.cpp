@@ -71,6 +71,9 @@ int under_ffi_of(const void *wardrobe, const Playing *p, Form who) {
     const uint16_t e = play::under_of(p->game, static_cast<const Wardrobe *>(wardrobe)->under, who);
     return e == NO_UNDER ? -1 : int(e);
 }
+uint32_t under_ffi_wants(const void *wardrobe, const Playing *p, uint16_t *out) {
+    return play::under_wants(p->game, static_cast<const Wardrobe *>(wardrobe)->under, out);
+}
 // Somebody comes by a thing (`n` > 0) or loses it, as a menu gives and takes.
 // The place that somebody travels to is entered, and no picture of it was made yet.
 void under_ffi_arrive(Playing *p) {

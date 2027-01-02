@@ -103,6 +103,15 @@ pub fn with_a_drug() -> Full {
         (i.first_dose, i.doses) = (i.first_dose + 1, i.doses - 1);
     })
 }
+/// The brandy heals nothing and carries only a long addiction-counting dose (`DOSE_COUNTS`).
+pub fn with_a_counting_drug() -> Full {
+    made(0, |s, items| {
+        let dose = s.doses.len() as u16;
+        s.doses.push(Dose { amount: 1, seconds: 3600, value: 0, how: DOSE_COUNTS | DOSE_FIXED, ..Default::default() });
+        let i = s.items.iter_mut().find(|i| i.form == items[6]).unwrap();
+        (i.first_dose, i.doses) = (dose, 1);
+    })
+}
 /// Who knows more gets more out of the bread (a cook), the brandy (a doctor) and the honey (both).
 pub fn with_skilled_aids() -> Full {
     made(0, |s, items| (5..8).for_each(|n| s.items.iter_mut().find(|i| i.form == items[n]).unwrap().aid = n as u8 - 4))

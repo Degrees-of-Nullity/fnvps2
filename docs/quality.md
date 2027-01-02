@@ -102,7 +102,7 @@ The engine's own C++, built for the PC. Inputs that once found something are kep
 Besides, in Rust (`fuzz/rust`, libFuzzer through `libfuzzer-sys`, needs only cargo): `packs` (what the packer packs comes back), `waves` (the reader of recordings), `sounds`. `cargo-fuzz` does not run on Windows, so `fuzz/run.py` gives the compiler what it would give.
 
 ## What the console's 32 bits break: ESBMC
-`proofs/esbmc`: *whatever a file holds, up to a size: once its check has accepted it, nothing that the engine takes from it lies outside.* Six questions: land, packed, speech, sounds, ways, acts. Each is asked again with a wrong law at its end, to show that some file is accepted at all.
+`proofs/esbmc`: *whatever a file holds, up to a size: once its check has accepted it, nothing that the engine takes from it lies outside.* Eight questions: land, packed, speech, sounds, ways, acts, under, aim. Each is asked again with a wrong law at its end, to show that some file is accepted at all.
 A new `*_check` gets its question here when it is written. If there is no answer in five minutes, take fewer bytes or leave it, and say so in `run.py`: so it went with the letters.
 
 ## Conditions that the tests show

@@ -167,3 +167,13 @@ Without any kept file, on 31 December (no `--jobs`, an empty cache, looked at ev
 ## The same disc from the same game
 
 `fnvps2 opening` calls `open_base` (`converter/crates/gamedata/src/open.rs`), so it reads only the archives of the base game and ignores add-ons. With them, 15 pieces of the land came out different, because one picture is in a later archive too. Two PCs with the same copy of the game make the same image, byte for byte.
+
+## The window that makes the disc
+Players without a command line run the disc builder through a thin Win32 interface (`converter/crates/fnvps2/src/window_shown.rs`) that spawns this same binary with `fnvps2 opening` as a child process, so discs built from the window match command-line builds byte for byte. On Windows, `window_shown.rs` keeps the child inside a Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` so stopping or closing the window terminates worker threads cleanly.
+
+All non-GUI rules live in platform-independent modules tested on both Linux and Windows:
+
+- `window.rs`: `command` builds the `opening --game ... [--threads N] <out>` invocation. `Heard` parses child stdout lines against the eight `SHARES` weights (`[(3, 1), (3, 1), (452, 1), (147, 1), (358, 2), (25, 1), (6, 1), (6, 1)]`, summing to 1,000 thousandths). `step` rejects out-of-range indices (`1 <= n <= of <= SHARES.len()`), `counted` bounds percentages to `<= 100`, lines after `Ready after ` no longer change progress, and `far` never decreases.
+- `pc.rs`: `Pace` (`Gently`, `Fast`, `Threads(n)`) maps to `--threads` (`None` when using all cores). `Pc::now` and `Pc::warnings` check battery status and memory borders (`NEEDS = 6 GiB`, `ENOUGH = 5 GiB`), and `Busy::since` computes processor busy percent.
+- `find.rs`, `output.rs`, `cache.rs`: game discovery (`installed`, `check`), keeping outputs outside the game folder (`outside_game`), checking free space and atomic writes (`prepare`, `room_for`, `write_planned`), and locking/reusing cached parts (`place`, `hold`, `Cache::open`) so stopping with one pace and resuming with another reuses the same cache.
+
