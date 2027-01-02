@@ -25,7 +25,7 @@ SKIP_PARTS = {"target", "build", "__pycache__", ".git", "third_party"}
 PROGRAM_EXT = (".py", ".errands", ".tla")
 
 SUMMARY_ROW = re.compile(r"^\|\s*(\d+(?:\.\d+)?)\s*\|\s*(.*?)\s*(?<!\\)\|\s*(.*?)\s*\|$")
-REQ_ROW = re.compile(r"^\|\s*(REQ-\d+)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|$")
+REQ_ROW = re.compile(r"\|\s*(REQ-\w+)")
 SECTION_HEAD = re.compile(r"^##\s+(\d+)\.\s")
 BODY_HEAD = re.compile(r"^\*\*((?:[Ll]aws?\s+)?\d+(?:\.\d+)?(?:\s*(?:to|,|and)\s*\d+(?:\.\d+)?)*)\b([^*]*)\*\*(.*)$")
 LAW_REF = re.compile(r"\b[Ll]aws?\s+(\d+(?:\.\d+)?(?!,\d{3}\b)(?:(?:\s+to\s+|\s+and\s+|,\s+(?:and\s+)?)\d+(?:\.\d+)?(?!,\d{3}\b))*)")
@@ -239,8 +239,12 @@ def parse_requirements(text):
     reqs, bad, section = {}, [], ""
     for lineno, line in enumerate(text.splitlines(), 1):
         if line.startswith("## "): section = line[3:].strip()
-        if m := REQ_ROW.match(line):
-            rid, title, since, status, accepted_raw, laws_raw, design_raw, formal_raw, ev_raw = (m[i].strip() for i in range(1, 10))
+        if m := REQ_ROW.match(line.strip()):
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip())[1:-1]]
+            if len(cells) != 9:  # whoever adds a wish in an older form has to hear of it
+                bad.append(f"docs/requirements.md line {lineno}: {m[1]} has {len(cells)} columns in place of 9, so nobody would ask for it")
+                continue
+            rid, title, since, status, accepted_raw, laws_raw, design_raw, formal_raw, ev_raw = cells
             if rid in reqs:
                 bad.append(f"docs/requirements.md line {lineno}: duplicate requirement {rid}")
                 continue
