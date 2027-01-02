@@ -387,6 +387,44 @@ static bool can_play_number(const CaravanGame &g, const CaravanCard &card, uint8
     return dir == CARAVAN_DIR_UP ? card.rank > last_rank : card.rank < last_rank;
 }
 
+static bool can_play_face(const CaravanGame &g, const CaravanCard &card, uint8_t side, uint8_t track_idx, uint8_t slot_idx) {
+    if (g.phase != CARAVAN_PHASE_WAR || side > 1u || track_idx >= CARAVAN_TRACKS) return false;
+    const CaravanTrack &track = g.table.tracks[side][track_idx];
+    if (track.count == 0u || slot_idx >= track.count) return false;
+    if (card.rank == CARAVAN_RANK_JACK) return true;
+    const CaravanSlot &slot = track.slots[slot_idx];
+    if (slot.mod_count >= CARAVAN_MAX_MODS) return false;
+    if (card.rank == CARAVAN_RANK_QUEEN) return slot_idx + 1u == track.count;
+    return card.rank == CARAVAN_RANK_KING || card.rank == CARAVAN_RANK_JOKER;
+}
+
+static void remove_slot(CaravanTrack &track, uint8_t slot_idx) {
+    for (uint8_t i = slot_idx; i + 1u < track.count; ++i) track.slots[i] = track.slots[i + 1u];
+    track.slots[--track.count] = {};
+}
+
+static void apply_joker(CaravanTable &table, uint8_t target_side, uint8_t target_track, uint8_t target_slot, const CaravanCard &target_base) {
+    const bool by_suit = target_base.rank == CARAVAN_RANK_ACE;
+    for (uint8_t si = 0; si < 2u; ++si) {
+        for (uint8_t ti = 0; ti < CARAVAN_TRACKS; ++ti) {
+            CaravanTrack &tr = table.tracks[si][ti];
+            const uint8_t old_count = tr.count;
+            uint8_t w = 0u;
+            for (uint8_t k = 0; k < old_count; ++k) {
+                const bool is_target = si == target_side && ti == target_track && k == target_slot;
+                const CaravanCard &b = tr.slots[k].base;
+                const bool hit = by_suit ? (b.suit == target_base.suit) : (b.rank == target_base.rank);
+                if (is_target || !hit) {
+                    if (w != k) tr.slots[w] = tr.slots[k];
+                    ++w;
+                }
+            }
+            for (uint8_t k = w; k < old_count; ++k) tr.slots[k] = {};
+            tr.count = w;
+        }
+    }
+}
+
 bool caravan_can_move(const CaravanGame &g, const CaravanMove &m) {
     if (g.phase == CARAVAN_PHASE_OVER || g.turn > 1u) return false;
     const uint8_t me = g.turn;
@@ -401,6 +439,7 @@ bool caravan_can_move(const CaravanGame &g, const CaravanMove &m) {
     if (m.hand_index >= s.hand_count || m.target_side > 1u || m.target_track >= CARAVAN_TRACKS) return false;
     const CaravanCard &card = s.hand[m.hand_index];
     if (caravan_card_is_number(card)) return can_play_number(g, card, m.target_side, m.target_track);
+    if (caravan_card_is_face(card)) return can_play_face(g, card, m.target_side, m.target_track, m.target_slot);
     return false;
 }
 
@@ -412,17 +451,31 @@ bool caravan_apply(CaravanGame &g, const CaravanMove &m) {
         remove_hand_card(s, m.hand_index);
         draw_one(s);
     } else if (m.kind == CARAVAN_MOVE_DISCARD_TRACK) {
-        g.table.tracks[me][m.target_track].count = 0u;
+        g.table.tracks[me][m.target_track] = {};
     } else {
         const CaravanCard card = s.hand[m.hand_index];
         remove_hand_card(s, m.hand_index);
         CaravanTrack &track = g.table.tracks[m.target_side][m.target_track];
-        CaravanSlot &slot = track.slots[track.count++];
-        slot = {};
-        slot.base = card;
-        if (!s.opening_done) {
-            if (side_tracks_filled(g.table, me)) s.opening_done = 1u;
+        if (caravan_card_is_number(card)) {
+            CaravanSlot &slot = track.slots[track.count++];
+            slot = {};
+            slot.base = card;
+            if (!s.opening_done) {
+                if (side_tracks_filled(g.table, me)) s.opening_done = 1u;
+            } else {
+                draw_one(s);
+            }
         } else {
+            if (card.rank == CARAVAN_RANK_JACK) {
+                remove_slot(track, m.target_slot);
+            } else {
+                CaravanSlot &slot = track.slots[m.target_slot];
+                slot.mods[slot.mod_count++] = card;
+                if (card.rank == CARAVAN_RANK_JOKER) {
+                    const CaravanCard target_base = slot.base;
+                    apply_joker(g.table, m.target_side, m.target_track, m.target_slot, target_base);
+                }
+            }
             draw_one(s);
         }
     }
