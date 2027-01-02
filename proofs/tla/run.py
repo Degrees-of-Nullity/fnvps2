@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "wider_pursuit": "WiderPursuit.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -222,6 +222,14 @@ RUNS = [
     ("R-8", "rest", rest_without("it counts hours"), "AsLong", "it waits for a time of day, and a script sets the clock back"),
     ("R-9", "rest", rest_without("asked at every hour"), "NoEnemy", "asleep though an enemy has come"),
     ("R-10", "rest", rest_without("an hour is whole"), "Effect", "stopped or saved in the middle of an hour"),
+
+    ("DP-1", "wider_pursuit", {}, None, "combat door pursuit (laws 66.5 to 66.8): two rooms, two actors, one lockable door"),
+    ("DP-2", "wider_pursuit", {"Bug": '"remove from origin"'}, "ExactlyOneRoom", "crossing leaves actor in both rooms"),
+    ("DP-3", "wider_pursuit", {"Bug": '"place in dest"'}, "ExactlyOneRoom", "crossing leaves actor in zero rooms"),
+    ("DP-4", "wider_pursuit", {"Bug": '"check alive"'}, "DeadNeverCrosses", "dead pursuer crosses through door"),
+    ("DP-5", "wider_pursuit", {"Bug": '"check locked"'}, "LockedBlocksPursuit", "pursuer crosses through locked door"),
+    ("DP-6", "wider_pursuit", {"Bug": '"check player in dest"'}, "PlayerLeftCancels", "pursuer crosses after player returned"),
+    ("DP-7", "wider_pursuit", {"Bug": '"distinct arrival slot"'}, "NoStacking", "two pursuers stack on the same arrival slot"),
 
     ("H-1", "wait", {"Timely": "FALSE"}, "FlipInBlank", "without: from the interrupt to the flip takes less than the blank"),
     ("H-2", "wait", {"Drained": "FALSE"}, "NoOverlap", "as it was, without: the GIF's FIFO is empty before the first frame of a room"),

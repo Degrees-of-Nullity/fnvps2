@@ -220,3 +220,4 @@ law 66.7 72992e | Cuộc đuổi đang chờ bị hủy mà không dời nhân v
 lacks 66.7 9027aa | chưa làm: đang chờ mã nguồn và phép thử `wider_pursuit`
 law 66.8 260e2e | Mọi nhân vật luôn thuộc **đúng một** phòng ở mọi bước (không bao giờ ở hai phòng và không bao giờ không ở phòng nào), và `PursuitSnapshot` giữ nguyên phòng người chơi, đồng hồ, trạng thái khóa cửa, phòng/trạng thái/thời gian hồi của nhân vật và danh sách đuổi đang chờ qua lưu/nạp với tổng số nhân vật được bảo toàn
 lacks 66.8 9027aa | chưa làm: đang chờ mã nguồn và phép thử `wider_pursuit`
+words REQ-129 e78311 | Chưa có: mã nguồn và phép thử.
