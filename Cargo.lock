@@ -20,7 +20,7 @@ checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
 name = "actor"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "corecheck",
  "gamedata",
@@ -60,7 +60,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "bank"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gamedata",
  "rayon",
@@ -149,7 +149,7 @@ dependencies = [
 
 [[package]]
 name = "convert"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gamedata",
  "playcheck",
@@ -166,7 +166,7 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "corecheck"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cc",
  "film",
@@ -319,7 +319,7 @@ dependencies = [
 
 [[package]]
 name = "film"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "infinitier_bik_decoder",
 ]
@@ -589,7 +589,7 @@ dependencies = [
 
 [[package]]
 name = "fnvps2"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "actor",
  "bank",
@@ -621,7 +621,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "gamedata"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bitflags",
  "fnv-actor",
@@ -692,7 +692,7 @@ checksum = "735eaa21a6a5ffb2e84362faaeb90c05ba8e19797ca30428478cb6ea3a4921bc"
 
 [[package]]
 name = "headnet"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "actor",
  "gamedata",
@@ -748,7 +748,7 @@ dependencies = [
 
 [[package]]
 name = "iso"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "itoa"
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "kilnlight"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "actor",
  "iso",
@@ -974,7 +974,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "outdoors"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "convert",
  "corecheck",
@@ -997,7 +997,7 @@ dependencies = [
 
 [[package]]
 name = "pack"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rayon",
 ]
@@ -1032,7 +1032,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "playcheck"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "actor",
  "cc",
@@ -1244,7 +1244,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "room"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "meshopt",
  "num-traits",
@@ -1253,7 +1253,7 @@ dependencies = [
 
 [[package]]
 name = "roomtool"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ab_glyph",
  "iso",
@@ -1351,7 +1351,7 @@ dependencies = [
 
 [[package]]
 name = "shapesfile"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cc",
  "convert",
@@ -1398,7 +1398,7 @@ checksum = "b6aa7f1a21ff270100763253ce249fb77ec7838eb9cf1607f9ce5c900478484e"
 
 [[package]]
 name = "speech"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gamedata",
  "lewton",
@@ -1409,11 +1409,11 @@ dependencies = [
 
 [[package]]
 name = "story"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "storycheck"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cc",
  "story",
@@ -1421,7 +1421,7 @@ dependencies = [
 
 [[package]]
 name = "storytool"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gamedata",
  "serde_json",
@@ -1431,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "survey"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gamedata",
  "rayon",
@@ -1644,7 +1644,7 @@ dependencies = [
 
 [[package]]
 name = "ways"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "winapi-util"

@@ -42,6 +42,7 @@ What stands from 64 to 103 is there to be shown before a save is chosen; loading
 | Version | Release |
 |---|---|
 | 10 | 0.1.0 |
+| 10 | 0.1.1 |
 
 Two numbers of the state hold what is too little for the hour and the days as floats (`State::hour_low`, `days_low`). In saves from trial discs before the release they are 0, which is a good value for them, so the version
 stayed 10 and those saves go on.
