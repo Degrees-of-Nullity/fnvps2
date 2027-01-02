@@ -429,7 +429,8 @@ bool menus_up_shown(const story::Story &s, story::Form aid, bool fights) {
     if (!aid) return false;
     if (s.heals(aid) > 0) return menus_wounded(s);
     if (s.mends(aid, false) > 0) return limb_below(s, 75);
+    const auto *doses = menu::rows_of<story::Dose>(s, story::DOSES);
     for (int i = 0; i < s.state->workings; ++i)
-        if (s.state->working[i].item == aid) return false;
+        if (s.state->working[i].item == aid && !(doses[s.state->working[i].dose].how & story::DOSE_COUNTS)) return false;
     return fights;
 }

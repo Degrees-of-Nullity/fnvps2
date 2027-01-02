@@ -9,7 +9,7 @@ mod talking;
 mod title;
 mod truth;
 
-use content::{crowded, full, with_a_drug, with_a_task, with_skilled_aids, with_a_use_for_bread, with_splints, with_weapons, Full};
+use content::{crowded, full, with_a_counting_drug, with_a_drug, with_a_task, with_skilled_aids, with_a_use_for_bread, with_splints, with_weapons, Full};
 use playcheck::menus::{button::*, Aim, AimPart, Game, Hud, Mark, Of, Page, Quad, Quads, MOST_QUADS, PAGES, PLAIN};
 use playcheck::Aligned;
 use story::small::id;
@@ -2022,6 +2022,21 @@ fn health_that_is_full_goes_away() {
     assert!(hurt.len() < 26 && hurt[0] == 0x80, "{hurt:?}");
     g.wait(20.0);
     assert_eq!(ticks(&g), hurt, "who is hurt sees it always");
+}
+
+/// 24.17: a DOSE_COUNTS addiction-tracking entry does not hide the Up quick-aid sign once the drug's active effect is over.
+#[test]
+fn up_sign_returns_after_chem_ends_even_while_addiction_clock_ticks() {
+    let other = with_a_counting_drug();
+    let (file, (letters, bytes)) = (Aligned::new(&other.bytes), font());
+    let mut h = start(&file, &other);
+    let drug = other.items[6];
+    h.give(other.me, drug, 2);
+    h.quick().aid = drug;
+    assert!(h.use_item(drug));
+    let q = h.draw(&letters, &Hud { fights: true, ..Default::default() });
+    within(&q, &bytes, "quick key after chem");
+    assert!(!q.picture.is_null(), "DOSE_COUNTS entry must not hide the Up sign during fights");
 }
 
 /// 9.21: the sign of a quick key is there when the key would help, and only then.
