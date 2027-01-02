@@ -1,4 +1,4 @@
-//! Isolated test binary for #216 (B4 falls) so toggling global `RAGDOLL_STRENGTH_ON` /
+//! Isolated test binary for B4 falls so toggling global `RAGDOLL_STRENGTH_ON` /
 //! `RAGDOLL_B4_ON` never races with parallel tests inside `ragdoll.rs` or `ragdoll_b3.rs`.
 use corecheck as _;
 use room::{Collision, Room};
@@ -122,14 +122,14 @@ fn dist(a: V3, b: V3) -> f32 {
 
 static B4_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-/// #216 (B4): topples over feet (lean >= 30 deg), never folds in two (chest-thigh >= 81 deg
+/// B4: topples over feet (lean >= 30 deg), never folds in two (chest-thigh >= 81 deg
 /// from skeleton.nif), lies long (head-to-farther-foot >= 65% in >= 9/10), rest height <= 30,
 /// time 0.6-0.9 s, and clean fallbacks.
 #[test]
 fn b4_topples_stretches_and_respects_skeleton_bounds() {
     let _g = B4_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     assert_eq!(unsafe { core_ragdoll_size() } as usize, std::mem::size_of::<Ragdoll>());
-    assert!(unsafe { core_ragdoll_strength(0, 0) }, "RAGDOLL_STRENGTH_ON must default ON (#219.1)");
+    assert!(unsafe { core_ragdoll_strength(0, 0) }, "RAGDOLL_STRENGTH_ON must default ON");
     let room = build_floor();
     unsafe {
         core_ragdoll_b4(1, 1);
@@ -211,7 +211,7 @@ struct Frame { axis: [[f32; 3]; 3], at: [f32; 3] }
 #[derive(Clone, Copy)]
 struct RagdollBox { frame: Frame, low: [f32; 3], high: [f32; 3] }
 
-/// Review fix (#216): a B4 body resting cleanly on top of a solid box > 30 u above the room floor
+/// Review fix: a B4 body resting cleanly on top of a solid box > 30 u above the room floor
 /// must pass `ragdoll_valid_rest` instead of falling back to D1 at 8 s.
 #[test]
 fn b4_rests_cleanly_on_solid_box_above_floor() {

@@ -54,11 +54,11 @@ constexpr float NO_FACING = 100.0f;
 enum : uint8_t { GAIT_WANT = 1, GAIT_MOVE = 2, GAIT_BACK = 4, GAIT_AIR_READY = 8, GAIT_ACTIVE = 16, GAIT_BLOCK = 32, GAIT_ARMED = 64, GAIT_OUT = 128 };
 
 constexpr uint32_t PEOPLE = MAX_ACTORS - 1; // the last one that can be drawn is the player
-constexpr uint32_t PACK_AIR_FILES = 48;     // compact air-moment codes for every body in CAST*.DAT (#169, law 36.7)
-constexpr uint32_t RAGDOLL_SLOTS = 2;       // up to two bodies fall at a time (#195.2, law 19.35)
+constexpr uint32_t PACK_AIR_FILES = 48;     // compact air-moment codes for every body in CAST*.DAT (law 36.7)
+constexpr uint32_t RAGDOLL_SLOTS = 2;       // up to two bodies fall at a time (law 19.35)
 constexpr int RAGDOLL_FRAME_STEPS = 2;      // 1/60 s substeps per falling body per picture (up to 4 total across RAGDOLL_SLOTS)
-constexpr uint32_t CORPSE_DATA_SLOTS = 3;   // 1 falling + up to 2 blending/gliding (#56.3)
-constexpr uint32_t REST_POSE_SLOTS = 8;     // cached resting poses: 8 * 40 * 14 = 4,480 B (#44.5/#56.3)
+constexpr uint32_t CORPSE_DATA_SLOTS = 3;   // 1 falling + up to 2 blending/gliding
+constexpr uint32_t REST_POSE_SLOTS = 8;     // cached resting poses: 8 * 40 * 14 = 4,480 B
 
 // Quantized local bone joint (at: 1/64 u, ±511 u; turn: unit quat * 32767).
 struct PackedJoint {
@@ -78,7 +78,7 @@ inline void unpack_packed_joint(const PackedJoint &pj, Joint &j) {
     j.turn[3] = float(pj.turn[3]) * INV_Q;
 }
 
-// Monotonically non-increasing radii along PARENT (ANSWERS.md §27.3, law 19.26/19.28).
+// Monotonically non-increasing radii along PARENT (law 19.26/19.28).
 inline constexpr float PEOPLE_RAGDOLL_RADII[RAGDOLL_POINTS] = {
     8.5f, 8.5f, 8.5f, 8.5f, // HIPS, SPINE, CHEST, HEAD
     5.5f, 5.5f, 5.5f,       // L_SHOULDER, L_ELBOW, L_HAND
@@ -89,7 +89,7 @@ inline constexpr float PEOPLE_RAGDOLL_RADII[RAGDOLL_POINTS] = {
 
 struct RagdollSlot {
     Ragdoll body;
-    float prev_pts[RAGDOLL_POINTS][3]; // pre-step pose so > 128 drop blends from last clear pose (#19.3)
+    float prev_pts[RAGDOLL_POINTS][3]; // pre-step pose so > 128 drop blends from last clear pose
     story::Form who;
     uint32_t born;
     uint8_t map[RAGDOLL_POINTS];
@@ -98,11 +98,11 @@ struct RagdollSlot {
 
 struct CorpseData {
     float pts[RAGDOLL_POINTS][3];
-    float head_off[3];   // cached bone-local skull centroid in float (#26.2)
-    float l_hand_off[3]; // cached bone-local L_HAND centroid in float (#27.3)
-    float r_hand_off[3]; // cached bone-local R_HAND centroid in float (#27.3)
-    float l_foot_off[3]; // cached bone-local L_FOOT centroid in float (#26.2)
-    float r_foot_off[3]; // cached bone-local R_FOOT centroid in float (#26.2)
+    float head_off[3];   // cached bone-local skull centroid in float
+    float l_hand_off[3]; // cached bone-local L_HAND centroid in float
+    float r_hand_off[3]; // cached bone-local R_HAND centroid in float
+    float l_foot_off[3]; // cached bone-local L_FOOT centroid in float
+    float r_foot_off[3]; // cached bone-local R_FOOT centroid in float
     float fronts[2][3];  // where the front of each thigh was drawn last; 0: not yet
     uint8_t map[RAGDOLL_POINTS];
     uint8_t pelvis_bone, neck_bone;
@@ -115,7 +115,7 @@ struct Corpse {
     State state;
     uint8_t slot, data_slot, rest_slot; // 0xff = none
     uint8_t seen_last, pad[3];
-    float blend; // 0..1 blending ragdoll pose into D1 pose over >= 0.5 s (#19.3)
+    float blend; // 0..1 blending ragdoll pose into D1 pose over >= 0.5 s
 };
 
 struct DeathPush {
@@ -144,14 +144,14 @@ struct People {
     RagdollSlot ragdolls[RAGDOLL_SLOTS];
     Corpse corpses[PEOPLE];
     CorpseData corpse_data[CORPSE_DATA_SLOTS];
-    PackedJoint rest_poses[REST_POSE_SLOTS][ACTOR_BONES]; // 4,480 B for 8 cached resting corpses (#44.5/#56.3)
+    PackedJoint rest_poses[REST_POSE_SLOTS][ACTOR_BONES]; // 4,480 B for 8 cached resting corpses
     uint8_t corpse_data_used[CORPSE_DATA_SLOTS];
     uint8_t rest_used[REST_POSE_SLOTS];
     uint32_t ragdoll_born;
     DeathPush death_pushes[RAGDOLL_SLOTS];
     uint8_t death_push_count;
     ShadowCache shadow_cache[MAX_ACTORS];
-    uint16_t pack_air[PACK_AIR_FILES]; // gait_air_code per PackBody in the loaded pack (0xffff: none, #169)
+    uint16_t pack_air[PACK_AIR_FILES]; // gait_air_code per PackBody in the loaded pack (0xffff: none)
 };
 
 // For another room.
@@ -197,7 +197,7 @@ float people_speed(const Walker &, AnimationRole goes);
 constexpr float GUARD_AT = 0.2f; // seconds: here a blow (ANIMATION_STRIKE) has its arms raised, and who guards themselves stays
 bool people_pose(const Walker &, Joint *);
 // Precomputes the held RUN air-pose code for every body file of the loaded pack, and for the player when dressed;
-// appear() only decodes it, so no step after loading searches for an air pose (#169, law 36.7).
+// appear() only decodes it, so no step after loading searches for an air pose (law 36.7).
 void people_pack_air(People &, const PackHeader *);
 void people_air_dress(Walker &);
 Joint *people_scratch_pose(); // valid until the next people_* call (used by sever_show after weapon_show)

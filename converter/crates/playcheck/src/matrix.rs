@@ -1,4 +1,4 @@
-//! Pairwise combination matrix for player-facing settings (`ANSWERS.md #125`, M2 of `docs/test-design.md`).
+//! Pairwise combination matrix for player-facing settings (M2 of `docs/test-design.md`).
 //! Note: `playcheck pairs` in `watch.rs` already compares two games from saved moments, so this runner
 //! is exposed as `playcheck matrix`.
 
@@ -388,7 +388,7 @@ fn run_row(files: &Files, town: &[u8], raid: &[u8], index: usize, row: Row) -> O
     }
 }
 
-/// Pure invariance check (`#125.3`): toggling `hints` (`24.9`), `day_night` (`34.1`), or `view` (`23.9`) must never change `play_digest`.
+/// Pure invariance check: toggling `hints` (`24.9`), `day_night` (`34.1`), or `view` (`23.9`) must never change `play_digest`.
 pub fn check_digest_invariance(files: &Files, list: &[u8], fps: u16, frames: usize) -> Result<(), String> {
     let dt = 1.0 / f32::from(fps);
     let run = |hints: bool, day: bool| -> Result<(u32, usize, Option<(usize, Vec<u8>)>), String> {

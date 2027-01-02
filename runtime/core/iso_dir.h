@@ -1,4 +1,4 @@
-// Minimal checked ISO9660 root directory reader for two-sector PS2 discs (law 52.1, #184.1).
+// Minimal checked ISO9660 root directory reader for two-sector PS2 discs (law 52.1).
 // Platform-free: also compiled on PC by corecheck.
 #pragma once
 #include <stdint.h>

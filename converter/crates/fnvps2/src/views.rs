@@ -62,7 +62,7 @@ impl Source for Folder {
 /// Draws the views of `views` from the files of a disc in `files`, and writes what each gives into `out`: `{n}_{name}.before.png`,
 /// what the drawing shows before the palette, and `{n}_{name}.after.png`, the picture in the colours of its palette. `n` is the place
 /// of the view in the table. New PNGs are written to temporary files and renamed into place only after all succeed, so existing PNGs
-/// are never deleted on failure (`#221`). A view that cannot be drawn is one note on the screen (`Note: …`); the others are written
+/// are never deleted on failure. A view that cannot be drawn is one note on the screen (`Note: …`); the others are written
 /// all the same. Says how many views are in `out`, and the notes.
 pub fn run(views: &[View], files: &Path, out: &Path) -> Result<(usize, Vec<String>), String> {
     let folder = Folder::read(files, views)?;

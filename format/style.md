@@ -18,7 +18,7 @@ written by `converter/crates/roomtool/src/style.rs`. `fnvps2` fills it from the 
 | 40 | u32 | how many of these: things share them |
 | 44 | u32 | offset of two names of the game, 64 bytes each with a 0 at the end: for the title, and a small line there |
 | 48 | u32 | offset of the title's two pictures, or 0. A disc without them writes the names instead |
-| 52 | u32 x 3 | the pages before the opening film: offset of their table (on 4, or 0 with none) and how many (0 to 4); then offset of optional short aimed-fire mode name (NUL-terminated ASCII, < 12 B, or 0 when absent, `#213.2`) |
+| 52 | u32 x 3 | the pages before the opening film: offset of their table (on 4, or 0 with none) and how many (0 to 4); then offset of optional short aimed-fire mode name (NUL-terminated ASCII, < 12 B, or 0 when absent) |
 
 Everything but the sheet and its palette lies before the sheet: once that is in the graphics memory, the engine gives the rest of the file back.
 

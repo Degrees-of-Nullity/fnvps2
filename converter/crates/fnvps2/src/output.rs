@@ -359,7 +359,7 @@ fn read_iso_entry(f: &mut std::fs::File, lba: u32, size: u32, limit: u64) -> Res
 }
 
 /// Reads the file back using seek (never loads a 4,000 MiB sparse DVD wholly into RAM): every room must be there and whole.
-/// Player discs (`with_errands = false`) require `README.TXT`; trial discs (`true`) carry `ERRANDS.DAT` instead (#58).
+/// Player discs (`with_errands = false`) require `README.TXT`; trial discs (`true`) carry `ERRANDS.DAT` instead.
 pub fn verify(out: &Path, with_errands: bool) -> Result<Vec<u32>, String> {
     let bad = |e: String| format!("The image {} was written but cannot be read back: {e}. The drive may be damaged; try another one.", out.display());
     let mut f = std::fs::File::open(out).map_err(|e| bad(crate::system::io_words(&e)))?;

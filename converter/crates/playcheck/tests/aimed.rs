@@ -925,7 +925,7 @@ fn a_friend_is_never_hit() {
     assert!(misses > 200, "{misses} misses");
 }
 
-/// 23.6 (#81.1): exiting aimed fire from behind restores `behind.far` and eye on the very first picture.
+/// 23.6: exiting aimed fire from behind restores `behind.far` and eye on the very first picture.
 #[test]
 fn behind_view_stands_back_immediately_after_exit() {
     let set = set_of(patient, &[], Some(quick()));
@@ -989,7 +989,7 @@ fn behind_view_stands_back_immediately_after_exit() {
     assert!(eye_dist(post2.eye, pre2.eye) < 0.05, "looks nobody exit: eye={:?} before={:?}", post2.eye, pre2.eye);
 }
 
-/// 23.6 (#243.2): entering aimed fire (`LOOKS`) and starting queued shots (`PLAYS` before `film()`)
+/// 23.6: entering aimed fire (`LOOKS`) and starting queued shots (`PLAYS` before `film()`)
 /// keeps the view from before (`behind` or `eyes`), and `from press -> table` / `from CROSS -> first shot`
 /// change view at most once.
 #[test]
@@ -1052,7 +1052,7 @@ fn behind_view_never_flashes_eyes_entering_or_starting_aimed_fire() {
     }
 }
 
-/// 23.6 (#243.2): when the first enemies looked at are hidden behind a wall, `LOOKS` runs for more
+/// 23.6: when the first enemies looked at are hidden behind a wall, `LOOKS` runs for more
 /// than one picture and must keep the prior view on every single `LOOKS` picture.
 #[test]
 fn aimed_fire_looks_with_first_enemy_hidden_keeps_prior_view() {
@@ -1084,7 +1084,7 @@ fn aimed_fire_looks_with_first_enemy_hidden_keeps_prior_view() {
     assert_eq!(n.state, CHOOSES);
 }
 
-/// 23.6 (#243.2): pressing L2 while L1 zoom is held must not drop `closer` to 0 during `LOOKS`.
+/// 23.6: pressing L2 while L1 zoom is held must not drop `closer` to 0 during `LOOKS`.
 #[test]
 fn aimed_fire_looks_with_l1_held_keeps_zoom() {
     let set = set_of(patient, &[], Some(quick()));
@@ -1101,7 +1101,7 @@ fn aimed_fire_looks_with_l1_held_keeps_zoom() {
     assert!(looks.closer >= pre.closer * 0.99, "L1 zoom dropped during LOOKS: {} -> {}", pre.closer, looks.closer);
 }
 
-/// 23.6 (#243.2): entering `LOOKS` from `behind` when nobody remains leaves again with zero view change.
+/// 23.6: entering `LOOKS` from `behind` when nobody remains leaves again with zero view change.
 #[test]
 fn aimed_fire_looks_with_nobody_there_never_changes_view() {
     let set = set_of(patient, &[], Some(quick()));
@@ -1125,7 +1125,7 @@ fn aimed_fire_looks_with_nobody_there_never_changes_view() {
     assert_eq!(n.state, OFF);
 }
 
-/// 23.9 (#81.2): enemies nearer than 150 units count as in view whenever ahead > 0, in both eye and behind view.
+/// 23.9: enemies nearer than 150 units count as in view whenever ahead > 0, in both eye and behind view.
 #[test]
 fn close_enemy_to_the_side_is_found_in_both_views() {
     let set = set_of(patient, &[], Some(quick()));
@@ -1157,7 +1157,7 @@ fn close_enemy_to_the_side_is_found_in_both_views() {
     }
 }
 
-/// #81.3: in the frame aimed fire opens, `weapon_step`, `use`, and `tick` must not run (`L2+R1` keeps last round, `L2+CROSS` leaves door alone).
+/// In the frame aimed fire opens, `weapon_step`, `use`, and `tick` must not run (`L2+R1` keeps last round, `L2+CROSS` leaves door alone).
 #[test]
 fn opening_frame_ignores_simultaneous_fire_and_use() {
     let one_round = |s: &mut story::Story| {
@@ -1203,7 +1203,7 @@ fn opening_frame_ignores_simultaneous_fire_and_use() {
     assert_eq!((after.room, after.loads), (room_before, loads_before), "L2+CROSS must not use door on opening frame");
 }
 
-/// #81.4 / #87.1: while `DRAWS`, only `CIRCLE`, `START`, `SELECT` end it; pressing `L2` again or other buttons does nothing and the page still opens.
+/// While `DRAWS`, only `CIRCLE`, `START`, `SELECT` end it; pressing `L2` again or other buttons does nothing and the page still opens.
 #[test]
 fn draws_ignores_l2_and_other_buttons() {
     let set = set_of(patient, &[], Some(quick()));
@@ -1668,13 +1668,13 @@ fn a_launcher_is_aimed_and_a_mine_is_not() {
     }
     assert_eq!(press(&mut p, L2, PICTURE).state, OFF);
     assert!(p.notes() > 0, "and a line says so");
-    assert_eq!(now(&p).told, TOLD_MINE, "the line says why: a mine is laid, not aimed (#157.4)");
+    assert_eq!(now(&p).told, TOLD_MINE, "the line says why: a mine is laid, not aimed");
 }
 
 /// `menu::TOLD_MINE`, as `Now::told` has it.
 const TOLD_MINE: i32 = 14 << 8 | 30;
 
-/// #157.2: the page of what is thrown and bursts says when it goes off and how far it reaches, in metres (70 units), and
+/// The page of what is thrown and bursts says when it goes off and how far it reaches, in metres (70 units), and
 /// whether the player stands within that reach of the chosen enemy; of what does not burst it says nothing.
 #[test]
 fn a_burst_says_when_and_how_far_and_who_stands_in_it() {
@@ -1708,7 +1708,7 @@ fn a_burst_says_when_and_how_far_and_who_stands_in_it() {
     assert_eq!((n.burst, n.near), ([0.0; 2], 0), "what does not burst says nothing of it");
 }
 
-/// #81.6: missed aimed shots skip placed boxes surrounding the eye and receive no extra aimed critical chance.
+/// Missed aimed shots skip placed boxes surrounding the eye and receive no extra aimed critical chance.
 #[test]
 fn miss_skips_own_box_and_does_not_get_aimed_crit() {
     let jar_id = kilnlight::rats::more::JAR;
@@ -1775,7 +1775,7 @@ fn miss_skips_own_box_and_does_not_get_aimed_crit() {
     assert!((dmg100 - dmg0).abs() < 0.01, "miss must not receive extra aimed critical chance: dmg0={dmg0} dmg100={dmg100}");
 }
 
-/// #81 small 1: `come()` ends aimed fire on same-room travel.
+/// `come()` ends aimed fire on same-room travel.
 #[test]
 fn come_ends_aimed_fire_in_same_room() {
     let set = set_of(patient, &[], Some(quick()));
@@ -1786,7 +1786,7 @@ fn come_ends_aimed_fire_in_same_room() {
     assert_eq!((n.state, n.page), (OFF, NO_PAGE), "come() must end aimed fire in same room: {n:?}");
 }
 
-/// #81 small 2: any invalid or truncated tail behind a valid story is refused with an `aim:` error.
+/// Any invalid or truncated tail behind a valid story is refused with an `aim:` error.
 #[test]
 fn bad_tail_behind_story_is_refused() {
     let t = tale::make();
@@ -1804,7 +1804,7 @@ fn bad_tail_behind_story_is_refused() {
     }
 }
 
-/// #81 small 3: exiting aimed fire clamps pitch to the walking limit `[-1.3, 1.3]`.
+/// Exiting aimed fire clamps pitch to the walking limit `[-1.3, 1.3]`.
 #[test]
 fn exit_clamps_pitch_to_walking_limit() {
     let set = set_of(patient, &[], Some(quick()));
@@ -2096,7 +2096,7 @@ fn the_player_of_code_fights_with_it() {
     assert!((0..60).any(|_| p.step(None, PICTURE).unwrap().failed != 0));
 }
 
-/// 24.6 (#79.4): hold-L1 locks onto an enemy via aiming_gather/aiming_look_at, keeps lock across reload,
+/// 24.6: hold-L1 locks onto an enemy via aiming_gather/aiming_look_at, keeps lock across reload,
 /// hands locked target to VATS (`open(g, prefer)`), drops HARD, and requires a fresh L1 press after VATS.
 #[test]
 fn lock_hands_target_to_vats_and_requires_new_press() {
@@ -2108,7 +2108,7 @@ fn lock_hands_target_to_vats_and_requires_new_press() {
     p.step(Some(&Input { held: L1, ..Default::default() }), PICTURE).unwrap();
     let (who, _, ad, _, _) = p.lock_state();
     assert_eq!((who, ad), (rat as i32, 0), "L1 locks onto aimed enemy: state={:?} fight={:?} rat={:?}", p.state(), p.fight(), p.walker(rat));
-    // Fire 1 round, start a reload (tap SQUARE while keeping L1 held): lock must persist (#62.2).
+    // Fire 1 round, start a reload (tap SQUARE while keeping L1 held): lock must persist.
     p.step(Some(&Input { held: L1 | R1, pressed: R1, ..Default::default() }), PICTURE).unwrap();
     let full = p.fight().loaded + 1;
     p.step(Some(&Input { held: L1 | SQUARE, pressed: SQUARE, ..Default::default() }), PICTURE).unwrap();

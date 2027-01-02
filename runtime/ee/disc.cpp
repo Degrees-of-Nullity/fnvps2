@@ -29,7 +29,7 @@ struct {
     Disc state;
 } file;
 
-// Lazy cache for the optional second root directory sector (law 52.1, #184.1).
+// Lazy cache for the optional second root directory sector (law 52.1).
 bool root_checked = false;
 bool root_has_second = false;
 bool root_sec1_loaded = false;

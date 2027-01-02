@@ -16,7 +16,7 @@ struct Key {
     uint8_t band[4]; // horizon glow RGBA (0..255 RGB, 0..128 GS alpha)
 };
 
-// Derived from Places::day("WastelandNV", [-71190, 2163], h) (reports/day-and-night.md) normalized
+// Derived from Places::day("WastelandNV", [-71190, 2163], h) normalized
 // to 15.5, with a playable night floor so enemies stay readable in combat. 15.5 is exact identity.
 constexpr Key KEYS[] = {
     { 0.0f, {0.26f, 0.31f, 0.42f}, {0.12f, 0.15f, 0.28f}, {0.44f, 0.48f, 0.58f}, { 22,  26,  46}, { 36,  48,  84, 34}},

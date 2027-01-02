@@ -130,7 +130,7 @@ impl Game {
     /// Per visible shape (matching `Model::shapes` order), maps each sorted triangle vertex triple
     /// to its packed `ActorBatch::zero` severing tag (`bits 0..=2` part `0..=6`, `bit 3` torso cap,
     /// `bit 4` piece cap, `bits 5..=31 == 0`). Empty map for non-skinned or non-dismembered shapes.
-    /// Kept in `person.rs` so `gamedata::SHAPES` and `fnvps2::cache::ground()` stay unchanged (#102).
+    /// Kept in `person.rs` so `gamedata::SHAPES` and `fnvps2::cache::ground()` stay unchanged.
     pub fn shape_part_tags(&self, path: &str) -> Vec<HashMap<[u32; 3], u32>> {
         let Ok(bytes) = self.bytes(path) else { return Vec::new() };
         let Ok(file) = NifFile::parse(&bytes, Some(&self.meshes)) else { return Vec::new() };
@@ -653,7 +653,7 @@ mod tests {
             entry("PipboyOn", 6, Some("Armor\\VaultSuit\\Outfit21F.dds")), // stale name: index 6 wins
             entry("UpperBody", 13, Some("Armor\\Test\\SecondUpper.dds")), // duplicate name: only geometry 13
             entry("Arms", 1, None),                                       // NullTextureSet keeps own texture
-            entry("UpperBody", 12, Some("Armor\\Test\\Missing.dds")),     // missing TX00 keeps own texture (#97.1)
+            entry("UpperBody", 12, Some("Armor\\Test\\Missing.dds")),     // missing TX00 keeps own texture
             entry("beard", -1, Some("Characters\\Hair\\BeardThin.dds")),  // index -1 falls back by name
         ];
         let overrides = resolve_alt_textures(&swaps, &shapes, |tex| !tex.ends_with("missing.dds"));
@@ -739,7 +739,7 @@ mod tests {
         check_person_has(&round_beard, "textures\\characters\\hair\\beardcircle.dds", 1, None);
         let thin_beard = people.who("00104C76").unwrap();
         check_person_has(&thin_beard, "textures\\characters\\hair\\beardthin.dds", 2, None);
-        // Verify every TX00 referenced by the checked opening records exists in the game archives (#97.1).
+        // Verify every TX00 referenced by the checked opening records exists in the game archives.
         for (fid, subs) in [
             (0x0010_4184u32, &[b"MODL", b"MOD3"][..]),
             (0x0003_40FF, &[b"MODL", b"MOD3"]),

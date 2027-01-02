@@ -113,7 +113,7 @@ bool title_view_tick(play::Game &game, play::Keeper &keeper, bool allow_card) {
         reset_hover_state(m);
         return false;
     }
-    // Hand off an in-flight background list immediately if the player opens Load or queues Continue (#180.3, #184.2).
+    // Hand off an in-flight background list immediately if the player opens Load or queues Continue.
     if (title_listing && m.ask == ASK_LOAD) {
         title_listing = false;
         m.title_listing = false;
@@ -189,7 +189,7 @@ bool title_view_tick(play::Game &game, play::Keeper &keeper, bool allow_card) {
         }
     }
 
-    // Request the card listing once immediately when Title opens (#184.2).
+    // Request the card listing once immediately when Title opens.
     if (allow_card && !ask_load_listed && title_cache == CACHE_NONE &&
         !title_listing && !play::keeper_works(keeper)) {
         play::keeper_list(keeper);

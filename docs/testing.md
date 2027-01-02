@@ -246,11 +246,11 @@ Two helpers who did not know our list of faults, each in a copy without tests; t
 - **What cost:** judging. Of 421 alarms 204 were no fault of ours; without a list of what has been judged the tool would not be used twice.
 - Of B's order it was not kept that its law be written before its first run; its result being nothing, that changes nothing.
 
-## 7. Full-bag PCSX2 measurement (`#248`, 2026-12-30)
+## 7. Full-bag PCSX2 measurement (2026-12-30)
 Measured at `1.0x` on a trial disc with all `207` weapons, clothes, and aid items from the opening file (`held=217`) during the behind-view town fight (`n=2,688` vs `n=2,698` regular bag `held=19`):
 - `move_us` med / p99 / max: `3,640 / 6,158 / 7,655` vs `2,184 / 4,581 / 10,097`; `work` med / p99 / max: `10,536 / 13,074 / 14,620` vs `8,837 / 11,241 / 16,797`; `late=0`, `longest=2`, `min_free_kib=2,662 KiB` in both segments.
 - Save size: `5,326 B` (regular `2,523 B`), well under `1 MiB`, reloading `207/207` items intact.
 - Interactive (`held=217` vs `15`): d-pad weapon cycle `141 us` vs `14 us`; d-pad `Up` heal `3 us`; book open `690 us` vs `449 us`; bag tab turn `mean/max = 1,827 / 2,847 us` vs `524 / 619 us`.
 - `menus_cure` (`n=94`): `mean=1,093 us / max=2,088 us` (above the `300 us` bar). Since 24.17 `draw_health` does not ask it any more: it shows what the player chose; only the player of code still calls `menus_cure`.
-- Re-measured after caching + miss fast-path (`#249.2`, `n=180`, real `50%` HP `damage=100`, `207/207` items): `cure_all` dropped to `mean=307 us / max=815 us` (`-72%` mean / `-61%` max), split into `cure_hit` (`158/180`) `238 / 247 us` and `cure_miss` (`22/180`) `803 / 815 us`. Behind-view town fight (`err=89`, `n=2,681`): `late=0`, `longest=2`, `work` med/p99/max `10,481 / 12,900 / 14,175 us`, `min_free_kib=2,658 KiB`. Accepted as-is for `0.1.0` (`#253`); 32-bit word hash + single formula deferred to `0.2.0`.
+- Re-measured after caching + miss fast-path (`n=180`, real `50%` HP `damage=100`, `207/207` items): `cure_all` dropped to `mean=307 us / max=815 us` (`-72%` mean / `-61%` max), split into `cure_hit` (`158/180`) `238 / 247 us` and `cure_miss` (`22/180`) `803 / 815 us`. Behind-view town fight (`err=89`, `n=2,681`): `late=0`, `longest=2`, `work` med/p99/max `10,481 / 12,900 / 14,175 us`, `min_free_kib=2,658 KiB`. Accepted as-is for `0.1.0`; 32-bit word hash + single formula deferred to `0.2.0`.
 

@@ -1,5 +1,5 @@
 // Fixed-size Verlet ragdoll solver setup, validation, and public entry points (compiled at -Os).
-// Hot per-substep solver routines live in ragdoll_step.cpp (-O2) per ANSWERS.md #70.
+// Hot per-substep solver routines live in ragdoll_step.cpp (-O2).
 // Platform-free: no PS2 headers, no heap allocation, no exceptions, no RTTI.
 // Laws: docs/invariants.md 19.25 to 19.32.
 #include "ragdoll_inner.h"
@@ -212,7 +212,7 @@ void build_local_solids(const RoomHeader *room, const RagdollSolids &solids, con
                 }
             }
         if (ls.tris_valid) {
-            // Sort unique room triangle indices ascending (literal room order, ANSWERS.md #44.4).
+            // Sort unique room triangle indices ascending (literal room order).
             for (int i = 1; i < ls.tri_count; ++i) {
                 const uint16_t key = raw_idx[i];
                 int j = i - 1;
@@ -323,7 +323,7 @@ void fail_to_d1(Ragdoll &r) {
     r.active = 0;
 }
 
-// Strict rest-pose validity gate (ANSWERS.md §17.2 + §17.4): any body that fails falls back to D1.
+// Strict rest-pose validity gate: any body that fails falls back to D1.
 // Recomputes touching points at the actual resting positions `r.points[i].at` (never stale `start`).
 bool ragdoll_valid_rest(const Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, uint32_t hits, float max_stick_err,
                         const LocalSolids *ls) {
@@ -360,7 +360,7 @@ bool ragdoll_valid_rest(const Ragdoll &r, const RoomHeader *room, const RagdollS
             if (dist3(pos[i], pos[j]) < MIN_PAIR_DIST) return false;
         }
     }
-    // Rest-gate checks for B4 (#216.2, #216.3): chest-thigh angle >= 81 deg and no limb > 30 above ground.
+    // Rest-gate checks for B4: chest-thigh angle >= 81 deg and no limb > 30 above ground.
     if (r.strength_on == 2) {
         if (r.inv_mass[RAGDOLL_CHEST] > 0.0f && r.inv_mass[RAGDOLL_HIPS] > 0.0f) {
             float up[3];
@@ -453,7 +453,7 @@ bool ragdoll_start(Ragdoll &r, const RoomHeader *room, const RagdollSolids &soli
 
     // Law 19.26: sweep along the skeleton hierarchy starting from `middle` (guaranteed clear by law 3.1).
     // Always sweep `middle -> parent` with the child's own radius first so a child larger than its parent
-    // can never start inside a solid when the parent rests near a wall (ANSWERS.md §27.3).
+    // can never start inside a solid when the parent rests near a wall.
     float s_lo[3] = {middle[0], middle[1], middle[2]}, s_hi[3] = {middle[0], middle[1], middle[2]};
     for (int i = 0; i < RAGDOLL_POINTS; ++i) {
         if (!(r.inv_mass[i] > 0.0f)) continue;
@@ -502,7 +502,7 @@ bool ragdoll_start(Ragdoll &r, const RoomHeader *room, const RagdollSolids &soli
         }
     }
 
-    // Apply impact push: legacy single-point push for OFF/B3; linear-in-height topple velocity for B4 (#216.1).
+    // Apply impact push: legacy single-point push for OFF/B3; linear-in-height topple velocity for B4.
     const bool use_b4 = RAGDOLL_STRENGTH_ON && RAGDOLL_B4_ON;
     if (len3(push.speed) > 1e-4f) {
         if (use_b4) {
@@ -523,7 +523,7 @@ bool ragdoll_start(Ragdoll &r, const RoomHeader *room, const RagdollSolids &soli
             if (cnt > 0) { avg_vx /= float(cnt); avg_vy /= float(cnt); }
             const float along_run = avg_vx * dir[0] + avg_vy * dir[1];
             const float stand_h = (r.inv_mass[RAGDOLL_HEAD] > 0.0f) ? fmaxf(points[RAGDOLL_HEAD].at[2] - feet_z, 40.0f) : 100.0f;
-            // Never oppose running momentum (#216.1: "none against the running").
+            // Never oppose running momentum ("none against the running").
             if (ph_len > 1e-4f && along_run >= -20.0f) {
                 const float scale = clamp1(push_mag / 140.0f, 1.0f, 1.55f);
                 const float v_head = B4_HEAD_SPEED_BASE * scale;
@@ -582,7 +582,7 @@ bool ragdoll_start(Ragdoll &r, const RoomHeader *room, const RagdollSolids &soli
         }
     }
 
-    // #195.1 (B3) / #216 (B4) (law 19.34): capture standing-pose strength sticks, one-sided bounds, and foot anchors.
+    // B3 / B4 (law 19.34): capture standing-pose strength sticks, one-sided bounds, and foot anchors.
     // Unpushed falls (zero horizontal push) use tip_age sentinel -2.0f for a shorter upright hold cap.
     const bool has_horiz_push = (push.speed[0] * push.speed[0] + push.speed[1] * push.speed[1]) > 1e-8f;
     r.tip_age = has_horiz_push ? -1.0f : -2.0f;
@@ -602,7 +602,7 @@ bool ragdoll_start(Ragdoll &r, const RoomHeader *room, const RagdollSolids &soli
             memcpy(r.foot_anchor[f], r.points[pi].at, sizeof r.foot_anchor[f]);
         }
         if (r.strength_on == 2) {
-            // #216.2: 5 one-sided minimum-distance sticks grounded in docs/spec-notes/ragdoll.md (skeleton.nif).
+            // 5 one-sided minimum-distance sticks grounded in docs/spec-notes/ragdoll.md (skeleton.nif).
             const float ch_l = (r.inv_mass[RAGDOLL_CHEST] > 0.0f && r.inv_mass[RAGDOLL_HIPS] > 0.0f) ? dist3(points[RAGDOLL_CHEST].at, points[RAGDOLL_HIPS].at) : 0.0f;
             const float hl_l = (r.inv_mass[RAGDOLL_HIPS] > 0.0f && r.inv_mass[RAGDOLL_L_KNEE] > 0.0f) ? dist3(points[RAGDOLL_HIPS].at, points[RAGDOLL_L_KNEE].at) : 0.0f;
             const float hr_l = (r.inv_mass[RAGDOLL_HIPS] > 0.0f && r.inv_mass[RAGDOLL_R_KNEE] > 0.0f) ? dist3(points[RAGDOLL_HIPS].at, points[RAGDOLL_R_KNEE].at) : 0.0f;

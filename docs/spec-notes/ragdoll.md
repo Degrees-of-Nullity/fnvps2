@@ -6,15 +6,15 @@ Numbers measured read-only from `meshes\characters\_male\skeleton.nif` (`191,216
 
 The limits of each joint stand in the skeleton of the player's own copy and are not repeated here. How to read them: NVForever's `docs/spec-notes/ragdoll.md`, sections 2 and 3.
 
-## 2. Derived cumulative bounds used by B4 (`#216.2`)
+## 2. Derived cumulative bounds used by B4
 
 - **Pelvis-to-thigh hip cone (each side):** `45.0°` (`0.785 rad`) from bind pose; sagittal flexion capped at `<= 45.0°` per leg when measured against the pelvis axis (`plane_max = +30.0°`, `cone_max = 45.0°`).
 - **Cumulative spine (`NonAccum -> Spine2`):** `3 × 18.0° = 54.0°` cone (`3 × ±10.0° = ±30.0°` plane/twist).
 - **Cumulative neck + head (`Spine2 -> Head`):** `6.8° + 21.6° = 28.4°` cone (`[-18.3°, +21.4°]` plane).
-- **Chest-thigh angle at rest (`#216.2`):** interior angle between `CHEST-HIPS` and `HIPS-KNEE` stays `>= 81.0°` (`180° - (45° hip cone + 54° spine cone)` = `81°`; strict bound against pelvis alone is `135°`!).
+- **Chest-thigh angle at rest:** interior angle between `CHEST-HIPS` and `HIPS-KNEE` stays `>= 81.0°` (`180° - (45° hip cone + 54° spine cone)` = `81°`; strict bound against pelvis alone is `135°`!).
 - **One-sided minimum-distance sticks (5 sticks `<= 6` max):**
   - `CHEST -> L_KNEE`, `CHEST -> R_KNEE`: chord at `81.0°` cumulative (`~0.65 × (|CHEST-HIPS| + |HIPS-KNEE|)`), so the torso never folds into the knees.
-  - `HEAD -> L_FOOT`, `HEAD -> R_FOOT`: `>= 0.66 × standing |HEAD-FOOT|`, so the head never lands between the feet and `#216 (b)` (`>= 65%` standing height) holds structurally.
+  - `HEAD -> L_FOOT`, `HEAD -> R_FOOT`: `>= 0.66 × standing |HEAD-FOOT|`, so the head never lands between the feet and the bound of `>= 65%` standing height holds structurally.
   - `HEAD -> HIPS`: `>= 0.80 × standing |HEAD-HIPS|` (cumulative spine+neck+head cone), so the back never compresses like an accordion.
 
 ## 3. Source check

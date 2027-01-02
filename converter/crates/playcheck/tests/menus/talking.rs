@@ -347,7 +347,7 @@ fn every_frame_of_a_talk_draws_its_plate_and_fresh_answers() {
         "missing transitions: fresh_answers={saw_fresh_answers}, fresh_sentence={saw_fresh_sentence}, answer_to_sentence={saw_answer_to_sentence}");
 }
 
-/// 39.5 (#246.1): when a talk line ends with a trade page (`speaking == 2 || speaking == 3`),
+/// 39.5: when a talk line ends with a trade page (`speaking == 2 || speaking == 3`),
 /// `draw_talk` keeps the last words drawn with their plate and without keys so `talk_camera`
 /// never jumps; returning from trade back to talk also keeps every frame plated.
 #[test]

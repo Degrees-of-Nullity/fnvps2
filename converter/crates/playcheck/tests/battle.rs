@@ -1388,7 +1388,7 @@ fn hit_target_only_tracks_player_hits_and_times_out() {
     assert_eq!(p.hit_info().0, 0, "dead target bar must clear after 1 s");
 }
 
-/// 24.2 / 24.3 (#192.2, #192.3): weapon drawn shows living enemy under the cross immediately (0-frame lag on switch),
+/// 24.2 / 24.3: weapon drawn shows living enemy under the cross immediately (0-frame lag on switch),
 /// throttles sight rays to 1 per 0.1 s (immediate on switch), ignores walls/holstered/dead, never migrates tags,
 /// keeps Battle::rays untouched, and switches name in the exact same picture as a held-L1 lock flick.
 #[test]
@@ -1487,7 +1487,7 @@ fn enemy_under_cross_bar_priority_throttle_and_lock_switch() {
     }
     assert!(p.hud_bar().0.is_empty(), "wall blocks enemy bar under cross: {:?}", p.hud_bar());
 
-    // Priority (2) lock > (3) cross, AND #192.3 same-picture name+health switch on flick.
+    // Priority (2) lock > (3) cross, AND same-picture name+health switch on flick.
     let mut p2 = set.yard(&list);
     p2.kill(rat2);
     p2.enemies(rat0);
@@ -1514,7 +1514,7 @@ fn enemy_under_cross_bar_priority_throttle_and_lock_switch() {
     assert!(bl1.6 && bl1.0 == name1 && bl1.1 > bl0.1 + 0.01, "name+bar update in the exact same picture as lock flick: {bl0:?} -> {bl1:?}");
 }
 
-/// 24.3 (#214): a new broken limb replaces the old one at once with its whole 1.5 s timer (fading
+/// 24.3: a new broken limb replaces the old one at once with its whole 1.5 s timer (fading
 /// in the last 0.3 s); a blast reports every limb it broke together in one encoded bitmask;
 /// hitting another person clears the box.
 #[test]
@@ -1663,7 +1663,7 @@ fn fight_hints_table_randomized_rules() {
         }
     }
     assert!(saw_vats, "VATS hint must show after 4 s once lock is learned");
-    // 2. Lock option off silences rows 1 and 2, and Hint 4 falls back to waiting for Hint 1 (#79.4).
+    // 2. Lock option off silences rows 1 and 2, and Hint 4 falls back to waiting for Hint 1.
     let mut t2 = FightHintsTable::new();
     t2.set_flags(true, false, 0);
     for _ in 0..100 {
@@ -1860,7 +1860,7 @@ fn lock_law_fuzz_and_mutants() {
     let s = [friend(10, 0.0), enemy(20, 0.2, 0.1), LockSlotRaw { dist2: 80.0, ..enemy(21, -0.2, 0.1) }];
     l.update(0.1, base | 64, 0.0, &s);
     assert_eq!((l.state().0, l.state().1), (21, 2), "picks nearest enemy on tie angle, never friend");
-    // 2. Reload keeps lock (#62.2).
+    // 2. Reload keeps lock.
     l.update(0.1, base | 64 | 4, 0.0, &s);
     assert_eq!(l.state().0, 21, "reloading keeps active lock");
     // 3. Flick hysteresis: >0.7 switches once; holding >0.7 does not double-switch; <0.3 rearms.
@@ -1874,7 +1874,7 @@ fn lock_law_fuzz_and_mutants() {
     let recycled = [friend(10, 0.0), enemy(20, 0.2, 0.1), enemy(99, -0.2, 0.1)];
     l.update(0.1, base | 64, 0.0, &recycled);
     assert_eq!((l.state().0, l.state().3), (0, 1), "recycled slot drops to WORLD grace");
-    // 5. Flick inside 2 s WORLD grace may reacquire; after 2 s expiry, free aim stays free (#62.1).
+    // 5. Flick inside 2 s WORLD grace may reacquire; after 2 s expiry, free aim stays free.
     l.update(2.1, base | 64, 0.0, &recycled);
     assert_eq!(l.state().3, 0, "WORLD grace expires to NONE after 2 s");
     l.update(0.1, base | 64, 0.9, &recycled);
@@ -1887,7 +1887,7 @@ fn lock_law_fuzz_and_mutants() {
     assert_eq!((l2.state().0, l2.state().4), (21, 1), "unseen <1 s keeps lock");
     l2.update(0.6, base | 64, 0.0, &unseen);
     assert_eq!((l2.state().0, l2.state().3), (0, 1), "unseen >=1 s drops lock to WORLD");
-    // 7. L2 while locked passes vats_who and drops HARD; flick cannot reacquire after VATS (#62.3).
+    // 7. L2 while locked passes vats_who and drops HARD; flick cannot reacquire after VATS.
     let mut l3 = LockTable::new();
     l3.update(0.1, base | 64, 0.0, &s);
     l3.update(0.1, base | 64 | 128, 0.0, &s);
@@ -1907,7 +1907,7 @@ fn lock_law_fuzz_and_mutants() {
     l5.update(0.1, base | 64, 0.0, &s);
     l5.update(0.1, base | 64 | 256, 0.0, &s);
     assert_eq!((l5.state().0, l5.state().3), (0, 2), "load drops lock HARD");
-    // 9b. Holding L1 while raising (bit 9 = raising, bit 1 = gun_ok cleared) waits without setting HARD, then locks once raised (#91.2).
+    // 9b. Holding L1 while raising (bit 9 = raising, bit 1 = gun_ok cleared) waits without setting HARD, then locks once raised.
     let mut l6 = LockTable::new();
     l6.update(0.1, (1 | 8) | 64 | 512, 0.0, &s);
     assert_eq!((l6.state().0, l6.state().2 & 1, l6.state().3), (0, 0, 0), "raising waits without consuming L1 or setting HARD");
@@ -2012,7 +2012,7 @@ fn lock_law_fuzz_and_mutants() {
                         reloads_kept += 1;
                     }
                 }
-                // Raise < 1 waits without consuming L1 or setting HARD (#91.2).
+                // Raise < 1 waits without consuming L1 or setting HARD.
                 if raising && !prev_l1 && l1 && opt_lock && alive && !page && !vats && !l2_press {
                     assert!(!now_l1 && who == 0 && ad != 2, "raise < 1 violated");
                     raises_waited += 1;
@@ -2033,7 +2033,7 @@ fn lock_law_fuzz_and_mutants() {
 }
 
 /// 24.6 (#8): optional two-sided town fight test driven strictly via L1 + R1 + right-stick flick (no manual turning).
-/// Skips cleanly unless `FNVPS2_FILES` points at a converted disc folder (no hardcoded drive paths per #66.1).
+/// Skips cleanly unless `FNVPS2_FILES` points at a converted disc folder (no hardcoded drive paths).
 #[test]
 #[ignore = "needs FNVPS2_FILES with AIMD STORY.DAT"]
 fn lock_two_sided_town_fights() {
@@ -2153,7 +2153,7 @@ fn lock_aim_set() -> Set {
     Set { files: Files::new(&story_bytes, &rooms, &casts, &t.looks).unwrap(), story: t.story, walls }
 }
 
-/// 24.6 (#91.1): once locked and settled, `weapon_line` hits the locked target at 300, 800 and 1,500 u
+/// 24.6: once locked and settled, `weapon_line` hits the locked target at 300, 800 and 1,500 u
 /// in both eye view and behind view (including wall-shortened `behind.far`).
 #[test]
 fn lock_behind_view_line_hits_target_at_range() {
@@ -2202,7 +2202,7 @@ fn lock_behind_view_line_hits_target_at_range() {
     }
 }
 
-/// 24.6 (#91.2): pressing and holding L1 while the weapon is still raising (`raise < 1`) waits instead of setting HARD,
+/// 24.6: pressing and holding L1 while the weapon is still raising (`raise < 1`) waits instead of setting HARD,
 /// and locks as soon as `raise` reaches `1.0`.
 #[test]
 fn lock_waits_while_weapon_raising() {
@@ -2237,7 +2237,7 @@ fn lock_waits_while_weapon_raising() {
     assert_eq!((p.lock_state().0, p.lock_state().2), (i32::from(rat0), 0), "L1 held across raise must lock once raised");
 }
 
-/// 24.6 (#91 small): flicking with nobody on that side keeps the locked target even if it sits outside `aiming_gather`.
+/// 24.6: flicking with nobody on that side keeps the locked target even if it sits outside `aiming_gather`.
 #[test]
 fn lock_flick_keeps_target_when_none_on_that_side() {
     let set = lock_aim_set();
@@ -2270,7 +2270,7 @@ fn lock_flick_keeps_target_when_none_on_that_side() {
     assert_eq!(p.lock_state().0, i32::from(rat0), "flick with nobody on that side must keep locked target outside gather view");
 }
 
-/// 24.6 (#97.1 Must 1): inside close range (< 28 u horizontally), behind-view shoulder offset fades smoothly
+/// 24.6: inside close range (< 28 u horizontally), behind-view shoulder offset fades smoothly
 /// instead of clamping `fwd2 = 1.0f` and whipping yaw sideways (~+88 deg).
 #[test]
 fn lock_close_range_behind_does_not_whip() {
@@ -2304,7 +2304,7 @@ fn lock_close_range_behind_does_not_whip() {
     assert!(s.yaw.cos() < -0.8 && s.yaw.sin().abs() < 0.45, "close behind lock whipped sideways: yaw={} pitch={}", s.yaw, s.pitch);
 }
 
-/// 24.6 (#97.1 Must 2): locked target just inside `reach` at `height * 0.6` stays locked on frame 2.
+/// 24.6: locked target just inside `reach` at `height * 0.6` stays locked on frame 2.
 #[test]
 fn lock_reach_boundary_matches_acquire_and_hold() {
     let set = lock_aim_set();
@@ -2342,7 +2342,7 @@ fn lock_reach_boundary_matches_acquire_and_hold() {
     assert_eq!(p.lock_state().0, i32::from(rat0), "frame 2 must not drop target at same reach boundary");
 }
 
-/// 24.6 (#97.1 Must 3): repeated flicks with nobody on that side while locked target is occluded must NOT reset unseen timer.
+/// 24.6: repeated flicks with nobody on that side while locked target is occluded must NOT reset unseen timer.
 #[test]
 fn lock_flick_does_not_reset_unseen_timer() {
     let set = lock_aim_set();

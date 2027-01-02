@@ -16,13 +16,13 @@ constexpr uint32_t FILM_WORD_LINES = 2;
 constexpr uint32_t FILM_KIND_MPEG2 = 1;
 constexpr uint32_t FILM_SLOTS = 2;
 constexpr uint32_t FILM_HEAD_BYTES = 64;
-// ~610 KiB piece costs ~6.9 ms word sum + ~18.8 ms audio/video copy in one PS2 picture (#84, #88).
+// ~610 KiB piece costs ~6.9 ms word sum + ~18.8 ms audio/video copy in one PS2 picture.
 constexpr uint32_t FILM_MAX_CHUNK_BYTES = 768 * 1024;
 // Bits skipped by PS2 IPU IDEC before MB 0's macroblock_type:
 // 5-bit quantiser_scale_code + 1-bit extra_bit_slice + 1-bit first macroblock_address_increment.
 constexpr uint32_t FILM_IDEC_SKIP_BITS = 5 + 1 + 1;
 constexpr float FILM_HINT_SECONDS = 3.0f;
-constexpr float FILM_LATE_SECONDS = 0.05f;     // sound leads; picture > 50 ms late is dropped and counted (#88)
+constexpr float FILM_LATE_SECONDS = 0.05f;     // sound leads; picture > 50 ms late is dropped and counted
 constexpr float FILM_AHEAD_SECONDS = 0.05f;    // picture > 50 ms ahead of sound waits
 constexpr float FILM_MAX_WAIT_SECONDS = 0.1f;  // never wait > 100 ms after last shown frame
 
@@ -108,10 +108,10 @@ struct FilmPlayer {
     uint32_t words_bytes;
 };
 
-// Fast 32-bit word add + rotate-left by 1 bit checksum for FILM chunk bodies (#84).
+// Fast 32-bit word add + rotate-left by 1 bit checksum for FILM chunk bodies.
 uint32_t film_word_rot_sum(const uint8_t *data, uint32_t bytes);
 
-// Elementary-stream buffer with a read cursor: compacts via memmove only when a new piece needs the room (#84).
+// Elementary-stream buffer with a read cursor: compacts via memmove only when a new piece needs the room.
 struct FilmEsBuf {
     uint8_t *buf;
     uint32_t cap;
@@ -172,12 +172,12 @@ void film_leave(FilmPlayer &fp, Reads &q);
 bool film_decode_begin(FilmPlayer &fp, FilmChunkView *out);
 void film_decode_end(FilmPlayer &fp);
 
-// Audio-lead 3-way timing (#74.A, #88): > 50 ms late drops, > 50 ms ahead waits (at most 100 ms after last shown).
+// Audio-lead 3-way timing: > 50 ms late drops, > 50 ms ahead waits (at most 100 ms after last shown).
 FilmTiming film_timing(FilmPlayer &fp, float frame_pts_s, float now_s);
 bool film_should_show(FilmPlayer &fp, float frame_pts_s);
 void film_audio_advance(FilmPlayer &fp, float audio_s);
 
-// Pure stereo stream planner (#74.B, #78.2): starts both channels in one order once both have data;
+// Pure stereo stream planner: starts both channels in one order once both have data;
 // lets natural end run out without emitting stop; stops started channels once on abort.
 FilmAudioPlan film_audio_plan(const FilmAudioChan ch[2], int next_ch, uint32_t stream_part, uint32_t stream_ring, bool eof, bool abort);
 void film_audio_commit(FilmAudioChan ch[2], const FilmAudioPlan &plan);

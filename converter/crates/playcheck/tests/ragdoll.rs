@@ -1,5 +1,5 @@
 //! Integration tests for ragdolls in `runtime/play/people.cpp`:
-//! laws 19.28, 19.31, 19.32, ANSWERS.md #18.2, #19.3.
+//! laws 19.28, 19.31, 19.32.
 
 use kilnlight::tale;
 use playcheck::playing::{Files, Input, Playing, R2};
@@ -169,7 +169,7 @@ fn ragdoll_activates_on_death_and_moves_drawn_pose_not_d1_bones() {
     assert!(diff > 5.0, "expected drawn ragdoll pose to differ from D1 after lateral push (max diff={diff:.2})");
 }
 
-/// Law 19.35 (#195.2): up to 2 bodies fall at a time; a 3rd concurrent death uses D1 immediately.
+/// Law 19.35: up to 2 bodies fall at a time; a 3rd concurrent death uses D1 immediately.
 #[test]
 fn max_two_falling_and_third_uses_d1() {
     let mut t2 = tale::make();
@@ -210,7 +210,7 @@ fn max_two_falling_and_third_uses_d1() {
     assert_eq!(p.ragdoll_state(who[2]).0, STATE_D1, "19.35: 3rd concurrent death must use D1 immediately");
 }
 
-/// Law 19.35 (#195.2): two bodies falling together get 2 substeps each (4 max/picture)
+/// Law 19.35: two bodies falling together get 2 substeps each (4 max/picture)
 /// and settle to REST on the exact same frame as each does alone.
 #[test]
 fn two_falling_together_rest_same_time_as_alone() {
@@ -360,7 +360,7 @@ fn fallbacks_for_pre_dead_loaded_save_and_unloaded_ground() {
     assert_eq!(p3.ragdoll_state(potter3).3, 0);
 }
 
-/// ANSWERS.md #19.3 (MUST): when !ragdoll_good(r) triggers fallback, seen bodies blend smoothly over >= 0.5 s; unseen switch immediately.
+/// When !ragdoll_good(r) triggers fallback, seen bodies blend smoothly over >= 0.5 s; unseen switch immediately.
 #[test]
 fn fallback_blends_smoothly_when_seen_and_snaps_when_unseen() {
     let make_cliff = || {
@@ -410,9 +410,9 @@ fn fallback_blends_smoothly_when_seen_and_snaps_when_unseen() {
             break;
         }
     }
-    assert!(saw_blend, "#19.3: seen fallback must pass through BLEND_D1");
-    assert!(blend_frames >= 15, "#19.3: seen fallback blend lasted only {blend_frames} frames (< 0.5 s)");
-    assert!(max_step_jump < 20.0, "#19.3: seen fallback jumped {max_step_jump:.1} u in a single frame");
+    assert!(saw_blend, "seen fallback must pass through BLEND_D1");
+    assert!(blend_frames >= 15, "seen fallback blend lasted only {blend_frames} frames (< 0.5 s)");
+    assert!(max_step_jump < 20.0, "seen fallback jumped {max_step_jump:.1} u in a single frame");
 
     // Case B: unseen — must switch directly to D1 with 0 blend frames.
     let (files2, potter2) = make_cliff();
@@ -434,8 +434,8 @@ fn fallback_blends_smoothly_when_seen_and_snaps_when_unseen() {
             break;
         }
     }
-    assert!(reached_d1, "#19.3: unseen fallback must reach D1");
-    assert!(!saw_blend_unseen, "#19.3: unseen fallback must switch to D1 immediately without blending");
+    assert!(reached_d1, "unseen fallback must reach D1");
+    assert!(!saw_blend_unseen, "unseen fallback must switch to D1 immediately without blending");
 }
 
 /// Law 19.28 (synthetic wall-back reproducer of docs/bugs.md:270): D1 clips head behind wall, ragdoll keeps skin <= 6 behind.
@@ -503,7 +503,7 @@ fn head_against_wall_stays_clear_of_wall() {
     assert!(r_pen <= 6.0, "19.28: state={rst} drawn skin clipped {r_pen:.2} (wall={worst_w:.2}, floor={worst_f:.2}, d1={d1_pen:.2})");
 }
 
-/// Law 19.31 on read-only `$F` (ANSWERS.md #26.3, #90): all 14 gameplay errands lists (excluding film-only `aimed.errands`)
+/// Law 19.31 on read-only `$F`: all 14 gameplay errands lists (excluding film-only `aimed.errands`)
 /// x 2 views (eyes & behind) = 28 pairs match digest, errand index, and failure flag on every single picture (29.97/s) with ragdolls ON vs OFF.
 #[test]
 #[ignore]
@@ -550,7 +550,7 @@ fn twenty_eight_lists_keep_same_digest_on_and_off() {
     }
 }
 
-/// ANSWERS.md #26.1: shooting an already-dead body 4 or 5 times must not fill the push queue and starve
+/// Shooting an already-dead body 4 or 5 times must not fill the push queue and starve
 /// subsequent kills, and unconsumed pushes must be drained at the end of each step.
 #[test]
 fn corpse_shots_do_not_starve_death_push_queue() {
@@ -611,7 +611,7 @@ fn corpse_shots_do_not_starve_death_push_queue() {
         let got = run_case(shots, true, false);
         assert!(
             dist3(got, pushed) < 1e-4,
-            "#26.1: after {shots} corpse shots, victim push was lost (got={got:?} pushed={pushed:?} unpushed={unpushed:?})"
+            "after {shots} corpse shots, victim push was lost (got={got:?} pushed={pushed:?} unpushed={unpushed:?})"
         );
     }
     // Compare unconsumed push against a fresh victim killed on the exact same step without any queued push.
@@ -652,11 +652,11 @@ fn corpse_shots_do_not_starve_death_push_queue() {
     let after_stale = run_case(0, false, true);
     assert!(
         dist3(after_stale, unpushed_same_step) < 1e-4,
-        "#26.1: unconsumed push lingered into next step (got={after_stale:?} unpushed={unpushed_same_step:?})"
+        "unconsumed push lingered into next step (got={after_stale:?} unpushed={unpushed_same_step:?})"
     );
 }
 
-/// ANSWERS.md #61.1 (MUST): with one death-push slot, hitting a creature, seated person, or the player
+/// With one death-push slot, hitting a creature, seated person, or the player
 /// first in the same step/blast must never steal the slot from a ragdoll-eligible humanoid.
 #[test]
 fn non_ragdoll_hits_do_not_steal_death_push_slot() {
@@ -759,10 +759,10 @@ fn non_ragdoll_hits_do_not_steal_death_push_slot() {
         let unpushed = run_case(Some(decoy), false, false);
         let pushed = run_case(Some(decoy), false, true);
         let got = run_case(Some(decoy), true, true);
-        assert!(dist3(pushed, unpushed) > 5.0, "#61.1 {decoy}: expected push to move victim hips");
+        assert!(dist3(pushed, unpushed) > 5.0, "{decoy}: expected push to move victim hips");
         assert!(
             dist3(got, pushed) < 1e-3,
-            "#61.1: {decoy} hit stole death_pushes[0] (got={got:?} pushed={pushed:?} unpushed={unpushed:?})"
+            "{decoy} hit stole death_pushes[0] (got={got:?} pushed={pushed:?} unpushed={unpushed:?})"
         );
     }
 }
@@ -870,7 +870,7 @@ fn drawn_skin_clearance_across_all_disc_rooms() {
                         return None;
                     }
                     p.hold(who, at);
-                    // Try default angle first, then rotate around 8 directions and closer distances until visible (#61.3).
+                    // Try default angle first, then rotate around 8 directions and closer distances until visible.
                     let mut placed_cam = false;
                     for dist in [120.0f32, 80.0, 50.0, 32.0] {
                         for k in 0..9 {
@@ -897,7 +897,7 @@ fn drawn_skin_clearance_across_all_disc_rooms() {
                     let (st, _, _, _, rpts) = p.ragdoll_state(who);
                     let mut drawn = p.drawn_points(who);
                     if drawn.is_empty() {
-                        // Body may have slid slightly out of frame; re-aim camera at resting/body position once (#61.3).
+                        // Body may have slid slightly out of frame; re-aim camera at resting/body position once.
                         let aim = if on && st == STATE_REST { rpts[0] } else { [at[0], at[1], at[2] + 20.0] };
                         face_point(&mut p, aim);
                         p.step(Some(&Input::default()), PICTURE).unwrap();
@@ -946,15 +946,15 @@ fn drawn_skin_clearance_across_all_disc_rooms() {
     }
     println!("19.28 summary ($F 11 rooms): total={total_samples} seen={seen_samples} dropped={dropped_samples} r_rest={r_rest} r_fallback={r_fallback} d1_worst={d1_worst:.2} d1_over6={d1_over6} r_worst_wall={r_worst_wall:.2} r_worst_floor={r_worst_floor:.2} r_over6={r_over6} worst=({worst_detail})");
     assert!(total_samples > 0, "expected at least one candidate sample in $F");
-    assert!(seen_samples * 2 >= total_samples, "19.28 (#61.3): only {seen_samples}/{total_samples} samples seen (dropped={dropped_samples}, need >= 50%)");
+    assert!(seen_samples * 2 >= total_samples, "19.28: only {seen_samples}/{total_samples} samples seen (dropped={dropped_samples}, need >= 50%)");
     assert!(r_tested > 0, "expected at least one tested corpse in $F");
     assert!(
         r_over6 <= 1 && (r_over6 == 0 || worst_detail.starts_with("ROOM04 who=0x1b8 spawn:")),
-        "19.28 (#68.2): {r_over6} resting disc-room corpses had skin > 6 units behind a wall or floor ({worst_detail}; only open docs/bugs.md ROOM04 who=0x1b8 spawn is allowed)"
+        "19.28: {r_over6} resting disc-room corpses had skin > 6 units behind a wall or floor ({worst_detail}; only open docs/bugs.md ROOM04 who=0x1b8 spawn is allowed)"
     );
 }
 
-/// ANSWERS.md #68.1: on death frame start_corpse_ragdoll consumes the picture's budget (0 substeps run),
+/// On death frame start_corpse_ragdoll consumes the picture's budget (0 substeps run),
 /// and each subsequent picture (including 0.1 s hitch frames) runs at most 2 substeps (carrying unrun time).
 #[test]
 fn frame_step_budget_caps_substeps_and_defers_start() {
@@ -971,7 +971,7 @@ fn frame_step_budget_caps_substeps_and_defers_start() {
     p.kill(potter);
     p.step_no_show(PICTURE);
     let (b0, ..) = p.ragdoll_slot_probe(potter).expect("expected active ragdoll slot after death");
-    assert_eq!(b0[12], 0, "#68.1: death frame ran {} substeps alongside ragdoll_start (expected 0)", b0[12]);
+    assert_eq!(b0[12], 0, "death frame ran {} substeps alongside ragdoll_start (expected 0)", b0[12]);
 
     let mut prev_steps = b0[12];
     let mut max_delta = 0i32;
@@ -989,7 +989,7 @@ fn frame_step_budget_caps_substeps_and_defers_start() {
         let (bi, ..) = p.ragdoll_slot_probe(potter).expect("falling slot");
         let ds = bi[12] - prev_steps;
         max_delta = max_delta.max(ds);
-        assert!(ds <= 2, "#68.1: picture {f} (dt={dt:.3}) ran {ds} substeps (exceeds per-picture budget 2)");
+        assert!(ds <= 2, "picture {f} (dt={dt:.3}) ran {ds} substeps (exceeds per-picture budget 2)");
         if bi[0] != 0 {
             assert!(!saw_deferred_rest, "deferred resting slot must finish on the very next picture");
             assert!(ds > 0, "resting slot was only supposed to defer on a picture where substeps ran");
@@ -998,14 +998,14 @@ fn frame_step_budget_caps_substeps_and_defers_start() {
         }
         prev_steps = bi[12];
     }
-    assert!(frames_until_rest > 0, "#68.1: body never settled within 290 frames");
+    assert!(frames_until_rest > 0, "body never settled within 290 frames");
     assert!(saw_deferred_rest, "finish_ragdoll_slot must defer off the ran > 0 picture where step_once rests");
     assert_eq!(prev_steps, deferred_rest_steps, "finish_ragdoll_slot picture must not run extra substeps");
-    assert_eq!(p.ragdoll_state(potter).0, STATE_REST, "#68.1: expected REST after budgeted fall");
+    assert_eq!(p.ragdoll_state(potter).0, STATE_REST, "expected REST after budgeted fall");
     assert_eq!(max_delta, 2, "expected 2 substeps on normal/hitch pictures (got max_delta={max_delta})");
 }
 
-/// ANSWERS.md #18.2: chair-height seated NPC killed in one shot with ragdolls ON leaves seat with head <= 60 after 1 s and at rest.
+/// Chair-height seated NPC killed in one shot with ragdolls ON leaves seat with head <= 60 after 1 s and at rest.
 #[test]
 fn seated_death_with_ragdoll_leaves_chair_head_under_60() {
     let mut t = tale::make();
@@ -1106,7 +1106,7 @@ fn joint_checks(pts: &[[f32; 3]; 16]) -> (f32, f32, bool) {
     (max_hip_deg, max_knee_fwd, elbow_bad)
 }
 
-/// ANSWERS.md #27.3 / #27.4 (Q12): across all 11 real disc rooms (`$F`), every humanoid person dying
+/// Across all 11 real disc rooms (`$F`), every humanoid person dying
 /// (a) where they stand AND (b) 20 units from a nearby wall facing 8 directions:
 /// `0` begin inside a solid and `<= 5/100` given up to D1.
 #[test]
@@ -1257,7 +1257,7 @@ fn real_rooms_standing_and_wall_falls_meet_q12() {
     assert!(r_fallback <= 3, "27.4/#61.6 (Q12 45): {r_fallback}/{total_started} ({pct:.2}%) given up to D1 (> 3)");
 }
 
-/// Diagnostic matching ANSWERS.md §27.2 / #61.6: 60 falls in each of the 11 real `$F` rooms (660 total, with real `g.solids`),
+/// Diagnostic: 60 falls in each of the 11 real `$F` rooms (660 total, with real `g.solids`),
 /// printing exact `begin_in_solid`, D1 give-up rate, and per-rule breakdown.
 #[test]
 #[ignore]

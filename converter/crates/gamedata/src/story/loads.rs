@@ -141,7 +141,7 @@ pub struct LoadSet {
 
 /// Base-game `LSCR` form IDs whose tips describe features not present in our engine.
 /// Form IDs and general reasons only; no game text.
-/// Re-enable when those features land (#53.3): the 10 `SkipReason::Vats` tips once VATS is joined
+/// Re-enable when those features land: the 10 `SkipReason::Vats` tips once VATS is joined
 /// (for those true of our engine), the 7 `SkipReason::Repair` tips once wear/repair lands, and
 /// the 2 `SkipReason::Limbs` tips once limb damage lands.
 pub const EXCLUDED_TIPS: &[(u32, SkipReason)] = &[

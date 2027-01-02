@@ -139,7 +139,7 @@ fn style_pages_are_checked_before_use() {
         }
         assert!(check(&with_word(d.clone(), table + 12 + part, 0)).is_some());
         assert!(check(&with_word(d.clone(), table + 12 + part, table as u32)).is_some());
-        // #218.4: printable bytes before the end of the page table (names or a page's tenths byte) must also be refused.
+        // Printable bytes before the end of the page table (names or a page's tenths byte) must also be refused.
         let name_off = u(44);
         assert_eq!(wrong(table + 12 + part, name_off), NOT_THERE, "part {part}: name_offset");
         let mut two = style(&[(25, "First page", "Sub"), (50, "Second page", "Sub")]);
@@ -366,7 +366,7 @@ fn pages_go_by_the_clock_and_a_button_after_a_second() {
     assert!(!unsafe { law_pages_on(&p) } && !unsafe { law_pages_step(&mut p, true, 0.0) }, "and nothing more");
     assert_eq!((unsafe { law_pages_at(&p) }, light(&p)), (3, 0.0));
 
-    // #218.3: natural transition while button is up, then press & hold on the very first step of the next page must end it early (~3.8-3.9 s).
+    // Natural transition while button is up, then press & hold on the very first step of the next page must end it early (~3.8-3.9 s).
     let d2 = style(&[(25, "One", ""), (25, "Two", "")]);
     let f2 = File::new(&d2);
     unsafe { law_pages_start(&mut p, f2.at()) };

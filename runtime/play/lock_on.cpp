@@ -154,15 +154,15 @@ bool lock_update(Lock &l, const LockIn &in) {
     l.learn_pulse = 0;
     if (in.load) return lock_drop_load(l, in.l1_held), false; // Load
     if (fabsf(in.stick_x) < lock_tune::FLICK_LOW) l.flick_armed = true; // StickReturn
-    if (in.l2_pressed && !in.vats && in.alive && !in.page) { // OpenVats (#62.3)
+    if (in.l2_pressed && !in.vats && in.alive && !in.page) { // OpenVats
         l.vats_who = l.who;
         return lock_drop_hard(l, in.l1_held), false;
     }
     if (!in.l1_held) return lock_drop_hard(l, false), false; // ReleaseL1
     const bool ok = in.opt_lock && in.alive && !in.page && !in.vats;
-    // Raise < 1 (#91.2): while only raising is missing, wait without consuming L1 or setting HARD.
+    // Raise < 1: while only raising is missing, wait without consuming L1 or setting HARD.
     if (in.raising && !l.l1 && ok) return false;
-    // CanLock: reloading intentionally does NOT block lock (#62.2).
+    // CanLock: reloading intentionally does NOT block lock.
     if (!(ok && in.gun_ok)) return lock_drop_hard(l, true), false;
     if (!l.l1) { // PressL1
         lock_drop_hard(l, false);
@@ -178,11 +178,11 @@ bool lock_update(Lock &l, const LockIn &in) {
         else if ((l.unseen += dt) >= lock_tune::UNSEEN_DROP) drop_world(l);
         else l.seen_stage = 1;
     }
-    if (!l.who && l.after_drop == AfterDrop::WORLD && (l.world_left -= dt) <= 0.0f) { // WorldDropExpires (#62.1)
+    if (!l.who && l.after_drop == AfterDrop::WORLD && (l.world_left -= dt) <= 0.0f) { // WorldDropExpires
         l.world_left = 0.0f;
         l.after_drop = AfterDrop::NONE;
     }
-    // Flick (#62.1): only while locked or within 2 s world-drop window (both exclude NONE free aim and HARD drop).
+    // Flick: only while locked or within 2 s world-drop window (both exclude NONE free aim and HARD drop).
     if (l.flick_armed && (l.who || l.after_drop == AfterDrop::WORLD) && fabsf(in.stick_x) >= lock_tune::FLICK_HIGH) {
         const int idx = pick_best(in.slots, in.slot_count, true, l.who, l.slot, in.stick_x > 0.0f);
         l.flick_armed = false;
@@ -240,7 +240,7 @@ void lock_step(Game &g, const Input &in, float dt, bool busy, bool stands_still)
     const float hfrac = lock_tune::PITCH_LOW + l.aim_part * (lock_tune::PITCH_HIGH - lock_tune::PITCH_LOW);
     const float dx = tw.body.feet[0] - eye[0], dy = tw.body.feet[1] - eye[1], dz = tw.body.feet[2] + tw.file->height * hfrac - eye[2];
     const float h2 = dx * dx + dy * dy;
-    // Fade behind-view shoulder offset smoothly inside 64 u so close targets never clamp/whip (#97.1).
+    // Fade behind-view shoulder offset smoothly inside 64 u so close targets never clamp/whip.
     const float s = (g.behind.on ? g.behind.far * (1.0f / BEHIND_LEN) : 0.0f) * fminf(h2 * (1.0f / (64.0f * 64.0f)), 1.0f);
     // Exact shoulder offset for behind_from (28 right, 6 up), scaled by walls.
     const float rx = s * 28.0f, ry = s * 6.0f, fwd2 = fmaxf(h2 - rx * rx, 1.0f), fwd = sqrtf(fwd2);

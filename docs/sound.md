@@ -39,7 +39,7 @@ Every sound gets one recording before any gets a second.
 
 ## Step 1: the game's own effects
 
-Counted on the disc of 2026-12-24 with the second lesson, what can be made, and the fight for the town (branch `look` at 2f720d0).
+Counted on the disc of 2026-12-24 with the second lesson, what can be made, and the fight for the town (branch `look`).
 
 Made by `converter/crates/bank`; `gamedata/src/sound.rs` reads the records. What happens in play is told by `runtime/play/noises.cpp` and by
 those who do it (`happens`), which form makes which sound stands in the file, and `runtime/core/bank.cpp` brings the two together.

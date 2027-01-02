@@ -233,7 +233,7 @@ fn letters_are_sharp_and_in_their_places() {
 }
 
 /// Over the film the picture is 640 dots across: each letter is as much wider as its place is farther (5/4), so the
-/// right edge of one and the left edge of the next keep the gap that they have 512 across (#163 a).
+/// right edge of one and the left edge of the next keep the gap that they have 512 across.
 #[test]
 fn letters_640_across_keep_their_gaps() {
     let (f, _) = font();

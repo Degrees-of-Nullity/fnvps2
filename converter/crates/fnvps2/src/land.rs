@@ -101,7 +101,7 @@ pub fn piece(land: &[u8], at: [f32; 2]) -> Result<Option<roomtool::titles::Piece
 }
 
 /// Reads only the header, one square entry, and that single piece from `LAND00.DAT` on disk via `Seek + Read`,
-/// avoiding loading the full ~470 MiB file into RAM (`#221`, law 50.2).
+/// avoiding loading the full ~470 MiB file into RAM (law 50.2).
 pub fn piece_from_file(path: &std::path::Path, at: [f32; 2]) -> Result<Option<roomtool::titles::Piece>, String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = std::fs::File::open(path).map_err(|e| format!("LAND00.DAT is not in {}: {}", path.parent().unwrap_or(path).display(), crate::system::plain_io_text(e.to_string())))?;

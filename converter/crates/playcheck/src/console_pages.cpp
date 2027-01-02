@@ -35,7 +35,7 @@ typedef struct Outcome { // as `Outcome` in console.rs
     float step;
     int32_t wanted;
     const char *wrong; // what the fakes found wrong with the lines, or nothing
-    uint32_t fell_through; // #218.1/.2: 1 when turn 0 reached the outer frame body (`if (want_film)` / draw) without `continue;`
+    uint32_t fell_through; // 1 when turn 0 reached the outer frame body (`if (want_film)` / draw) without `continue;`
 } Outcome;
 
 Scene scene; // the console has one; the lines empty its quads and fill them again
@@ -99,7 +99,7 @@ extern "C" Outcome playing_console_pages(const StyleHeader *of, int32_t wanted, 
     if (setjmp(runaway) == 0) {
         for (uint32_t turn = 0; turn < 2; ++turn) {
 // @@ the console's lines @@
-            // #218.1/.2: reaching here means the pages block fell through to `if (want_film)` / frame body without `continue;`.
+            // Reaching here means the pages block fell through to `if (want_film)` / frame body without `continue;`.
             if (turn == 0 && !wrong && !want_pages) ++fell_through;
         }
     } // what was asked for is told all the same

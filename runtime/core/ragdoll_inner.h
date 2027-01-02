@@ -21,24 +21,24 @@ constexpr float FLOOR_CUSHION = 0.10f; // aligned with SLIDE_BACKOFF so resting 
 constexpr float BASE_DAMPING = 0.992f; // light air drag only; resting comes from contact friction, not global air damping
 constexpr float GROUND_MU = 1.0f;      // Coulomb kinetic friction coefficient while touching a solid
 constexpr float CONTACT_TAN_KEEP = 0.80f; // tangent drag on grounded points (complements Coulomb friction; no global air damping)
-constexpr float DROP_LIMIT = 128.0f;   // hips > 128 below death anchor fall back to D1 (ANSWERS.md §17.4)
-constexpr float FAST_CHECK_AGE = 4.0f;   // give up early if trembling > 60 u/s for 1 s past 4 s (ANSWERS.md #39.2)
+constexpr float DROP_LIMIT = 128.0f;   // hips > 128 below death anchor fall back to D1
+constexpr float FAST_CHECK_AGE = 4.0f;   // give up early if trembling > 60 u/s for 1 s past 4 s
 constexpr float FAST_SPEED_LIMIT = 60.0f;
 constexpr uint8_t FAST_HOLD_STEPS = 60;  // 1.0 s continuous at 60 Hz
-constexpr float MAX_UPRIGHT_DZ = 30.0f; // resting |HEAD.z - HIPS.z| > 30 counts as still upright (§18/§19)
+constexpr float MAX_UPRIGHT_DZ = 30.0f; // resting |HEAD.z - HIPS.z| > 30 counts as still upright
 constexpr float MAX_UPRIGHT_CHEST_DZ = 25.0f; // resting |CHEST.z - HIPS.z| > 25 catches slouched-upright torsos
 constexpr float HIP_CLAMP = RAGDOLL_HIP_LIMIT - 0.1f;
 constexpr float CALM_WINDOW = 0.25f;   // net motion window (suppresses micro-shiver checks)
 constexpr float CALM_MOVE = 1.5f;      // units per window (6 units/s)
 constexpr float CALM_HOLD = 0.75f;     // seconds of calm windows before rest
 constexpr float MIN_STICK = 0.5f;
-constexpr float MIN_PAIR_DIST = 2.0f;  // minimum distance between active points at rest (§17.2)
-constexpr float MAX_KNEE_FWD_RAD = 0.26f; // ~15 deg strict inner limit under §17.3's 20 deg bar
-constexpr float MAX_HIP_FLEX_COS = -0.615661f;      // cos(128 deg) inner limit under #19.4's 130 deg bar
-constexpr float MAX_HIP_FLEX_REST_COS = -0.642787f; // cos(130 deg) strict rest-gate limit (#19.4, avoids 130.0001 rounding)
+constexpr float MIN_PAIR_DIST = 2.0f;  // minimum distance between active points at rest
+constexpr float MAX_KNEE_FWD_RAD = 0.26f; // ~15 deg strict inner limit under the 20 deg bar
+constexpr float MAX_HIP_FLEX_COS = -0.615661f;      // cos(128 deg) inner limit under the 130 deg bar
+constexpr float MAX_HIP_FLEX_REST_COS = -0.642787f; // cos(130 deg) strict rest-gate limit (avoids 130.0001 rounding)
 constexpr int SOLVE_ROUNDS = 8;
 
-// #195.1 B3 standing-pose strength decay (reports/fall-clip.md, law 19.34):
+// B3 standing-pose strength decay (law 19.34):
 // exact group mapping from proto190.cpp: trunk/trunk-knee (0.65 s, 0.92), hips-foot (0.25 s, 0.75),
 // arms (0.35 s, 0.55); feet hold softly for 0.28 s (0.95).
 inline constexpr uint8_t STRENGTH_PAIRS[RAGDOLL_STRENGTH_STICKS][2] = {
@@ -56,7 +56,7 @@ constexpr float STRENGTH_MAX_T = 0.65f;
 constexpr float STRENGTH_FOOT_T = 0.28f;
 constexpr float STRENGTH_FOOT_K = 0.95f;
 
-// #216 B4 constants grounded in docs/spec-notes/ragdoll.md (skeleton.nif bounds).
+// B4 constants grounded in docs/spec-notes/ragdoll.md (skeleton.nif bounds).
 inline constexpr uint8_t MIN_PAIRS[RAGDOLL_MIN_STICKS][2] = {
     {RAGDOLL_CHEST, RAGDOLL_L_KNEE},
     {RAGDOLL_CHEST, RAGDOLL_R_KNEE},
@@ -70,19 +70,19 @@ inline constexpr uint8_t STRETCH_PAIRS[RAGDOLL_STRETCH_STICKS][2] = {
     {RAGDOLL_HIPS, RAGDOLL_L_FOOT},
     {RAGDOLL_HIPS, RAGDOLL_R_FOOT},
 };
-constexpr float B4_TIP_COS = 0.819152f;         // cos(35 deg): trunk lean that releases legs (#216.1)
-constexpr float B4_TIP_MAX_T = 0.50f;           // max seconds legs hold before releasing (#216.1)
-constexpr float B4_HEAD_SPEED_BASE = 155.0f;    // linear blow speed at head for standard shot (#216.1: 150..220)
+constexpr float B4_TIP_COS = 0.819152f;         // cos(35 deg): trunk lean that releases legs
+constexpr float B4_TIP_MAX_T = 0.50f;           // max seconds legs hold before releasing
+constexpr float B4_HEAD_SPEED_BASE = 155.0f;    // linear blow speed at head for standard shot (150..220)
 constexpr float B4_LEG_RELEASE_T = 0.12f;       // seconds after tip for leg hold to decay to 0
 constexpr float B4_FOOT_RELEASE_T = 0.08f;      // seconds after tip for foot anchor to decay to 0
 constexpr float B4_TRUNK_RELEASE_T = 0.25f;     // seconds after tip for trunk/arm sticks to decay to 0
-constexpr float B4_MIN_CHEST_THIGH_COS = 0.156434f; // cos(81 deg): 180 - (45 hip + 54 spine) from skeleton.nif (#216.2)
-constexpr float B4_STRETCH_FRAC = 0.90f;        // 85..95% standing length (#216.3)
-constexpr float B4_STRETCH_T = 0.50f;           // pull lasts 0.5 s after chest < 40 (#216.3)
-constexpr float B4_STRETCH_K = 0.14f;           // weak pull strength (#216.3)
-constexpr float B4_MAX_REST_HIGH = 30.0f;       // max height above ground at rest except shoulders/hips (#216.3)
+constexpr float B4_MIN_CHEST_THIGH_COS = 0.156434f; // cos(81 deg): 180 - (45 hip + 54 spine) from skeleton.nif
+constexpr float B4_STRETCH_FRAC = 0.90f;        // 85..95% standing length
+constexpr float B4_STRETCH_T = 0.50f;           // pull lasts 0.5 s after chest < 40
+constexpr float B4_STRETCH_K = 0.14f;           // weak pull strength
+constexpr float B4_MAX_REST_HIGH = 30.0f;       // max height above ground at rest except shoulders/hips
 
-// Body-scoped solid cache (ANSWERS.md #44.4): collects triangles in exact room order once per step
+// Body-scoped solid cache: collects triangles in exact room order once per step
 // so collect_planes / sweep_ball / stick_hit never re-walk RoomGrid. Overflows fall back to ball_room / ray_room.
 constexpr float BALL_TOUCHES = 0.05f;
 constexpr int BALL_STEPS = 32;

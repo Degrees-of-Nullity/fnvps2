@@ -22,7 +22,7 @@ const CLOSE: f32 = 1.8;
 const OPEN: f32 = 1.2;
 /// A hat's cells were made thicker by about this, in units, and a little stays: the head is not to come through.
 const THICKER: f32 = 0.4;
-/// Minimum triangle budget reserved when simplifying headgear separately (#187c), capped at budget / 3.
+/// Minimum triangle budget reserved when simplifying headgear separately, capped at budget / 3.
 const HAT_MIN_TRIS: usize = 64;
 /// As many over glasses: with fewer its brim hangs down before them on one side.
 const HAT_WITH_GLASSES: usize = 80;
@@ -1002,7 +1002,7 @@ fn seen(p: V3, out: V3, n: V3, found: &Found, cloth: Option<&Found>, paints: &[O
         let from: V3 = std::array::from_fn(|k| p[k] + out[k] * LOOK);
         let mut hits = found.along(from, out.map(|v| -v), LOOK + DEEP);
         if front && hits.iter().any(|h| faces(h.1)) { hits.retain(|h| faces(h.1)) }
-        // Composite soft non-skin hits (brows, lashes, hair cards) front-to-back over cloth or skin behind (#235.4).
+        // Composite soft non-skin hits (brows, lashes, hair cards) front-to-back over cloth or skin behind.
         // Skip duplicate hits at the same texture and distance (shared diagonal edges or coplanar double-sided cards).
         let mut acc = [0.0f32; 3];
         let mut acc_a = 0.0f32;

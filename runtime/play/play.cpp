@@ -833,7 +833,7 @@ void play_loose(Game &g, const RoomPicture &picture, LandTable *land) {
     }
 }
 
-// #192.2 (24.2): living enemy under the cross with a free line (display-only, 1 ray / 0.1 s, immediate on change).
+// Law 24.2: living enemy under the cross with a free line (display-only, 1 ray / 0.1 s, immediate on change).
 Form enemy_under_cross(Game &g, bool active, float dt) {
     CrossEnemy &ce = g.cross_enemy;
     if (!active) {
@@ -1152,7 +1152,7 @@ bool ending_check(const story::Story &s) {
     return false;
 }
 
-bool hints_vats_possible(Game &g) { return g.aims != nullptr && !g.hints.l2_pressed && g.lock.vats_ready; } // #79.4: gated on lock/first hint inside hints.cpp
+bool hints_vats_possible(Game &g) { return g.aims != nullptr && !g.hints.l2_pressed && g.lock.vats_ready; } // gated on lock/first hint inside hints.cpp
 
 uint32_t play_digest(const Game &g) {
     const story::Story &s = g.story;
@@ -1253,7 +1253,7 @@ static void talk_camera(const Game &g, const Quads &quads, Camera &cam) {
     }
 }
 
-// Visual-only behind-camera slide forward along v.ahead so the crosshair stays on the exact line of the shot (ANSWERS.md #8).
+// Visual-only behind-camera slide forward along v.ahead so the crosshair stays on the exact line of the shot.
 static void behind_camera(const Game &g, Camera &cam) {
     if (!g.room || !g.behind.on || g.story.state->talk.who || behind_front(g)) return;
     float head[3];

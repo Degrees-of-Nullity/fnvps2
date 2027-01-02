@@ -255,7 +255,7 @@ void chooses(Game &g, const Input &in, float dt) {
     Aiming &a = g.aiming;
     if (g.menus.own != Page::AIM || g.menus.page != Page::AIM || !same(g)) return aiming_off(g);
     a.open = fminf(a.open + dt / OPENS, 1.0f), a.turned = fminf(a.turned + dt / TURNS, 1.0f);
-    // One of them in each picture, locked target first (#79.4), then nearest to the cross.
+    // One of them in each picture, locked target first, then nearest to the cross.
     AimEnemy *next = nullptr;
     for (int i = 0; i < a.count; ++i) {
         AimEnemy &e = a.enemies[i];
@@ -284,7 +284,7 @@ void chooses(Game &g, const Input &in, float dt) {
         a.runs = false;
         memcpy(a.feet, g.me.feet, sizeof a.feet);
         // Decide the first shot's view now so behind_step(g, 0) never flashes eyes for 1 frame; clear
-        // `seen` afterwards so plays() still initializes `was`/`went` identically on the next frame (#243.2).
+        // `seen` afterwards so plays() still initializes `was`/`went` identically on the next frame.
         const AimShot &first = a.queue.shot[0];
         for (int i = 0; i < a.count; ++i)
             if (a.enemies[i].who == first.who) {
@@ -510,7 +510,7 @@ void aiming_tell(Game &g) {
     for (int i = 0; i < a.queue.count; ++i) s.left -= a.queue.shot[i].rounds * (shoots(w) ? uses_of(w) : 1);
     if (const AimWeapon *own = aim_weapon(g.aims, g.story.forms[a.weapon].id); own && special_of(g, *own, a.weapon)) s.special_times = float(own->times) / 100, s.special_cost = cost_of(g, *own, true), s.special_fells = own->fells;
     s.can_go = a.queue.count > 0;
-    // What bursts says when and how far (70 units a metre), and whether the player stands in it by the chosen enemy (#157.2).
+    // What bursts says when and how far (70 units a metre), and whether the player stands in it by the chosen enemy.
     const story::Throw *sent = g.story.thrown(a.weapon);
     if (sent && sent->radius > 0 && sent->way != story::THROW_WAITS) s.burst[0] = fmaxf(sent->fuse, 0.0f), s.burst[1] = float(sent->radius) / 70.0f;
     if (a.enemy == a.count) return;
@@ -587,7 +587,7 @@ void aiming_step(Game &g, const Input &in, float dt, bool busy, bool still) {
         break;
     case Aiming::DRAWS:
         a.since += dt;
-        if (busy || (in.pressed & (BUTTON_CIRCLE | BUTTON_START | BUTTON_SELECT)) || a.since > DRAWS || !weapon_can(g)) aiming_off(g); // "drawing has an end" (V-3); L2 again does nothing (#87.1)
+        if (busy || (in.pressed & (BUTTON_CIRCLE | BUTTON_START | BUTTON_SELECT)) || a.since > DRAWS || !weapon_can(g)) aiming_off(g); // "drawing has an end" (V-3); L2 again does nothing
         else if (g.story.wields(player(g)) != a.weapon) off(g, TOLD_OTHER);
         else if (const int why = refused(g)) off(g, why);
         else if (in_hand(g)) open(g, a.prefer);

@@ -237,7 +237,7 @@ their shape: in about one view of ten in the town a house 500 to 1,500 units awa
 small things near the border helped a little (from 6.3 to 6.1% in the mean); half the error for everything near helped more (5.6%), but the heaviest view of a piece then has 11% more triangles
 in the median and 26,700 instead of 21,200 at most.
 
-**The last picture over the new one** (`outdoors fades`; historical measurement — `lay_over` was later removed in `#47.4` after law `10.18` showed the overlay darkened the picture and ghosted HUD toasts). For 8 pictures after an exchange the last shown picture was laid over the
+**The last picture over the new one** (`outdoors fades`; historical measurement — `lay_over` was later removed after law `10.18` showed the overlay darkened the picture and ghosted HUD toasts). For 8 pictures after an exchange the last shown picture was laid over the
 new one with 84, 77, 69, 60, 49, 37, 25 and 12 of 128. Counted: dots that change by more than 60 in the sum of their three colours from one picture to the next, and
 would not on the same step without an exchange; of each walk over a border its worst picture. Limit said before: 3% at 95% of the borders in the town.
 
@@ -300,7 +300,7 @@ To repeat: `outdoors --game <dir> --out build/outdoors <cells | views | heavy | 
 Sources: [PCSX2's drive timing](https://github.com/PCSX2/pcsx2/blob/master/pcsx2/CDVD/CDVD_internal.h); NVForever's
 `docs/spec-notes/world.md` and `physics.md` for the formats, the running speed and the original's distances.
 
-## What stops each of the 185 opening land squares (`#193.1`, 2026-12-30)
+## What stops each of the 185 opening land squares (2026-12-30)
 
 Measured from `LAND00.DAT` (exact `pieces.rs` 7x7 eye grid with `room.visible` and `*origin`, 32 yaw x 5 pitch ways),
 calibrated against 6 full `Land::piece` runs (exact `diff = 0` triangles on all 6: squares `213`, `96`, `229`, `89`, `132`, `90`).
@@ -312,7 +312,7 @@ Limits in `outdoors/src/pieces.rs`: `BUDGET = 19,100` triangles (`MOST = 27,000 
 - **Count by stop reason** (`triangles`: `max_sent >= 17,000`; `bytes`: `raw_bytes >= 5.5 MB` or `tris >= 0.85 * most_tris`; `room_left`: neither): **`room_left = 139` (`75.1%`)**, `triangles = 35` (`18.9%`), `bytes = 10` (`5.4%`), `tri+bytes = 1` (`0.5%`).
 - **Textures (`squeeze_seen` post-pass):** `tex_kib >= 1,500`: `57` (`30.8%`); `>= 1,450`: `64` (`34.6%`).
 - **6 calibrated `Land::piece` pixel steps:** `213 -> 4.00` (`147.9 s`, `sent 11,371`), `96 -> 4.00` (`109.6 s`, `sent 14,781`), `229 -> 4.00` (`94.8 s`, `sent 9,619`), `89 -> 11.31` (`47.5 s`, `sent 17,920`), `132 -> 8.00` (`135.9 s`, `sent 17,426`), `90 -> 4.00*` (`139.8 s`, `sent 17,635`, `raw 5.99 MB`, `GIVE > 0` or byte cap).
-- **Verdict for `#193.2`:** **Yes — `139 / 185` (`75.1%`, well above the `1/3` = `62 / 185` bar) have headroom under both `19,100` triangles and `6.1 MB`.** Note that `57 / 185` (`30.8%`) are already texture-squeezed to `>= 1,500 KiB`, and lowering `LEAST_PIXELS` from `4.0` to `2.0` will spend the remaining triangle/byte room on the sparse/mid squares while leaving the `36` triangle-capped squares near `19,100`.
+- **Verdict:** **Yes — `139 / 185` (`75.1%`, well above the `1/3` = `62 / 185` bar) have headroom under both `19,100` triangles and `6.1 MB`.** Note that `57 / 185` (`30.8%`) are already texture-squeezed to `>= 1,500 KiB`, and lowering `LEAST_PIXELS` from `4.0` to `2.0` will spend the remaining triangle/byte room on the sparse/mid squares while leaving the `36` triangle-capped squares near `19,100`.
 
 | sq | (gx,gy) | max_sent | tris / most | raw MB | tex KiB | pixels (if run) | stop |
 |---:|:---:|---:|---:|---:|---:|---:|---|

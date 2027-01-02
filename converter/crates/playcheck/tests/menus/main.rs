@@ -2587,7 +2587,7 @@ fn the_page_of_aimed_fire_holds_whatever_comes() {
         assert!(blow.iter().any(|w| w.replace(' ', "") == word.replace(' ', "")), "{word} is missing in {blow:?}");
     }
     assert!(!said.iter().any(|w| w.to_lowercase().contains("special")));
-    // #157.2 / 45.1: what is thrown and bursts says when and how far, and in the colour of a warning that the player is in it.
+    // 45.1: what is thrown and bursts says when and how far, and in the colour of a warning that the player is in it.
     let squeezed = |words: &[String]| words.iter().map(|w| w.replace(' ', "")).collect::<Vec<_>>().join("|");
     assert!(!squeezed(&said).contains("goesoffafter") && !squeezed(&said).contains("youareinit"));
     let bomb = Hud { aim: Aim { kind: 2, burst: [5.0, 10.7], ..hud.aim }, ..hud };
@@ -3263,7 +3263,7 @@ fn hit_bar_yields_to_cross_prompt_and_empties_when_dead() {
     assert_eq!(bar_width(&prompt), None, "CROSS prompt takes priority over hit bar");
 }
 
-/// 24.3 (#192.1): broken limb (`<Limb> broken` on HURT), `Critical` / `Sneak` (on CLAY) render as dark-text filled boxes
+/// 24.3: broken limb (`<Limb> broken` on HURT), `Critical` / `Sneak` (on CLAY) render as dark-text filled boxes
 /// on their own centered row under the bar, side by side (limb first) when both apply, fade in the last 0.3 s,
 /// keep name/bar/HP+DT from jumping, make Hint 3 yield, stay inside safe bounds, and never use MENU_NOTES.
 #[test]
@@ -3387,7 +3387,7 @@ fn hit_tags_show_boxes_under_bar_named_limb_fade_and_yield() {
     assert!(!text_at(&q_h3_tag_anat, line_y, 354).contains("flick"), "Hint 3 yields to tag box with anatomy");
 }
 
-/// 24.3 (#214): a blast breaking multiple limbs renders all of them in one HURT box under the
+/// 24.3: a blast breaking multiple limbs renders all of them in one HURT box under the
 /// bar without truncating (`Body, left leg, right leg broken`), stays within safe bounds even
 /// beside `Critical, Sneak`, fades in the last 0.3 s, and never moves the bar or HP/DT row.
 #[test]
@@ -3750,7 +3750,7 @@ fn the_hint_of_l1_and_a_page_of_buttons_tell_of_the_cross_and_of_r3() {
     assert!(said.contains("CROSS") && said.contains("SELECT") && !said.contains("R3") && !said.contains("d-pad"), "a few buttons in passing: {said}");
 }
 
-/// #213.2: Hint 4 and the controls page use `style.aim_name` when present (read from the player's copy),
+/// Hint 4 and the controls page use `style.aim_name` when present (read from the player's copy),
 /// and fall back to today's wording unchanged when absent (Kilnlight / older STYLE.DAT).
 #[test]
 fn aim_name_appears_in_hint_and_controls_page_and_falls_back() {
@@ -3830,7 +3830,7 @@ fn title_logo_draws_independently_of_titled() {
     let (bg, lg) = draw_title_quads(false, false, 0, 0, 0);
     assert!(bg.is_empty() && lg.is_empty());
 
-    // Logo only (room fallback with name picture per #176.3).
+    // Logo only (room fallback with name picture).
     let (bg, lg) = draw_title_quads(false, true, 0, 0, 0);
     assert!(bg.is_empty(), "SHEET_TITLE must not be drawn when titled is false");
     assert_eq!(lg.len(), 1, "SHEET_LOGO must be drawn when title_logo is true");
@@ -3853,7 +3853,7 @@ fn title_logo_draws_independently_of_titled() {
     assert_eq!(bg[0].color, 0x8080_8080);
 }
 
-/// Laws 52.2 and 52.3 (`#184.2`, `#184.3`): cold boot Continue brightness, cursor placement,
+/// Laws 52.2 and 52.3: cold boot Continue brightness, cursor placement,
 /// pad-touch guard, Pause -> Leave cursor, queued press during listing, and card_from restore.
 #[test]
 fn title_continue_with_save_and_cursor() {
@@ -3950,7 +3950,7 @@ fn title_continue_with_save_and_cursor() {
     assert_eq!(g.choice(), 2, "Continue resumes waiting game");
 }
 
-/// 24.9 (#247.1): beside the health bar when hurt, the cure shortcut draws a key cap reading "Up"
+/// 24.9: beside the health bar when hurt, the cure shortcut draws a key cap reading "Up"
 /// (not the menus' double-arrow `BUTTON_UP`) without colliding with the left plate, item icon,
 /// count, right plate, or bottom edge at both normal and widened small-text metrics.
 #[test]
@@ -4003,7 +4003,7 @@ fn health_cure_key_says_up_without_overlap_at_both_sizes() {
     }
 }
 
-/// #251: the quick key reckons the health of an aid by itself, to be quick; it takes what it would take with `Story::heals`. With `STORY` a real file's
+/// The quick key reckons the health of an aid by itself, to be quick; it takes what it would take with `Story::heals`. With `STORY` a real file's
 /// aids too: `STORY=<folder>/STORY.DAT`.
 #[test]
 fn cure_takes_what_the_storys_own_reckoning_says() {

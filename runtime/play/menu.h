@@ -63,11 +63,11 @@ struct Menus { // no pointers, nothing allocated
     // --- for the caller to read and to set ---
     Options options;
     bool can_go_on, can_save; // what title and pause offer
-    bool title_has_save;      // #184.2: background card list found at least one GOOD save
-    bool title_touched;       // #184.3: player moved cursor or pressed decide on Title
-    bool title_listing;       // #184.2: Title background card listing is in flight
-    uint8_t title_save_pick;  // #184.2: index of newest GOOD save in Title listing
-    uint8_t card_from;        // #184.3: Title row that opened ASK_LOAD (1=Continue, 2=Load)
+    bool title_has_save;      // background card list found at least one GOOD save
+    bool title_touched;       // player moved cursor or pressed decide on Title
+    bool title_listing;       // Title background card listing is in flight
+    uint8_t title_save_pick;  // index of newest GOOD save in Title listing
+    uint8_t card_from;        // Title row that opened ASK_LOAD (1=Continue, 2=Load)
     bool titled;              // the title has its background picture: SHEET_TITLE
     bool title_logo;          // the title has its name picture: SHEET_LOGO (drawn even when titled is false)
     uint16_t title_u, title_v; // texel extent of SHEET_TITLE (0 -> 512, 256)
@@ -202,8 +202,8 @@ struct Hud { // what only the caller knows
     bool hit_anatomy;        // show HP and DT under hit bar (21.41, POINT_SEE_HEALTH)
     float hit_hp, hit_dt;    // current health and effective DT (armour + actor)
     uint8_t hit_tag;         // bit 0: critical, bit 1: from hiding (24.3), bit 2: a limb broke (21.23)
-    uint8_t hit_limb;        // story::LIMB_FIRST..LIMB_LAST, or 0x80 | broken-bitmask for multi-limb blasts; 0: unknown (#192.1, #214)
-    uint8_t hit_tag_fade;    // 0: opaque, 1..255: fade out in the last 0.3 s (#192.1)
+    uint8_t hit_limb;        // story::LIMB_FIRST..LIMB_LAST, or 0x80 | broken-bitmask for multi-limb blasts; 0: unknown
+    uint8_t hit_tag_fade;    // 0: opaque, 1..255: fade out in the last 0.3 s
     uint8_t fight_hint;      // 0: none, 1..6: hint row + 1 (24.9)
     bool fights;             // somebody fights the player
     bool locked;             // true while hold-L1 target lock holds an enemy (24.6)
@@ -237,7 +237,7 @@ bool menus_hold(const Menus &m);
 void menus_looks(const Menus &m, story::Form &race, bool &female);
 // How saving and loading go. While they do, nothing of the kind can be chosen; the title and, while loading, the pause wait for the end.
 void menus_card(Menus &m, play::CardNews news, const play::CardView &cards = {});
-// #184.2/#184.3: result of the Title background card listing.
+// Result of the Title background card listing.
 void menus_title_saves(Menus &m, bool has_good, uint8_t best_pick);
 // The player has died and is back at a moment: the last save made by hand, or one that was kept without being asked.
 void menus_died(Menus &m, const story::Story &s, story::Form place, bool by_hand);

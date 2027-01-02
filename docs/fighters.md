@@ -122,11 +122,11 @@ Who stands still 600 before all six lives 8.5 s (4.9 to 12.2). The tables above 
 ## Hits from a friend: can the player win when they help the six?
 The other way through the last fight (`tools/raid.errands`) ends with quest 0015EC5B at stage 100, or at 110 when one of the six turns on the player. **Predicted on 2026-12-25, 00:41, before measuring:** with the engine of
 `joined` 10 of 30 raids end at 110, because two stray hits in a lifetime are enough; with the rule of NVForever none does.
-**What came out** (30 raids from 29.5 to 30.225 pictures a second, 30/s among them; first person / from behind; both engines with the corrected player of code of 84106d9):
+**What came out** (30 raids from 29.5 to 30.225 pictures a second, 30/s among them; first person / from behind; both engines with the corrected player of code):
 
 | | ends at 100 | ends at 110 | the player died |
 |---|---|---|---|
-| `joined` (84106d9) | 28 / 28 | **2 / 2** | 15 / 15 times |
+| `joined` | 28 / 28 | **2 / 2** | 15 / 15 times |
 | this branch | 29 / 30 | **0 / 0** | 0 / 0 times |
 
 The prediction of 10 was too high: one stray hit was enough, not two, but most of them are not hits by the player. The one that is missing is another fault: at 30.15/s **the player of code shoots 00104E85 dead**, who

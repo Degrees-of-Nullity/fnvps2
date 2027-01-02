@@ -463,7 +463,7 @@ uint32_t *loads_chain_build(uint32_t *at, uint32_t max_words, const LoadsDraw &d
             w.close();
         }
     } else {
-        // Plain fallback / Kilnlight turning mark: no ball and no bars (#63.1).
+        // Plain fallback / Kilnlight turning mark: no ball and no bars.
         const float ry = diam_y * 0.5f;
         const float rx = diam_x * 0.5f;
         const float c = cosf(d.angle), s = sinf(d.angle);

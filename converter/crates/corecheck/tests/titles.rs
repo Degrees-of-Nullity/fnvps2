@@ -304,7 +304,7 @@ fn titles_cpp_check_takes_what_is_written_and_refuses_damage() {
     }
     edits.push(("places that do not rise", 276, two(300, 1)));
     edits.push(("places that do not rise", 280, two(5, 0)));
-    // Point 4 (#221): place 0 is refused by title_pic_check_header.
+    // Place 0 is refused by title_pic_check_header.
     edits.push(("place number zero", 276, two(0, 1)));
     for (what, at, value) in edits {
         let mut damaged = file.clone();
@@ -321,7 +321,7 @@ fn titles_cpp_check_takes_what_is_written_and_refuses_damage() {
     fewer[24..40].fill(0);
     assert!(check(&fewer).is_some(), "the place 5 still names picture 1");
     fewer[272..284].copy_from_slice(&[1u16.to_le_bytes().to_vec(), vec![0; 2], two(300, 0), vec![0; 4]].concat());
-    // Point 5 (#221): untruncated buffer still holding 3-picture length is rejected for count = 1.
+    // Untruncated buffer still holding 3-picture length is rejected for count = 1.
     assert!(check(&fewer).is_some(), "extra sectors beyond (1 + 65 * count) * 2048 must be rejected");
     fewer.truncate(66 * SECTOR);
     let fewer_hdr = check_header(&fewer).expect("one picture, its entry whole, and its place");
@@ -492,7 +492,7 @@ fn as_on_disc(room: &Room) -> Room {
     Room::read(&room.write()).expect("the room as its file has it")
 }
 
-/// Point 1 (#221): round-trip `roomtool::titles::file(...)` directly into `runtime/core/title_pic.h`
+/// Round-trip `roomtool::titles::file(...)` directly into `runtime/core/title_pic.h`
 /// for 0, 1, and 32 pictures (header, exact length, CRC-32, and place lookup).
 #[test]
 fn titles_file_round_trips_0_1_and_32_through_title_pic() {

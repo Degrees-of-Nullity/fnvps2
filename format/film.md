@@ -2,7 +2,7 @@
 
 The opening film (`Data/Video/FNVIntro.bik`, laws `24.12` to `24.14`, `40.1` to `40.5`) lies behind the end of `LOADS.DAT`, located by four `u32` fields at offsets `56..72` of `LOADS.DAT`'s 80-byte head (`film_sector`, `film_bytes`, `film_kind`, `film_reserved`). A `film_sector` of `0` means no film is present (always `0` when `ERRANDS.DAT` is on the disc).
 
-All integers are little-endian. Headers and the words table use standard IEEE CRC-32 (`runtime/core/crc.h`); chunk bodies use a fast 32-bit word add + rotate-left by 1 bit (`film_word_rot_sum()`, `#84`). Only version `3` is read.
+All integers are little-endian. Headers and the words table use standard IEEE CRC-32 (`runtime/core/crc.h`); chunk bodies use a fast 32-bit word add + rotate-left by 1 bit (`film_word_rot_sum()`). Only version `3` is read.
 
 ## Header (sector 0 of the film, 2,048 bytes)
 | Offset | Type | Field | Meaning |
@@ -18,7 +18,7 @@ All integers are little-endian. Headers and the words table use standard IEEE CR
 | `32` | `u32` | `sample_rate` | audio Hz, `<= 32000` (default `24000`) |
 | `36` | `u32` | `channels` | `2` (stereo: left and right streams) |
 | `40` | `u32` | `chunk_count` | number of sequential interleaved chunks |
-| `44` | `u32` | `max_chunk_bytes` | upper bound of any single chunk (multiple of `2048`, `<= 768 KiB`; one `~610 KiB` piece costs `~6.9 ms` word sum + `~18.8 ms` audio/video copy in one PS2 picture, `#84`, `#88`) |
+| `44` | `u32` | `max_chunk_bytes` | upper bound of any single chunk (multiple of `2048`, `<= 768 KiB`; one `~610 KiB` piece costs `~6.9 ms` word sum + `~18.8 ms` audio/video copy in one PS2 picture) |
 | `48` | `u32` | `total_bytes` | total bytes of header + words sectors + all chunks (`== film_bytes`) |
 | `52` | `u32` | `duration_ms` | total duration in milliseconds |
 | `56` | `u32` | `header_crc32` | CRC-32 of the 2,048-byte header sector with this field zero |

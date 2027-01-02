@@ -1164,7 +1164,7 @@ impl<'a> Playing<'a> {
         let len = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
         (String::from_utf8_lossy(&buf[..len]).into_owned(), health, dead != 0, tag, limb, fade, locked != 0, cross_rays, battle_rays)
     }
-    /// Forces a hit tag/limb/duration on the current `battle.target` (for #192 tests).
+    /// Forces a hit tag/limb/duration on the current `battle.target` (for tests).
     pub fn set_hit_tag(&mut self, tag: u8, limb: u8, left: f32) {
         unsafe { playing_set_hit_tag(self.raw, tag, limb, left) };
     }
@@ -1172,7 +1172,7 @@ impl<'a> Playing<'a> {
     pub fn limb_strike_as(&mut self, by: Form, victim: Form, limb: u8, harm: f32) -> bool {
         unsafe { playing_limb_strike_as(self.raw, by, victim, limb, harm) != 0 }
     }
-    /// Points the player's view and sets weapon drawn/raised state (for #192.2 tests).
+    /// Points the player's view and sets weapon drawn/raised state (for tests).
     pub fn aim_view(&mut self, yaw: f32, pitch: f32, armed: bool) {
         unsafe { playing_aim_view(self.raw, yaw, pitch, i32::from(armed)) };
     }
@@ -1728,7 +1728,7 @@ impl<'a> Playing<'a> {
     pub fn set_ragdolls(&mut self, on: bool) {
         unsafe { playing_ragdolls(self.raw, i32::from(on)) }
     }
-    /// Visual switch for B3 standing-pose strength decay (#195.1, law 19.34).
+    /// Visual switch for B3 standing-pose strength decay (law 19.34).
     #[must_use]
     pub fn ragdoll_strength(set: Option<bool>) -> bool {
         unsafe { playing_ragdoll_strength(c_int::from(set.is_some()), c_int::from(set.unwrap_or(false))) != 0 }

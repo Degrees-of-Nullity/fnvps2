@@ -12,7 +12,7 @@ struct Behind {
     float eye[3];
     float turn, near; // on the page of looks: how far the player has turned the body, and how near they came to its face, 0 to 1
     Walker body;      // of the player; without a file nobody is there to be seen, and the picture is the one from the eyes
-    uint8_t head_parts; // 0..=2 headgear parts loaded in Stage::head (#153b)
+    uint8_t head_parts; // 0..=2 headgear parts loaded in Stage::head
     uint8_t hides_hair; // non-zero when worn hat sets BMDT bit 1 (Hair)
 };
 constexpr float BEHIND_FAR = 108.0f, BEHIND_HIDES = 40.0f; // nearer than that the body is not drawn

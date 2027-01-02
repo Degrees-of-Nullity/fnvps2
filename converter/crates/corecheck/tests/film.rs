@@ -934,7 +934,7 @@ fn timing_waits_ahead_and_caps_at_100ms() {
     assert_eq!(unsafe { core_film_timing(h, 0.20, 0.161) }, SHOW);
     assert_eq!(status(h).shown_frames, 3);
 
-    // > 50 ms behind audio -> DROP; < 50 ms behind (0.40 - 0.351 = 0.049) -> SHOW (#88; avoids f32 0.40 - 0.35 rounding above 0.05).
+    // > 50 ms behind audio -> DROP; < 50 ms behind (0.40 - 0.351 = 0.049) -> SHOW (avoids f32 0.40 - 0.35 rounding above 0.05).
     unsafe { core_film_audio_advance(h, 0.40) };
     assert_eq!(unsafe { core_film_timing(h, 0.349, 0.40) }, DROP);
     assert_eq!(unsafe { core_film_timing(h, 0.351, 0.40) }, SHOW);

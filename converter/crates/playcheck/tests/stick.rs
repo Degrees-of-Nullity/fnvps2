@@ -1719,7 +1719,7 @@ fn a_thousand_shots_before_and_after_standing_and_walking() {
         }
     }
     // 20 cells nothing is done in (the crosshair on them, or they beyond 1.5 degrees), 12 where every shot is helped, none with a stray one
-    // (two before shots were decided on the old clock of the animations, #165).
+    // (two before shots were decided on the old clock of the animations).
     assert_eq!((same, helped_all, stray), (20, 12, 0), "cells where nothing, all, or a stray shot is helped");
     println!("all together, of 32,000 shots: {} hit before, {} after", all[0], all[1]);
     assert!(all[1] >= all[0] + 1500, "of 32,000 shots: {all:?}, hits before and after");

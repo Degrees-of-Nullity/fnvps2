@@ -864,8 +864,8 @@ int free_ragdoll_slot(const People &p) {
 
 void people_push_death(Game &g, Form who, const float at[3], const float vel[3], float toss) {
     if (g.people.ragdoll_off || !g.room || !who || free_ragdoll_slot(g.people) < 0) return;
-    // Ignore pushes for anyone who cannot start a ragdoll (player, creature, seated, no ground, #61.1)
-    // or already has a corpse / queued push this step (#26.1).
+    // Ignore pushes for anyone who cannot start a ragdoll (player, creature, seated, no ground)
+    // or already has a corpse / queued push this step.
     const Walker *w = people_find(g, who);
     if (!w || w->waits || w->creature || w->sits != 0) return;
     if (corpse_mut(g.people, who)) return;
@@ -888,11 +888,11 @@ const Corpse *people_corpse(const People &p, Form who) {
 
 namespace {
 
-constexpr float FALLBACK_BLEND = 0.6f; // >= 0.5 s smooth blend when a seen body falls back to D1 (#19.3)
+constexpr float FALLBACK_BLEND = 0.6f; // >= 0.5 s smooth blend when a seen body falls back to D1
 constexpr float KNEE_ROLLS = 2.0f;     // how much a bent knee counts for the roll of its thigh, against the hips
 constexpr float ROLLS = 0.4f;          // and by so much at most from one picture to the next
 
-// Shared file-scope scratch buffers (never live simultaneously; cuts ~25 KiB BSS vs per-function SCRATCH locals, #44.7).
+// Shared file-scope scratch buffers (never live simultaneously; cuts ~25 KiB BSS vs per-function SCRATCH locals).
 SCRATCH RagdollBox rag_boxes[SOLIDS];
 SCRATCH Joint scr_pose[2][ACTOR_BONES];
 SCRATCH Bone scr_bones[2][ACTOR_BONES];
@@ -1107,7 +1107,7 @@ void finish_ragdoll_slot(Game &g, RagdollSlot &sl, Corpse &c, const Walker &w) {
             memcpy(d.pts[i], sl.body.points[i].at, 12);
         c.state = Corpse::REST;
         c.rest_slot = 0xff;
-        // Cache resting pose once (packed 14 B/joint) and free CorpseData (#44.5/#56.3).
+        // Cache resting pose once (packed 14 B/joint) and free CorpseData.
         // Defer while gliding so the cached pose never bakes a transient root transform.
         if (w.glides <= 0.0f) {
             float seen[4];
@@ -1115,7 +1115,7 @@ void finish_ragdoll_slot(Game &g, RagdollSlot &sl, Corpse &c, const Walker &w) {
             cache_rest_pose(g, c, w, seen);
         }
     } else if (c.data_slot < CORPSE_DATA_SLOTS) {
-        // Keep last pre-abort pose so > 128 cliff drops never flash underground before blending (#19.3).
+        // Keep last pre-abort pose so > 128 cliff drops never flash underground before blending.
         memcpy(g.people.corpse_data[c.data_slot].pts, sl.prev_pts, sizeof sl.prev_pts);
         if (c.seen_last || sl.seen_last) {
             c.state = Corpse::BLEND_D1;
@@ -1144,7 +1144,7 @@ int fill_ragdoll_solids(const Game &g, RagdollBox boxes[SOLIDS]) {
     return n;
 }
 
-// Finds local centroids of up to 5 bones in one pass over the skin runs (computed once at fall start, #26.2).
+// Finds local centroids of up to 5 bones in one pass over the skin runs (computed once at fall start).
 void bone_local_centers_5(const ActorHeader *a, const uint8_t bone_idx[5], float out[5][3]) {
     float sum[5][3] = {};
     int cnt[5] = {};
@@ -1397,7 +1397,7 @@ void start_corpse_ragdoll(Game &g, const Walker &w, float dt, bool from_seat, co
     sl.pelvis_bone = pelvis_bone;
     sl.neck_bone = neck_bone;
     sl.seen_last = 0;
-    sl.started = 1; // defer first ragdoll_step until next picture so start + step never share a frame (#68.1)
+    sl.started = 1; // defer first ragdoll_step until next picture so start + step never share a frame
     CorpseData &d = g.people.corpse_data[data_slot];
     for (int i = 0; i < RAGDOLL_POINTS; ++i) {
         memcpy(sl.prev_pts[i], sl.body.points[i].at, 12);
@@ -1494,7 +1494,7 @@ void reconstruct_ragdoll_pose(const Walker &w, CorpseData &c, const float seen[4
             continue;
         }
         if (pt == RAGDOLL_L_FOOT || pt == RAGDOLL_R_FOOT) {
-            // Flatten downward-pointing boot toes onto the horizontal plane and center on the cached float foot centroid (#26.2, #27.3, law 19.28).
+            // Flatten downward-pointing boot toes onto the horizontal plane and center on the cached float foot centroid (law 19.28).
             const float *toe_l = (pt == RAGDOLL_L_FOOT) ? c.l_foot_off : c.r_foot_off;
             float toe_w[3];
             q_rot(nw_q[i], toe_l, toe_w);
@@ -1736,7 +1736,7 @@ void people_step(Game &g, float dt) {
                 }
                 if (sl.started) {
                     sl.started = 0;
-                    continue; // defer first step of this body only (#68.1, #195.2: never starve the other falling body)
+                    continue; // defer first step of this body only (never starve the other falling body)
                 }
                 if (ragdoll_rests(sl.body)) {
                     finish_ragdoll_slot(g, sl, c, *w);
@@ -1761,7 +1761,7 @@ void people_step(Game &g, float dt) {
             }
         }
     }
-    p.death_push_count = 0; // drain any unconsumed pushes at the end of each step (#26.1)
+    p.death_push_count = 0; // drain any unconsumed pushes at the end of each step
     p.arrives = false;
     make_room(g, dt);
     close_doors(g);

@@ -26,7 +26,7 @@ fn everybody_outdoors_wears_a_closed_skin() {
     }); });
 }
 
-/// #153c real-game check on `00103DFD` at outdoor crowd settings (600 tris, 128x64 sheet).
+/// Real-game check on `00103DFD` at outdoor crowd settings (600 tris, 128x64 sheet).
 #[test]
 #[ignore = "needs the game"]
 fn unlit_robot_screen_is_bright_and_drops_additive_overlays() {
@@ -78,7 +78,7 @@ fn a_screen_with_its_own_sheet_has_as_many_texels_as_dots() {
     assert!(own.triangles.iter().zip(&own.triangle_tags).all(|((of, _), tag)| (*of == 1) == (*tag & actor::file::BATCH_UNLIT != 0)), "only what shines is on the second sheet");
 }
 
-/// #153b real-game check: all 10 opening headgear items build <= 150 tris on one 32x32 texture,
+/// Real-game check: all 10 opening headgear items build <= 150 tris on one 32x32 texture,
 /// split 5 hide-hair / 5 keep-hair, and stay aligned with Bip01 Head within <= 0.5 units.
 #[test]
 #[ignore = "needs the game"]

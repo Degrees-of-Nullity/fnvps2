@@ -754,7 +754,7 @@ uint32_t fade_color(uint32_t rgba, float vis) {
     return (rgba & 0xffffffu) | (a << 24);
 }
 
-// #192.1 (24.3): broken limb and Critical / Sneak boxes on their own centered row under the bar.
+// Law 24.3: broken limb and Critical / Sneak boxes on their own centered row under the bar.
 void draw_hit_tags(Pen &p, const Hud &hud) {
     if (!hud.hit_tag) return;
     const float vis = 1.0f - float(hud.hit_tag_fade) / 255.0f;
@@ -942,7 +942,7 @@ void draw_aim(Pen &p, const Hud &hud) {
         p.shade(WORDS_LEFT - 14, FOOT - 30, 300, 26, true);
         p.write(p.button(WORDS_LEFT, FOOT - 26, BUTTON_SQUARE) + 5, FOOT - 26, t, 260, QUIET);
     }
-    if (a.burst[1] > 0.0f) { // fuse and reach of what bursts, above the bottom hints and left of the enemy panel (#157.2, 45.1)
+    if (a.burst[1] > 0.0f) { // fuse and reach of what bursts, above the bottom hints and left of the enemy panel (45.1)
         constexpr int INNER = 280;
         char info[64], full[96];
         Words w(info, sizeof info);

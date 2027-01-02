@@ -204,7 +204,7 @@ const char *take(u32 number, void *head, void *memory) {
         if (const char *problem = bank_blocks(bank, takes, p.takes, done, data, bytes)) return problem;
         for (u32 at = 0; at < bytes; at += UPLOAD_BYTES) {
             if (ready) idle(), settle();
-            disc_meanwhile_tick(); // keep the loading emblem turning during sound uploads (#53.2)
+            disc_meanwhile_tick(); // keep the loading emblem turning during sound uploads
             if (sending || !upload(bank.from[number != 0] + done + at, data + at, bytes - at < UPLOAD_BYTES ? bytes - at : static_cast<u32>(UPLOAD_BYTES))) return "sounds: the SPU2 did not take them";
         }
     }

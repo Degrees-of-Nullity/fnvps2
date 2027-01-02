@@ -870,7 +870,7 @@ void playing_card_put(Playing *p, int card, int file, const uint8_t *from, uint3
 void playing_card_new(Playing *p) { p->cards[0] = {true, {}, true, {}}; }
 void playing_card_clear(Playing *p, int card) { p->cards[card] = {}; }
 bool playing_card_raw(const Playing *p) { return p->cards[0].raw; }
-// #180.3 test helpers driving the real play::saves_step state machine and keeper ops.
+// Test helpers driving the real play::saves_step state machine and keeper ops.
 bool playing_title_saves_step(Playing *p, int choice, int pick, int ask, bool pic_busy) {
     p->game.menus.ask = uint8_t(ask);
     p->game.menus.pick = uint8_t(pick);
@@ -1188,7 +1188,7 @@ void playing_hit_info(const Playing *p, int32_t *who, float *health, float *left
     *left = p->game.battle.target_left;
     *dead = p->game.battle.target_dead ? 1 : 0;
 }
-// 24.2 / 24.3 (#192): live HUD target bar + cross ray counter + battle rays probe.
+// 24.2 / 24.3: live HUD target bar + cross ray counter + battle rays probe.
 void playing_hud_bar(const Playing *p, char *name_out, uint32_t name_cap, float *health, int32_t *dead, uint8_t *tag, uint8_t *limb, float *fade, int32_t *locked, uint32_t *cross_rays, uint32_t *battle_rays) {
     if (name_cap) {
         if (p->game.hud.hit_name) {

@@ -1,5 +1,5 @@
 //! Laws 47.2, 51.1, 51.2: `TITLES.DAT` v2 header/place-table/CRC validation, title picking,
-//! save-place selection, fallback, and 1/3 s fade math (`#178`, `#181`).
+//! save-place selection, fallback, and 1/3 s fade math.
 
 use corecheck as _;
 use std::ffi::{c_char, CStr};
@@ -189,7 +189,7 @@ fn title_pic_valid_and_rejected_corruption() {
     assert_eq!(mh.place_count, MAX_PLACES as u16);
     assert_eq!(unsafe { core_title_pic_for_place(&mh, MAX_PLACES as u16 * 2) }, ((MAX_PLACES - 1) % 3) as i32);
 
-    // Point 4 (#221): place 0 is rejected by header check and returns -1 on lookup even if injected.
+    // Place 0 is rejected by header check and returns -1 on lookup even if injected.
     let (zero_file, _) = build_titles_file(std::slice::from_ref(&p0), 1, &[(0u16, 0u8)]);
     assert!(check_header(&zero_file[..SECTOR], zero_file.len() as u32).is_err(), "place 0 must be rejected");
     let mut forged = mh;
@@ -197,7 +197,7 @@ fn title_pic_valid_and_rejected_corruption() {
     forged.places[0] = TitlePlaceEntry { place: 0, picture: 0, zero: 0 };
     assert_eq!(unsafe { core_title_pic_for_place(&forged, 0) }, -1, "lookup for place 0 must return -1");
 
-    // Point 5 (#221): trailing bytes or extra sectors beyond (1 + 65 * count) * 2048 are rejected.
+    // Trailing bytes or extra sectors beyond (1 + 65 * count) * 2048 are rejected.
     assert!(check_header(&empty[..SECTOR], (2 * SECTOR) as u32).is_err(), "4096 B 0-pic file must be rejected");
     assert!(check_header(&file[..SECTOR], file_len + 1).is_err(), "trailing byte must be rejected");
     assert!(check_header(&file[..SECTOR], file_len + SECTOR as u32).is_err(), "trailing sector must be rejected");

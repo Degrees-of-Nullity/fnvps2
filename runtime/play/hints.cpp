@@ -29,7 +29,7 @@ bool allowed_row(const FightHints &h, int i, uint8_t cond) {
     if (!(cond & bit)) return false;
     if (RULES[i].needs_lock && !h.lock_enabled) return false;
     if (RULES[i].needs_lock_learned) {
-        const uint8_t req = h.lock_enabled ? uint8_t(1u << 1) : uint8_t(1u << 0); // #79.4: after Hint 1 if lock is absent
+        const uint8_t req = h.lock_enabled ? uint8_t(1u << 1) : uint8_t(1u << 0); // after Hint 1 if lock is absent
         if (!(h.learned & req)) return false;
     }
     return true;

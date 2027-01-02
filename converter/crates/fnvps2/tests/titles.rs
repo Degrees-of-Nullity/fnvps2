@@ -306,7 +306,7 @@ fn a_full_disc_leaves_out_the_titles_and_is_made() {
     assert!(disc_of(with).is_ok(), "opening disc with TITLES.DAT builds cleanly");
 }
 
-/// Point 2 (#221): on-disc outdoor save (`world != 0`, `room = land_number`) gets the nearest
+/// On-disc outdoor save (`world != 0`, `room = land_number`) gets the nearest
 /// outdoor view in `TITLES.DAT`, while off-disc outdoor place (`world != 0`, `room == NO_ROOM`) is excluded.
 #[test]
 fn outdoor_on_disc_save_gets_outdoor_picture_and_off_disc_is_skipped() {
@@ -327,7 +327,7 @@ fn outdoor_on_disc_save_gets_outdoor_picture_and_off_disc_is_skipped() {
     assert!(fnvps2::titles::rooms_of(&s).at(0x0010_706E).is_none(), "rooms_of must exclude outdoor pseudo-room");
 }
 
-/// Point 8 (#221): when writing a PNG fails (e.g. target file path is an existing directory),
+/// When writing a PNG fails (e.g. target file path is an existing directory),
 /// `views::run` leaves existing PNGs intact and reports the failing path.
 #[test]
 fn views_write_failure_keeps_old_pngs_and_reports_path() {

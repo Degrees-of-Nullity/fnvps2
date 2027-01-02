@@ -25,7 +25,7 @@ struct Aiming {
     story::Form weapon;   // the one that L2 was pressed with
     bool behind;          // PLAYS: the picture is the one from behind the player
     story::Form seen;     // PLAYS: for whom that was decided
-    story::Form prefer;   // locked target from F2 chosen first on open (#79.4)
+    story::Form prefer;   // locked target from F2 chosen first on open
     float since, wait;    // seconds in this state; until the next shot
     float holds;          // PLAYS: seconds of the world for which the last hit is still looked at, and nothing leaves
     Framed framed;        // PLAYS: how that is seen
@@ -55,15 +55,15 @@ inline bool aiming_plays(const Aiming &a) { return a.state == Aiming::PLAYS; }
 inline float aiming_speed(const Aiming &a) { return !aiming_plays(a) ? 1.0f : a.holds <= 0 ? AIM_SLOW : a.framed.how == Framed::LAST ? AIM_SLOWEST : AIM_SLOWER; }
 // The picture is led by this, and seen from the eyes unless `behind` says otherwise.
 inline bool aiming_sees(const Aiming &a) { return a.state >= Aiming::LOOKS; }
-// The table or the shots have taken over the picture; while it LOOKS the picture from before stays (#243.2).
+// The table or the shots have taken over the picture; while it LOOKS the picture from before stays.
 inline bool aiming_shows(const Aiming &a) { return a.state >= Aiming::CHOOSES; }
 // After everybody has moved. `busy`: a page is open; `still`: the world stands.
 void aiming_step(Game &, const Input &, float seconds, bool busy, bool still);
 void aiming_hour(Game &, float seconds);
 void aiming_off(Game &);
 bool aiming_could(Game &); // L2 would open it now
-void aiming_gather(Game &, float reach); // shared with F2 lock (#79.4)
-void aiming_look_at(Game &, AimEnemy &); // shared with F2 lock (#79.4)
+void aiming_gather(Game &, float reach); // shared with F2 lock
+void aiming_look_at(Game &, AimEnemy &); // shared with F2 lock
 bool aiming_sees_slot(Game &, int slot, story::Form who, const float eye[3]); // 1 ray for F2 held sight check
 bool aiming_alive(const Game &, int slot, story::Form who); // reuses dead() + minds_me() for F2
 float aiming_reach(const Game &, const story::Weapon &);

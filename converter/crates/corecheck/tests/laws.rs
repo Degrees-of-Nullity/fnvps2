@@ -1448,7 +1448,7 @@ fn arms_before_the_eyes_are_drawn_from_everywhere_and_never_beside_their_body() 
     }
 }
 
-/// #179.4 / #176.6: ray_room skips collision triangles outside the ray segment's Z interval
+/// ray_room skips collision triangles outside the ray segment's Z interval
 /// in each grid cell without changing hit/miss results on any edge case (including EDGE=1e-4f).
 #[test]
 fn ray_room_skips_triangles_outside_z_interval() {

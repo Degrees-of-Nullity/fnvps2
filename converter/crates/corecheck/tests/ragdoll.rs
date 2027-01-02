@@ -471,7 +471,7 @@ fn check_rest_pose(r: &Ragdoll, ctx: &str) {
             r.stick_hits
         );
     }
-    // §17.2: no two active points collapsed onto each other.
+    // No two active points collapsed onto each other.
     for i in 0..RAGDOLL_POINTS {
         if r.inv_mass[i] <= 0.0 {
             continue;
@@ -489,7 +489,7 @@ fn check_rest_pose(r: &Ragdoll, ctx: &str) {
     let sh_right = norm(sub(pt(R_SHOULDER), pt(L_SHOULDER)));
     let torso_up = norm(sub(pt(CHEST), pt(HIPS)));
     let torso_fwd = norm(cross(torso_up, sh_right));
-    // ANSWERS.md #19.4: hip flexion <= 130 deg (thigh never folded flat onto belly).
+    // Hip flexion <= 130 deg (thigh never folded flat onto belly).
     let torso_down = scale(torso_up, -1.0);
     for (hp, kn, name) in [(L_HIP, L_KNEE, "L_HIP"), (R_HIP, R_KNEE, "R_HIP")] {
         let thigh = norm(sub(pt(kn), pt(hp)));
@@ -562,7 +562,7 @@ fn ragdoll_struct_fits_in_2kib() {
 }
 
 /// Law 19.25 + 19.29 + 19.30 + 19.32: 10,000 falls across 100 random rooms (100 per room) with walls, corners,
-/// closed door boxes, ramps and steps. Fails if any room exceeds 5/100 D1 fallbacks (ANSWERS.md #21.4).
+/// closed door boxes, ramps and steps. Fails if any room exceeds 5/100 D1 fallbacks.
 #[test]
 fn points_never_pass_walls_floors_or_closed_doors_in_random_rooms() {
     falls_in_random_rooms(None);
@@ -883,7 +883,7 @@ fn blocked_death_pose_starts_clear_along_skeleton() {
         let (mut r, ok) = room.start(boxes, mid, &pts, no_push());
         assert!(ok, "{name}: ragdoll_start failed");
 
-        // ANSWERS.md §10: RagdollStick::length comes from the standing input points, not clamped start positions.
+        // RagdollStick::length comes from the standing input points, not clamped start positions.
         for s in 0..r.stick_count as usize {
             let st = r.sticks[s];
             let standing_len = dist(pts[st.a as usize].at, pts[st.b as usize].at);
@@ -1190,7 +1190,7 @@ fn damaged_inputs_and_nans_are_safe() {
     assert!(rb.points.iter().all(|p| p.at.iter().all(|v| v.is_finite())));
 }
 
-/// ANSWERS.md §17.1 & §17.3: measure max-point speed at 1, 2, 3, 4, 5 s across 120 varied falls
+/// Measure max-point speed at 1, 2, 3, 4, 5 s across 120 varied falls
 /// (walls, step, door box, crate) and assert: from 2 s on, in >= 9/10 falls, max point speed <= 30 u/s;
 /// on level floor, settle <= 4.0 s; knees never bend forward > 20 deg.
 #[test]
@@ -1310,7 +1310,7 @@ fn speeds_settle_calmly_and_level_floor_rests_within_4s() {
     assert_eq!(knee_rest_bad, 0, "17.3: {knee_rest_bad}/{total} resting falls bent a knee forward > 20 deg");
 }
 
-/// ANSWERS.md §18.2: chair-height seated death pose drops so head is <= 60 above floor after 1 s and at rest.
+/// Chair-height seated death pose drops so head is <= 60 above floor after 1 s and at rest.
 #[test]
 fn seated_pose_falls_with_head_under_60() {
     let room = Loaded::build([0.0; 3], &floor_tris(600.0, 0.0));
@@ -1354,7 +1354,7 @@ fn seated_pose_falls_with_head_under_60() {
     check_rest_pose(&r, "seated drop");
 }
 
-/// ANSWERS.md §17.4: falling more than 128 units below the death anchor aborts to D1 (active == 0).
+/// Falling more than 128 units below the death anchor aborts to D1 (active == 0).
 #[test]
 fn falling_off_floor_end_falls_back_to_d1() {
     let mut tris = floor_tris(40.0, 0.0);
@@ -1374,7 +1374,7 @@ fn falling_off_floor_end_falls_back_to_d1() {
     assert!(r.points[HIPS].at[2] >= mid[2] - 180.0, "17.4: fell too far ({}) before aborting", mid[2] - r.points[HIPS].at[2]);
 }
 
-/// ANSWERS.md #19.4: hip flexion must never exceed 130 deg at rest (even when started folded 155 deg onto belly).
+/// Hip flexion must never exceed 130 deg at rest (even when started folded 155 deg onto belly).
 #[test]
 fn hip_flexion_stays_under_130_degrees() {
     let room = Loaded::build([0.0; 3], &floor_tris(600.0, 0.0));
@@ -1398,19 +1398,19 @@ fn hip_flexion_stays_under_130_degrees() {
                 break;
             }
         }
-        assert!(unsafe { core_ragdoll_rests(&r) }, "#19.4 drop {i}: did not settle");
+        assert!(unsafe { core_ragdoll_rests(&r) }, "drop {i}: did not settle");
         if r.active != 0 {
-            check_rest_pose(&r, &format!("#19.4 hip drop {i}"));
+            check_rest_pose(&r, &format!("hip drop {i}"));
         }
     }
 }
 
-/// ANSWERS.md #39.2: a body trembling > 60 u/s for a full continuous second after 4 s gives up by 5 s to D1;
+/// A body trembling > 60 u/s for a full continuous second after 4 s gives up by 5 s to D1;
 /// non-trembling falls keep the 8 s budget so slow-settling real-room falls do not regress Q12 (35/660 at 5 s vs 19/660 at 8 s).
 #[test]
 fn trembling_body_gives_up_by_5s() {
     let room = Loaded::build([0.0; 3], &floor_tris(600.0, 0.0));
-    // Oscillate L_HAND at ~97 u/s continuously (exact speed cited in ANSWERS.md #39.2).
+    // Oscillate L_HAND at ~97 u/s continuously.
     let (mid, pts) = humanoid([0.0, 0.0, 4.0], 0.0, 0.0);
     let (mut r, ok) = room.start(&[], mid, &pts, no_push());
     assert!(ok);
@@ -1424,16 +1424,16 @@ fn trembling_body_gives_up_by_5s() {
             break;
         }
     }
-    assert!(unsafe { core_ragdoll_rests(&r) }, "#39.2 trembling body must stop");
-    assert_eq!(r.active, 0, "#39.2 trembling body must fall back to D1");
+    assert!(unsafe { core_ragdoll_rests(&r) }, "trembling body must stop");
+    assert_eq!(r.active, 0, "trembling body must fall back to D1");
     assert!(
         r.age <= 5.05,
-        "#39.2 trembling body ran until {:.2} s (> 5.05 s; expected early D1 give-up by 5.05 s)",
+        "trembling body ran until {:.2} s (> 5.05 s; expected early D1 give-up by 5.05 s)",
         r.age
     );
 }
 
-/// ANSWERS.md #68.1: clock-independent total per-picture substep budget across multiple falling bodies,
+/// Clock-independent total per-picture substep budget across multiple falling bodies,
 /// carrying unrun time (clamped to MAX_DT = 0.25 s) into subsequent pictures without losing steps.
 #[test]
 fn step_budget_caps_total_steps_and_carries_over() {
@@ -1454,26 +1454,26 @@ fn step_budget_caps_total_steps_and_carries_over() {
 
     // Frame 1: dt = 0.05 s wants 3 substeps each; budget = 1 lets only A run 1 substep and keeps remainder in accum.
     let (sa, sb) = step_pair(&mut a, &mut b, 0.05, 1);
-    assert_eq!((sa, sb), (1, 0), "#68.1: expected (1, 0) for budget=1");
+    assert_eq!((sa, sb), (1, 0), "expected (1, 0) for budget=1");
     assert_eq!((a.steps, b.steps), (1, 0));
-    assert!(a.accum > 0.03 && a.accum <= 0.25, "#68.1: expected carryover in a.accum, got {}", a.accum);
+    assert!(a.accum > 0.03 && a.accum <= 0.25, "expected carryover in a.accum, got {}", a.accum);
 
     // Frame 2: dt = 0.0 drains A's carryover (2 substeps remain, capped to budget=1).
     let (sa2, sb2) = step_pair(&mut a, &mut b, 0.0, 1);
-    assert_eq!((sa2, sb2), (1, 0), "#68.1: expected carryover substep with dt=0");
+    assert_eq!((sa2, sb2), (1, 0), "expected carryover substep with dt=0");
     assert_eq!((a.steps, b.steps), (2, 0));
 
     // Frame 3: budget = 2 drains A's last carried substep (1, with dt = 0) and lets B run 1 with dt = 1/30 s.
     let sa3 = unsafe { core_ragdoll_step_limited(&mut a, room.data.as_ptr(), std::ptr::null(), 0, 0.0, 2) };
     let sb3 = unsafe { core_ragdoll_step_limited(&mut b, room.data.as_ptr(), std::ptr::null(), 0, 1.0 / 30.0, 2 - sa3) };
-    assert_eq!(sa3 + sb3, 2, "#68.1: total substeps must not exceed budget=2");
+    assert_eq!(sa3 + sb3, 2, "total substeps must not exceed budget=2");
     assert_eq!((sa3, sb3), (1, 1));
     assert_eq!((a.steps, b.steps), (3, 1));
 
     // Huge dt must clamp carryover to MAX_DT (0.25 s).
     let ran = unsafe { core_ragdoll_step_limited(&mut b, room.data.as_ptr(), std::ptr::null(), 0, 10.0, 1) };
     assert_eq!(ran, 1);
-    assert!(b.accum <= 0.25 + 1e-6, "#68.1: accum overflowed MAX_DT: {}", b.accum);
+    assert!(b.accum <= 0.25 + 1e-6, "accum overflowed MAX_DT: {}", b.accum);
 }
 
 fn make_raw_room_with_grid(across: u32, down: u32, cell: f32) -> Vec<Block> {
@@ -1511,7 +1511,7 @@ fn patch_tri_collinear(room: &mut Loaded, tri_idx: usize, p0: [u16; 3], p1: [u16
     base[b + 22..b + 24].copy_from_slice(&32767i16.to_le_bytes());
 }
 
-/// MC/DC (#77.2): partial skeletons, zero-length/huge sticks, early-return guards, and rest-state gating.
+/// MC/DC: partial skeletons, zero-length/huge sticks, early-return guards, and rest-state gating.
 #[test]
 fn mcdc_partial_skeletons_and_degenerate_inputs() {
     let room = Loaded::build([0.0; 3], &floor_tris(600.0, 0.0));
@@ -1629,14 +1629,14 @@ fn mcdc_partial_skeletons_and_degenerate_inputs() {
     assert!(rsp.points.iter().all(|p| p.at.iter().all(|v| v.is_finite())));
 }
 
-/// MC/DC (#77.2): damaged RoomGrid headers, all invalid RagdollBox checks, ray_box slab misses,
+/// MC/DC: damaged RoomGrid headers, all invalid RagdollBox checks, ray_box slab misses,
 /// > 128 triangle LocalSolids overflow, > 8 box overflow, and zero/non-null box list fallbacks.
 #[test]
 fn mcdc_damaged_rooms_boxes_and_grid_overflow() {
     let (mid, pts) = humanoid([0.0, 0.0, 4.0], 0.0, 0.0);
 
     // Every invalid branch of valid_grid (across=0, down=0, cell=0, cell=-1, cell=NaN, cell=inf).
-    // Validated in ragdoll_start (room_check already refuses corrupt grids before stepping, ANSWERS.md #90).
+    // Validated in ragdoll_start (room_check already refuses corrupt grids before stepping).
     for (across, down, cell) in [(0, 2, 10.0), (2, 0, 10.0), (2, 2, 0.0), (2, 2, -5.0), (2, 2, f32::NAN), (2, 2, f32::INFINITY)] {
         let bad_room = make_raw_room_with_grid(across, down, cell);
         let mut r = Ragdoll::default();
@@ -1758,7 +1758,7 @@ fn mcdc_damaged_rooms_boxes_and_grid_overflow() {
     room.step(&mut r_long, &[], DT);
 }
 
-/// MC/DC (#77.2): degenerate collinear room triangle (whole <= 1e-6 * bb * cc), head-on stick nudge
+/// MC/DC: degenerate collinear room triangle (whole <= 1e-6 * bb * cc), head-on stick nudge
 /// (has_perp == false), near_solid endpoint selection, and grazing BALL_STEPS exhaustion.
 #[test]
 fn mcdc_degenerate_triangles_and_stick_nudge() {

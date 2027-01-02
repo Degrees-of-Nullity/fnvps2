@@ -9,8 +9,8 @@ constexpr int RAGDOLL_POINTS = 16;
 constexpr int RAGDOLL_STICKS = 24;
 constexpr int RAGDOLL_HINGES = 4;
 constexpr int RAGDOLL_STRENGTH_STICKS = 7;
-constexpr int RAGDOLL_MIN_STICKS = 5;        // #216.2: CHEST-L/R_KNEE, HEAD-L/R_FOOT, HEAD-HIPS (<= 6 max)
-constexpr int RAGDOLL_STRETCH_STICKS = 4;    // #216.3: CHEST-L/R_KNEE, HIPS-L/R_FOOT weak lie-long pull
+constexpr int RAGDOLL_MIN_STICKS = 5;        // CHEST-L/R_KNEE, HEAD-L/R_FOOT, HEAD-HIPS (<= 6 max)
+constexpr int RAGDOLL_STRETCH_STICKS = 4;    // CHEST-L/R_KNEE, HIPS-L/R_FOOT weak lie-long pull
 constexpr int RAGDOLL_MAX_ACTIVE = 2;
 constexpr int RAGDOLL_MAX_BAD_STICK_STEPS = 3;
 constexpr float RAGDOLL_HIP_LIMIT = 40.0f; // horizontal (XY) tether from story anchor (law 19.32)
@@ -125,15 +125,15 @@ struct Ragdoll {
     uint8_t hinge_count;                         // active hinges built from valid triples
     uint8_t resting;                             // 1 when asleep/settled (no further work in ragdoll_step)
     uint8_t active;                              // 1 when valid to draw (falling or settled cleanly); 0 on failed start or D1 fallback (timeout failing 19.27/19.29/19.30, trembling > 60 u/s for 1 s after 4 s, or hips > 128 below anchor)
-    uint8_t fast_steps;                          // consecutive substeps after 4 s with any active point moving > 60 u/s (ANSWERS.md #39.2)
-    uint8_t strength_on;                         // 0=off (today), 1=B3 (#195.1), 2=B4 (#216)
+    uint8_t fast_steps;                          // consecutive substeps after 4 s with any active point moving > 60 u/s
+    uint8_t strength_on;                         // 0=off (today), 1=B3, 2=B4
     uint8_t tossed;                              // 1: a blast threw it up, so nothing holds its feet and legs
     float strength_len[RAGDOLL_STRENGTH_STICKS]; // standing-pose rest lengths for soft sticks (0 disables stick)
     float foot_anchor[2][3];                     // clear starting L_FOOT / R_FOOT anchors held softly
-    float min_len[RAGDOLL_MIN_STICKS];           // #216.2: one-sided minimum distance bounds from skeleton.nif
-    float stretch_len[RAGDOLL_STRETCH_STICKS];   // #216.3: 90% standing length for lie-long pull
-    float tip_age;                               // #216.1: age when trunk first reached >=35 deg lean or 0.50 s (<0: not yet)
-    float chest_down_age;                        // #216.3: age when chest first dropped <40 above ground (<0: not yet)
+    float min_len[RAGDOLL_MIN_STICKS];           // one-sided minimum distance bounds from skeleton.nif
+    float stretch_len[RAGDOLL_STRETCH_STICKS];   // 90% standing length for lie-long pull
+    float tip_age;                               // age when trunk first reached >=35 deg lean or 0.50 s (<0: not yet)
+    float chest_down_age;                        // age when chest first dropped <40 above ground (<0: not yet)
 };
 
 static_assert(sizeof(Ragdoll) <= 2048);
@@ -152,13 +152,13 @@ void ragdoll_toss(Ragdoll &r, float up);
 // sweeps each point ONCE from its previous clear place via ball_room and ball_box (law 19.25), and checks
 // structural sticks against thin solids (law 19.27) using bounded [start, next] rollback and at most 2
 // LocalSolids-only single-endpoint normal nudges per substep (no escape search); unrecoverable crossings
-// fall back to D1 (`!ragdoll_good(r)`) so step cost stays bounded (ANSWERS.md #44.3).
+// fall back to D1 (`!ragdoll_good(r)`) so step cost stays bounded.
 // Does nothing once ragdoll_rests(r) is true (law 19.29).
 // Non-positive, non-finite, or huge `dt` values are clamped safely with no endless loops.
 void ragdoll_step(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, float dt);
 
 // Same as ragdoll_step(), but runs at most `max_steps` fixed 1/60 s substeps (<= 0 means unlimited),
-// keeping any unrun time in `r.accum` (clamped to MAX_DT = 0.25 s) for the next picture (ANSWERS.md #68.1).
+// keeping any unrun time in `r.accum` (clamped to MAX_DT = 0.25 s) for the next picture.
 // Returns the number of substeps executed.
 int ragdoll_step_limited(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, float dt, int max_steps);
 

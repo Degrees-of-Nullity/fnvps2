@@ -109,7 +109,7 @@ pub enum Of {
     NoteKind, NoteWhat, NoteNumber,
     /// Of `Page::Hack` (`Menus::hack`).
     HackPhase, HackAttempts, HackCount, HackSecret, HackLastLike, HackRemoved, HackBrackets, HackUsed, HackStatus, HackHistCount,
-    /// Title Continue/save-listing state (`#184.2`, `#184.3`).
+    /// Title Continue/save-listing state.
     TitleHasSave, TitleListing, TitleSavePick, CardFrom, CardNews,
     /// 49.1: the view the page of the options shows: 1 from behind, 0 first person.
     Behind,

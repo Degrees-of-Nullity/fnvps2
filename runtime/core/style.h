@@ -28,7 +28,7 @@ struct StyleHeader {
     uint32_t name_offset; // STYLE_NAMES names of the game for its title, each of 64 bytes with a 0 at its end
     uint32_t title_offset;            // 0: no pictures for the title
     uint32_t pages_offset, pages;     // what the disc says before its opening film: offset of table, or 0 with no pages (48.1)
-    uint32_t aim_name_offset;         // #213.2: offset of short aimed-fire mode name (NUL-terminated ASCII, < 12 B), or 0 when absent
+    uint32_t aim_name_offset;         // offset of short aimed-fire mode name (NUL-terminated ASCII, < 12 B), or 0 when absent
 };
 struct StylePiece { uint16_t x, y, width, height; }; // of the sheet, in texels
 struct StylePicture {

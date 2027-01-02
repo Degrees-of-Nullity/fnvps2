@@ -296,7 +296,7 @@ fn a_question_in_the_same_picture_goes_first() {
         assert_eq!(idle(&mut p, 0.5).page, 0, "{at}");
     }
 }
-/// 24.9 (#247.2): outside a fight, the key to wait is told only after standing still (neither walking
+/// 24.9: outside a fight, the key to wait is told only after standing still (neither walking
 /// nor looking about) for 20 s on end, once after each start or loading; in a bed the one for sleeping
 /// comes after a second as before; whoever has used either is not told again.
 #[test]

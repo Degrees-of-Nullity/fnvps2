@@ -319,7 +319,7 @@ fn picked_actor_part_uses_3d_pick_rgb_tint() {
     assert_eq!(tinted, 2, "expected 1 pure-chosen + 1 mixed-batch chosen triangle tinted: {:?}", pic.drawn);
 }
 
-/// #153c: unlit actor batches (zero = 0x20, normal[3] = 1) ignore directional light and night/place tint.
+/// Unlit actor batches (zero = 0x20, normal[3] = 1) ignore directional light and night/place tint.
 #[test]
 fn unlit_actor_batch_ignores_shade_and_night_tint() {
     let (room, models) = (room_of(&[], 1), empty_models());
@@ -363,7 +363,7 @@ fn unlit_actor_batch_ignores_shade_and_night_tint() {
     assert_eq!(&unlit_tri.color[0][..3], &[120, 120, 120], "unlit triangle must keep full brightness at night: {:?}", unlit_tri.color);
 }
 
-/// #153b: ACTOR_BATCH_HAIR (0x40) hides under ACTOR_GONE_HAIR (0x40) and draws otherwise.
+/// ACTOR_BATCH_HAIR (0x40) hides under ACTOR_GONE_HAIR (0x40) and draws otherwise.
 #[test]
 fn hair_batches_hide_with_hat_and_hats_combine_into_one_2kib_texture() {
     let (room, models) = (room_of(&[], 1), empty_models());

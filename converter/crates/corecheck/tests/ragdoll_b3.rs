@@ -1,4 +1,4 @@
-//! Isolated test binary for law 19.34 (#195.1) so toggling global `RAGDOLL_STRENGTH_ON`
+//! Isolated test binary for law 19.34 so toggling global `RAGDOLL_STRENGTH_ON`
 //! never races with parallel tests inside `tests/ragdoll.rs`.
 use corecheck as _;
 use room::{Collision, Room};
@@ -161,12 +161,12 @@ fn dist(a: V3, b: V3) -> f32 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
-/// Law 19.34 (#195.1): B3 standing-pose strength decay defaults OFF, delays fall to 0.6-0.9 s
+/// Law 19.34: B3 standing-pose strength decay defaults OFF, delays fall to 0.6-0.9 s
 /// (`chest < 40`), clears all extra sticks by 0.65 s, keeps 0 leaning and laws 19.25-19.30 intact.
 #[test]
 fn b3_strength_delays_fall_matches_target_and_keeps_laws() {
     assert_eq!(unsafe { core_ragdoll_size() } as usize, std::mem::size_of::<Ragdoll>());
-    assert!(unsafe { core_ragdoll_strength(0, 0) }, "19.34: RAGDOLL_STRENGTH_ON must default ON (#219.1)");
+    assert!(unsafe { core_ragdoll_strength(0, 0) }, "19.34: RAGDOLL_STRENGTH_ON must default ON");
     let room = build_floor();
 
     let run_100 = |strength: bool| -> (Vec<f32>, usize, usize) {

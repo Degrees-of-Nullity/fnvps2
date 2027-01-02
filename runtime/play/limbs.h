@@ -11,7 +11,7 @@ uint8_t limb_part(Game &, const Struck &); // its place in the parts of that bod
 // A hit there: `harm` is what it took from the health, without what the part itself counts. True: it broke now.
 bool limb_hurt(Game &, story::Form who, story::Form by, uint8_t limb, float harm, story::Form weapon);
 void limbs_blast(Game &, story::Form who, float harm);
-void battle_set_limbs(Battle &, uint8_t mask); // #214 (24.3): replaces hit_limb with newly broken bitmask (1.5 s)
+void battle_set_limbs(Battle &, uint8_t mask); // (law 24.3): replaces hit_limb with newly broken bitmask (1.5 s)
 void limbs_fall(Game &, story::Form who, float harm);
 void limb_fells(Game &, story::Form who); // somebody else stands still for a moment, as when a limb breaks
 // Everything about one hit is known now, and whoever died of it is falling already. The one place where a part of somebody can be cut off or burst

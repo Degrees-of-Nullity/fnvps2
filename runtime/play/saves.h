@@ -26,7 +26,7 @@ uint32_t saves_needs(const story::Header *); // bytes at `made`, and at `there`
 // `there`: what is read from a card, on 64.
 void saves_start(Saves &, const story::Header *, void *memory, void *made, void *there, const SaveIcon &);
 // After each play_step, with what was chosen in it. True: another game is there now; its room is to be loaded.
-// When `pic_busy`, any card choice is retained until the background title picture read finishes (#180.3).
+// When `pic_busy`, any card choice is retained until the background title picture read finishes.
 bool saves_step(Saves &, Game &, Choice, bool pic_busy = false);
 
 } // namespace play

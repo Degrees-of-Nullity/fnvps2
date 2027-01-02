@@ -12,7 +12,7 @@ pub const PICTURE: [usize; 2] = [80, 96];
 const EDGE: f32 = 0.92;
 /// Bytes of a name, with the 0 at its end.
 const NAME: usize = 64;
-/// Bytes of the optional short aimed-fire mode name, including trailing NUL (`#213.2`).
+/// Bytes of the optional short aimed-fire mode name, including trailing NUL.
 pub const AIM_NAME: usize = 12;
 /// How many pages a disc may show before its opening film, and the least and most tenths of a second that one may stand (`format/style.md`).
 pub const PAGES: usize = 4;
@@ -87,7 +87,7 @@ pub struct Style {
     pub colors: Colors,
     /// Of the game, for its title: a name, which may be empty where a picture says it, and a small line.
     pub names: [String; 2],
-    /// Optional short aimed-fire mode name read from the player's copy (`#213.2`); empty for Kilnlight.
+    /// Optional short aimed-fire mode name read from the player's copy; empty for Kilnlight.
     pub aim_name: String,
     /// What lies behind the title, 512 x 256, and the name of the game on it, 256 x 64.
     pub title: Option<[room::Image; 2]>,

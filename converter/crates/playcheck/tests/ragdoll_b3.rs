@@ -1,4 +1,4 @@
-//! Isolated test binary for law 19.34 (#195.1) so toggling global `RAGDOLL_STRENGTH_ON`
+//! Isolated test binary for law 19.34 so toggling global `RAGDOLL_STRENGTH_ON`
 //! never races with parallel tests inside `tests/ragdoll.rs`.
 use kilnlight::tale;
 use playcheck::playing::{Files, Playing};
@@ -15,11 +15,11 @@ fn files_of(t: tale::Tale) -> Files {
     Files::new(&story_bytes, &rooms, &casts, &t.looks).unwrap()
 }
 
-/// Law 19.34 (#195.1, #219.1): B4 strength decay defaults ON, keeps digest/story bytes bit-identical,
+/// Law 19.34: B4 strength decay defaults ON, keeps digest/story bytes bit-identical,
 /// slows initial chest drop into 0.6-0.9 s range, and settles cleanly to REST.
 #[test]
 fn b3_strength_keeps_digests_and_settles_cleanly() {
-    assert!(Playing::ragdoll_strength(None), "19.34: RAGDOLL_STRENGTH_ON must default ON (#219.1)");
+    assert!(Playing::ragdoll_strength(None), "19.34: RAGDOLL_STRENGTH_ON must default ON");
 
     let run = |strength: bool| -> (u32, Vec<u8>, i32, Option<usize>, usize) {
         let mut t = tale::make();

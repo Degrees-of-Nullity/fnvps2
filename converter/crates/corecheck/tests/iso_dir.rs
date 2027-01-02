@@ -1,4 +1,4 @@
-//! Law 52.1 (`#184.1`): Checked two-sector ISO9660 PVD root and single-sector directory scan.
+//! Law 52.1: Checked two-sector ISO9660 PVD root and single-sector directory scan.
 
 use corecheck as _;
 use std::ffi::{c_char, CString};

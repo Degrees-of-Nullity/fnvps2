@@ -908,7 +908,7 @@ fn the_save_that_was_chosen_is_loaded() {
     }
 }
 
-/// 51.1 (#180.3, #181.5): Pressing Load, a save inside ASK_LOAD, or Continue during background
+/// 51.1: Pressing Load, a save inside ASK_LOAD, or Continue during background
 /// title listing or while `pic_busy` is set never drops the press and never leaks LISTED.
 #[test]
 fn title_press_during_listing_never_dropped() {
@@ -1044,7 +1044,7 @@ fn title_press_during_listing_never_dropped() {
     assert_ne!(p.menu_card(), NEWS_LISTED, "aborted hover prefetch must not leak LISTED");
 }
 
-/// Laws 52.2 and 52.3 (`#184.2`): pressing Continue while background listing is in flight
+/// Laws 52.2 and 52.3: pressing Continue while background listing is in flight
 /// loads the newest good save (even if slot 0 is damaged or of another version), and forwards
 /// exact Load errors for no card, unformatted card, empty card, damaged save, and other version.
 #[test]

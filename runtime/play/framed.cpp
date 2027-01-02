@@ -37,7 +37,7 @@ void turn_to(Camera &c, const float at[3]) {
     c.yaw = atan2f(y, x), c.pitch = atan2f(at[2] - c.eye[2], fmaxf(sqrtf(x * x + y * y), 1.0f));
 }
 
-// Whether all that can be seen from there is in memory, and it is known what that is (#104.1).
+// Whether all that can be seen from there is in memory, and it is known what that is.
 bool is_held(const Game &g, const float eye[3], float floor) {
     const float feet[3] = {eye[0], eye[1], floor};
     return (!g.land || land_beyond(g.land->file, g.land->now, eye) <= 0) && seen_known(g.room, feet);
@@ -151,7 +151,7 @@ void framed_page(const Game &g, Camera &c) {
     float go = fmaxf(d - fmaxf(near, ROOM), 0.0f);
     if (go > 0) go = behind_free(g, start, dir, go);
     const float there[3] = {start[0] + dir[0] * go, start[1] + dir[1] * go, start[2] + dir[2] * go};
-    if (!is_held(g, there, w.body.feet[2])) go = 0; // never where the land does not hold (#104.1): the lens
+    if (!is_held(g, there, w.body.feet[2])) go = 0; // never where the land does not hold: the lens
     for (int k = 0; k < 3; ++k) c.eye[k] = start[k] + dir[k] * go * t;
     const Camera from = c;
     turn_to(c, mid);

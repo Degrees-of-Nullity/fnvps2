@@ -13,7 +13,7 @@ namespace lock_tune {
 constexpr float CONE_RAD = 20.0f * 3.14159265f / 180.0f;
 constexpr float TURN_RATE = 4.0f;     // rad/s soft turn cap
 constexpr float UNSEEN_DROP = 1.0f;   // s out of sight before drop
-constexpr float WORLD_GRACE = 2.0f;   // s after world drop where flick may still switch (#62.1)
+constexpr float WORLD_GRACE = 2.0f;   // s after world drop where flick may still switch
 constexpr float FLICK_HIGH = 0.7f;    // right stick X magnitude to flick
 constexpr float FLICK_LOW = 0.3f;     // right stick X magnitude to re-arm flick
 constexpr float RAY_INTERVAL = 0.25f; // s between sight rays on locked target
@@ -33,11 +33,11 @@ struct Lock {
     uint8_t seen_stage;     // LockOn.tla unseen (0 seen, 1 <1 s, 2 >=1 s)
     float unseen;           // seconds locked target has stayed out of sight
     float ray_wait;         // seconds until next sight ray
-    float world_left;       // seconds left in after_drop == WORLD (#62.1)
+    float world_left;       // seconds left in after_drop == WORLD
     float aim_part;         // 0..1 belly to head
     float hold_learn;       // seconds held locked toward LEARN_HOLD
     bool learned_this_lock; // counts at most once per continuous lock hold
-    story::Form vats_who;   // LockOn.tla vats_who captured on OpenVats (#62.3)
+    story::Form vats_who;   // LockOn.tla vats_who captured on OpenVats
     bool has_target;        // eligible target inside cone (F3 Hint 2)
     bool has_second;        // second eligible target while locked (F3 Hint 3)
     bool vats_ready;        // cached aiming_could(g) (F3 Hint 4)

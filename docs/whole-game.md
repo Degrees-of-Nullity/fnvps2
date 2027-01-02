@@ -40,7 +40,7 @@ Besides: 23,247 lines of dialogue with 59,664 conditions, 436 quests, 4,163 plan
 navigation meshes (20.8 MB), 314,269 things in their places, of which 15,372 are remembered for ever (base game).
 
 ## Interiors, all of them
-Measured on 2026-12-23 with the converter of commit `83f5286`, the walk with the movement of `8edbebf`.
+Measured on 2026-12-23 with the converter of that day, the walk with the movement of that day.
 
 | | |
 |---|---|

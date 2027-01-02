@@ -1,4 +1,4 @@
-//! PC visual check for `#205`: renders 5 room actors (before | after | after mouth-open+blink | orig)
+//! PC visual check for the room face upgrade: renders 5 room actors (before | after | after mouth-open+blink | orig)
 //! through the REAL C++ `core_actor_*` path (`preview::Loaded::alone()`).
 
 use actor::preview::{full, Loaded, Moment};

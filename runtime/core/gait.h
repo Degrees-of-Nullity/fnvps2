@@ -16,7 +16,7 @@ constexpr float GAIT_AIR_IN = 0.10f, GAIT_AIR_OUT = 0.15f;
 bool gait_join(const ActorHeader *actor, const Joint *lower, const Joint *upper, float hip, Joint *out);
 // The time in RUN where the feet are farthest apart. False: no RUN or no two feet.
 bool gait_air_moment(const ActorHeader *actor, float &seconds);
-// Lossless compact code for that moment (0xffff: none), and exact decode without searching poses (#169).
+// Lossless compact code for that moment (0xffff: none), and exact decode without searching poses.
 uint16_t gait_air_code(const ActorHeader *actor);
 float gait_air_decode(const ActorHeader *actor, uint16_t code);
 #ifndef _EE

@@ -40,14 +40,14 @@ impl Default for Options {
     }
 }
 
-/// Optional `#205` per-room visual upgrades keeping `<= 1,000` points and `ACTOR_TEXTURES <= 8`.
+/// Optional per-room visual upgrades keeping `<= 1,000` points and `ACTOR_TEXTURES <= 8`.
 #[derive(Debug, Clone, Default)]
 pub struct Style {
     /// Split textures into `(head_sheet, body_sheet)` (`Face|Eye|Mouth|Hair` on slot 0, rest on slot 1).
     pub split_sheet: Option<([u32; 2], [u32; 2])>,
     /// Baked `_n.dds` bump relief (head + body) and gentle geometric AO (`0.42`, floor `0.60`).
     pub baked_light: bool,
-    /// Shared symmetric feature-locked head topology (`#202.3`) within `MOST_POINTS`.
+    /// Shared symmetric feature-locked head topology within `MOST_POINTS`.
     pub shared_head: bool,
     /// The bones it stands on, each as in [`Actor::hangs`], so that it takes every pose of the body they are from. Empty: those that cost least.
     pub hangs: Vec<String>,
@@ -168,7 +168,7 @@ pub fn beside(game: &Game, who: &Person, options: &Options) -> Result<(Actor, Ve
     beside_styled(game, who, options, &Style::default())
 }
 
-/// Like [`beside`], with optional `#205` room face upgrades; `pictures` stay untouched game textures.
+/// Like [`beside`], with optional room face upgrades; `pictures` stay untouched game textures.
 pub fn beside_styled(game: &Game, who: &Person, options: &Options, style: &Style) -> Result<(Actor, Vec<String>, Models, Vec<Image>), Box<dyn Error>> {
     let ((actor, notes), m, uses) = build(game, who, options, style)?;
     let pictures = uses.iter().map(|u| u.image(game, who).unwrap_or_else(|_| Image::from_fn(8, 8, |_, _| [128, 128, 128, 255]))).collect();
@@ -275,7 +275,7 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
         notes.push(format!("{doubles} triangles of cloth are there twice and {inner} are its inside: left out; {} places are under it", under.len()));
     }
     // What moves of a face comes on top: in a crowd it would leave too little for nose and cheeks.
-    // Non-talker crowd bodies (< TALKER) give up lids and mouth (#187a) so those triangles go to skull, headgear, and hands.
+    // Non-talker crowd bodies (< TALKER) give up lids and mouth so those triangles go to skull, headgear, and hands.
     let crowd = closed && options.triangles < TALKER;
     if crowd {
         clear_crowd_face(&mut body);
@@ -495,11 +495,11 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
 
 /// How many times larger than they are these count when the closed skin gives up triangles.
 const LARGER: [(&str, f32); 3] = [("Hand", 2.0), ("Foot", 1.5), ("Forearm", 1.15)];
-/// Extra shoulder weight on crowd bodies (< TALKER) so hand priority does not collapse the shoulder into a spike (#194.1).
+/// Extra shoulder weight on crowd bodies (< TALKER) so hand priority does not collapse the shoulder into a spike.
 const LARGER_CROWD_SHOULDER: (&str, f32) = ("Clavicle", 1.5);
 /// What closes a part that comes off was not counted before, and costs nothing here: so many more.
 const ALL: usize = 32;
-/// Crowd bodies (< TALKER) keep total triangles, points, and bytes strictly <= legacy (#187.4).
+/// Crowd bodies (< TALKER) keep total triangles, points, and bytes strictly <= legacy.
 const ALL_CROWD: usize = 12;
 const LARGER_HAT: f32 = 2.0;
 /// With so many triangles the layers hold, and are nearer to the game's.
@@ -865,7 +865,7 @@ fn paint(game: &Game, who: &Person, worn: &[Worn], head: usize, style: &Style) -
     Ok((picture, kept, features, shells.into_iter().any(|s| s)))
 }
 
-/// How much of the shade of what is near a place of the face gets: none around the mouth and under the nose (#235.1), all of it on the cheeks and
+/// How much of the shade of what is near a place of the face gets: none around the mouth and under the nose, all of it on the cheeks and
 /// behind. `eyes`: their middles, in the pose the files were made in, where a person looks along +y.
 fn mouth_mask(eyes: &[V3]) -> impl Fn(V3) -> f32 + Sync + use<> {
     let [ex, ey, ez]: V3 = std::array::from_fn(|k| eyes.iter().map(|e| e[k]).sum::<f32>() / eyes.len().max(1) as f32);
@@ -878,13 +878,13 @@ fn mouth_mask(eyes: &[V3]) -> impl Fn(V3) -> f32 + Sync + use<> {
     }
 }
 
-/// Tuned micro-relief from normal maps for `#205` room faces (gentle contrast that does not crush dark skin).
+/// Tuned micro-relief from normal maps for room faces (gentle contrast that does not crush dark skin).
 pub fn slope_room(bent: V3, n: V3) -> f32 {
     let light = |n: V3| 0.70 + 0.34 * n[2] + 0.14 * n[1];
     (light(bent) / light(n)).clamp(0.60, 1.35)
 }
 
-/// Applies `#205` `_n.dds` bump relief and gentle geometric AO to non-head textures (skipping unlit and head already painted).
+/// Applies `_n.dds` bump relief and gentle geometric AO to non-head textures (skipping unlit and head already painted).
 fn bake_styled_textures(game: &Game, who: &Person, full: &Body, uses: &mut [Use]) {
     let occluders: Vec<[V3; 3]> = full.triangles.iter().map(|t| t.map(|i| full.vertices[i as usize].position)).collect();
     let positions: Vec<V3> = full.vertices.iter().map(|v| v.position).collect();
@@ -911,7 +911,7 @@ fn bake_styled_textures(game: &Game, who: &Person, full: &Body, uses: &mut [Use]
 }
 
 /// Splits a symmetric head's triangles into right-half (`sum(x) > 0`) and exact midline (`sum(x) == 0`) triangles
-/// without dropping or duplicating center triangles (`#205` review fix).
+/// without dropping or duplicating center triangles.
 fn split_right_and_midline(triangles: &[[u32; 3]], positions: &[V3], halves: &[u32]) -> (Vec<[u32; 3]>, Vec<[u32; 3]>) {
     use std::collections::HashSet;
     let sorted = |mut t: [u32; 3]| { t.sort_unstable(); t };
@@ -937,7 +937,7 @@ fn split_right_and_midline(triangles: &[[u32; 3]], positions: &[V3], halves: &[u
     (right, midline)
 }
 
-/// Deterministic FNV-1a hash of the `keep` mask over `[first_face..first_face + n_base]` (`#205` review fix).
+/// Deterministic FNV-1a hash of the `keep` mask over `[first_face..first_face + n_base]`.
 fn hash_keep_mask(body: &Body, first_face: usize, n_base: usize) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for i in 0..n_base {
@@ -952,7 +952,7 @@ fn packed_sheet_slot(_preset_slot: usize, existing_textures: usize) -> usize {
     existing_textures
 }
 
-/// Applies the `#202.3` shared symmetric feature-locked head reduction onto `Group::Face`.
+/// Applies the shared symmetric feature-locked head reduction onto `Group::Face`.
 /// Returns `false` if the head mesh is not symmetric or cannot be mapped cleanly, so callers fall back to `body.lessen`.
 fn try_shared_head(game: &Game, body: &mut Body, head_path: Option<&str>, budget: usize, notes: &mut Vec<String>) -> bool {
     use meshopt::{SimplifyOptions, SimplifyVertex, VertexDataAdapter};
@@ -1582,7 +1582,7 @@ mod tests {
     fn crowd_eyes_visible_from_front() {
         let game = Game::open(std::path::Path::new(&std::env::var("FNVPS2_GAME").expect("FNVPS2_GAME"))).unwrap();
         let people = game.people().unwrap();
-        // Pre-02994211 baselines (left_px, right_px) measured with `preview::full` sentinel eye mask (#197.2).
+        // Baselines (left_px, right_px) measured with `preview::full` sentinel eye mask.
         let cases = [
             ("00104C6A", 600, [128, 128], 87, 68),
             ("00104C76", 600, [128, 128], 36, 92),

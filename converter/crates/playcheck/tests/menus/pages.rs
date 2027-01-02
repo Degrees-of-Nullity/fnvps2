@@ -217,11 +217,11 @@ fn the_console_shows_the_pages_by_its_clock_after_new_game_only() {
     for (disc, wanted, what) in [(&plain, true, "a disc without pages"), (&letters, false, "Continue or Load")] {
         let shown = console::show(disc, wanted, &[(0, CROSS)], false, false);
         assert!(shown.pictures.is_empty() && shown.went_on == 0 && !shown.still_wanted, "{what}: {:?}", shown);
-        assert_eq!(shown.fell_through, 1, "{what}: must fall through to frame body / film without `continue;` (#218.2)");
+        assert_eq!(shown.fell_through, 1, "{what}: must fall through to frame body / film without `continue;`");
     }
-    // #218.1: with pages too, turn 0 must fall straight through to `if (want_film)` without bouncing back through `game.travels`/`play_step`.
+    // With pages too, turn 0 must fall straight through to `if (want_film)` without bouncing back through `game.travels`/`play_step`.
     let with_pages = console::show(&letters, true, &[], false, false);
-    assert_eq!(with_pages.fell_through, 1, "pages block must fall straight through to `if (want_film)` (#218.1)");
+    assert_eq!(with_pages.fell_through, 1, "pages block must fall straight through to `if (want_film)`");
     // Where the lines stand: New game alone asks for the pages, in `chosen`, and they come after the choice and before the film.
     let game = game();
     assert_eq!(game.matches("want_pages = true").count(), 1, "New game alone asks for the pages");

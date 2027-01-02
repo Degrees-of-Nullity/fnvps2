@@ -826,7 +826,7 @@ fn assert_lies_on_floor(p: &Playing, who: story::Form, label: &str) {
     assert!(min_z >= -1.5 && min_z <= 2.0, "{label}: corpse not resting on floor (min_z={min_z:.1}, feet={feet:?}, face_z={:.1}, max_z={max_z:.1})", face[2]);
 }
 
-/// 19.19 (ANSWERS #18.2): someone killed in one blow while sitting on a chair (w.sits == 1) leaves the seat and lies on the floor.
+/// 19.19: someone killed in one blow while sitting on a chair (w.sits == 1) leaves the seat and lies on the floor.
 #[test]
 fn seated_person_killed_in_one_shot_lies_on_the_floor() {
     let font = Aligned::new(&roomtool::style::ours().write().unwrap());
@@ -921,7 +921,7 @@ fn seated_person_killed_in_one_shot_lies_on_the_floor() {
 
 fn yard_door_x() -> f32 { kilnlight::yard::HALF_X - 45.0 }
 
-/// 9.52 (ANSWERS #18 D should): in behind view, a person nearer than 20 units to the drawn camera eye is omitted (with held weapon), leaving 1st-person unchanged.
+/// 9.52: in behind view, a person nearer than 20 units to the drawn camera eye is omitted (with held weapon), leaving 1st-person unchanged.
 #[test]
 fn near_camera_person_hidden_in_behind_view() {
     let mut a = clay::person(&clay::ANSA);

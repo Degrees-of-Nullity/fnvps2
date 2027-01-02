@@ -1,4 +1,4 @@
-// Console-side TITLES.DAT v2 loader for title background and save-place previews (laws 47.2, 51.1, 51.2, #181).
+// Console-side TITLES.DAT v2 loader for title background and save-place previews (laws 47.2, 51.1, 51.2).
 #pragma once
 #include "menu.h"
 
@@ -15,7 +15,7 @@ bool title_view_enter(Menus &menus, bool deterministic);
 
 // Call once per frame right BEFORE keep_saves(). Handles background hover listing, ASK_LOAD
 // cursor save-place picture lookup, 1/3 s fade-in, restoring the same title view on New game/Options,
-// and clean handoff when the player opens ASK_LOAD or leaves Title (#180.3, #181).
+// and clean handoff when the player opens ASK_LOAD or leaves Title.
 // Returns true when an internal hover-prefetch card list op is in flight.
 bool title_view_tick(play::Game &game, play::Keeper &keeper, bool allow_card);
 

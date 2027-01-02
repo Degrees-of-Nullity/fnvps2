@@ -582,7 +582,7 @@ fn a_table_always_gives_a_file_and_never_stops() {
     assert_eq!(bytes, none);
 }
 
-/// Point 3 (#221): `Room::read` restores indexed alpha to `0..=255`, so Blend and Add must divide
+/// `Room::read` restores indexed alpha to `0..=255`, so Blend and Add must divide
 /// alpha by `255.0` (not `128.0`) while keeping horizon `GLOW` on `0..=128`.
 #[test]
 fn blend_and_add_divide_palette_alpha_by_255() {
@@ -613,7 +613,7 @@ fn blend_and_add_divide_palette_alpha_by_255() {
     assert!((115..=125).contains(&ap[0]) && (38..=42).contains(&ap[1]) && (58..=62).contains(&ap[2]), "add over [20,40,60] gave {ap:?}, expected ~[120, 40, 60]");
 }
 
-/// Point 4 (#221): `places()` skips `Saved { number: 0, .. }` so the writer never emits place 0.
+/// `places()` skips `Saved { number: 0, .. }` so the writer never emits place 0.
 #[test]
 fn places_skips_zero_place_number() {
     let disc = SmallDisc { places: vec![(4, 0)], rooms: vec![hall()], pieces: vec![], broken: None };

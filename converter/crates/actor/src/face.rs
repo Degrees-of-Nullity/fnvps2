@@ -154,7 +154,7 @@ pub fn paint_over(skin: &Surface, layers: &[Surface], shells: &[bool], eyes: &[V
                     if !(-0.02..reach).contains(&far) || far >= free {
                         continue;
                     }
-                    // Outward-facing only: skip back faces of double-sided brow/lash/beard cards (#235.4).
+                    // Outward-facing only: skip back faces of double-sided brow/lash/beard cards.
                     let ln = unit(mix(share, t.map(|i| s.normals[i as usize])));
                     if dot(ln, n) <= 0.0 {
                         continue;
@@ -225,7 +225,7 @@ fn hemi_ray(n: V3, i: usize, count: usize) -> V3 {
     ])
 }
 
-/// Spatial hash of occluder triangles in rest pose for fast AO ray queries (`#205`).
+/// Spatial hash of occluder triangles in rest pose for fast AO ray queries.
 struct OccluderGrid {
     cell: f32,
     cells: HashMap<[i32; 3], Vec<[V3; 3]>>,
@@ -288,7 +288,7 @@ impl OccluderGrid {
 }
 
 /// Bakes gentle geometric ambient occlusion and optional `_n.dds` tangent-space bump relief
-/// onto `image` using `occluders` in rest pose (`#205`).
+/// onto `image` using `occluders` in rest pose.
 #[allow(clippy::too_many_arguments)]
 pub fn bake_ao_and_bump(
     image: &mut Image,
@@ -638,7 +638,7 @@ impl Features {
 }
 
 /// Mirrors the head's texture and UVs onto its right half (`u >= 0.5`) when left and right match
-/// and no triangle crosses `u = 0.5`, doubling face texels at zero memory cost (`#233.1`, `#235.3`).
+/// and no triangle crosses `u = 0.5`, doubling face texels at zero memory cost.
 pub fn mirror_half_if_symmetric(picture: &Image, uvs: &mut [[f32; 2]], triangles: &[[u32; 3]], max_mean_diff: f32) -> Option<f32> {
     let (w, h) = (picture.width as usize, picture.height as usize);
     if w < 16 || h < 16 || triangles.is_empty() {

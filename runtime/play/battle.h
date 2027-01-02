@@ -131,7 +131,7 @@ struct Battle {
     bool target_dead;
     float hit_tag_left;      // seconds left for Critical / Sneak / limb-broken box (24.3, 1.5 s)
     uint8_t hit_tag;         // bit 0: critical, bit 1: from hiding, bit 2: a limb broke
-    uint8_t hit_limb;        // story::LIMB_FIRST..LIMB_LAST, or 0x80 | broken-bitmask for multi-limb blasts (#192.1, #214)
+    uint8_t hit_limb;        // story::LIMB_FIRST..LIMB_LAST, or 0x80 | broken-bitmask for multi-limb blasts
     LimbHit limb;            // the last one, of anybody
     uint32_t shots, hits, hidden, rays; // hidden: hits from hiding; of the player; rays: of everybody, for counting what they cost
     uint32_t helped;         // 37.4: of the player's shots, those whose middle went to an enemy by the little help without the lock

@@ -16,7 +16,7 @@ pub fn crc32(data: &[u8]) -> u32 {
     !c
 }
 
-/// Fast 32-bit word add + rotate-left by 1 bit checksum for `FILM` v2 chunk bodies (`#84`).
+/// Fast 32-bit word add + rotate-left by 1 bit checksum for `FILM` v2 chunk bodies.
 /// Matches `film_word_rot_sum()` in `runtime/core/film.cpp` bit-for-bit.
 #[must_use]
 pub fn word_rot_sum(data: &[u8]) -> u32 {

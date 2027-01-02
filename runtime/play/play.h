@@ -69,7 +69,7 @@ struct Cross {          // the ways of the d-pad while L1 is held and a gun is o
     float since[4];     // seconds each has been held: up, down, left, right
 };
 
-struct CrossEnemy {     // #192.2: living enemy under the cross with throttled sight check (display-only)
+struct CrossEnemy {     // living enemy under the cross with throttled sight check (display-only)
     story::Form who;    // last nearest enemy candidate under the cross
     uint8_t seen;       // whether line of sight was free on last ray
     uint8_t rays;       // count of sight rays cast mod 256 (for tests)
@@ -131,7 +131,7 @@ struct Game {
     FightHints hints;
     Lock lock;
     Cross cross;                  // the cross while L1 is held and a gun is out: it aims (law 37.2)
-    CrossEnemy cross_enemy;       // #192.2: display-only enemy under the cross (0 impact on Battle::rays/digests)
+    CrossEnemy cross_enemy;       // display-only enemy under the cross (0 impact on Battle::rays/digests)
     float said_running = 0.0f;    // seconds the short line still says that it runs again
     Life life;
     story::Form aim;              // what the player looks at and can use; 0: nothing

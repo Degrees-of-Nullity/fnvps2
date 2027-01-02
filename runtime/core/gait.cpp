@@ -36,7 +36,7 @@ inline void between_raw(const int16_t *a, const int16_t *b, float k, float *out)
 }
 void sample_raw(const ActorHeader *a, const ActorAnimation *m, float seconds, Joint *out) {
 #ifndef _EE
-    ++actor_sample_calls; // the poses worked out here count as the others do (#164)
+    ++actor_sample_calls; // the poses worked out here count as the others do
 #endif
     float at = seconds * m->rate;
     const float count = float(m->poses);

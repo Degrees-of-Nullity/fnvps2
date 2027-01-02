@@ -589,10 +589,10 @@ fn gait_static_memory_and_samples_bounded() {
     let dt = 1.0 / 30.0;
     let sizes = gait_sizes();
     // At base: Walker 240 B, People 9,944 B, Game 51,664 B, Behind 272 B; now <= +512 B. Not of the gait: 56 B that the talks (39) and
-    // the aiming by hand and walking (37) added to Game when they were joined, plus 56 B (52 B + 4 B align) of B3 ragdoll strength fields (#195.1, law 19.34),
-    // plus 1,296 B for the 2nd RagdollSlot + DeathPush (#195.2, law 19.35),
-    // plus 88 B (2 x 44 B) for B4 ragdoll fields (#216, law 19.34),
-    // plus 16 B for Menus::Cure cache (#248.2),
+    // the aiming by hand and walking (37) added to Game when they were joined, plus 56 B (52 B + 4 B align) of B3 ragdoll strength fields (law 19.34),
+    // plus 1,296 B for the 2nd RagdollSlot + DeathPush (law 19.35),
+    // plus 88 B (2 x 44 B) for B4 ragdoll fields (law 19.34),
+    // plus 16 B for Menus::Cure cache,
     // plus 56 B for the two blasts that can be seen at once (48 B, law 11.48) and how hard a blast throws up (2 x 4 B, law 19.36).
     const BASE: u32 = 51_664 + 56 + 56 + 1_296 + 88 + 16 + 56;
     println!("sizes {:?} (Game grew by {} B)", sizes, i64::from(sizes[2]) - i64::from(BASE));
@@ -647,7 +647,7 @@ fn gait_static_memory_and_samples_bounded() {
     assert!(!pose.is_empty() && airborne <= 2, "airborne unarmed sampled {airborne} animations");
 
     // The first picture in the air works out no more poses than one on the ground: the moment of the held RUN pose is
-    // known from when the person appeared, not looked for over the whole RUN in that picture (#164).
+    // known from when the person appeared, not looked for over the whole RUN in that picture.
     let mut p = s.yard(false);
     p.gait(Some(true));
     let mut ground = 0;
@@ -755,7 +755,7 @@ fn gait_air_moment_costs_at_most_two_bones() {
     assert!(fallen <= standing + 2, "the first fall worked out {fallen} poses with bones, standing {standing}: at most two more are allowed");
 
     // Load and play through Kilnlight's errands: once a place has loaded, no later step (including
-    // whoever appears later in that place) may search for an air pose (#169).
+    // whoever appears later in that place) may search for an air pose.
     let plain = set();
     let mut load = Playing::new(&plain.files, &errands(tale::ERRANDS), None);
     let mut prev_loads = -1;

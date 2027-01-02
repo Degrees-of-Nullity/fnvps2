@@ -136,7 +136,7 @@ fn chosen(records: &Records, id: u32) -> bool {
     shown
 }
 
-/// Message record carrying only the short aimed-fire mode name in its `FULL` field (`#213.2`).
+/// Message record carrying only the short aimed-fire mode name in its `FULL` field.
 const AIM_NAME_RECORD: u32 = 0x0000_017d;
 
 /// Reads the optional short aimed-fire mode name from `MESG 0000017D` (`FULL`).

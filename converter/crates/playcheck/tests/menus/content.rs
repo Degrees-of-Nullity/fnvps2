@@ -130,7 +130,7 @@ pub fn with_a_use_for_bread() -> Full {
 pub fn with_a_task() -> Full {
     made(0, |s, items| s.items.iter_mut().find(|i| i.form == items[7]).unwrap().sold_as = story::NEEDED)
 }
-/// A talk line ending with `ShowBarterMenu(10)` (talk -> trade -> talk, #246.1).
+/// A talk line ending with `ShowBarterMenu(10)` (talk -> trade -> talk).
 pub fn with_trade_talk() -> (Full, Form) {
     let mut topic_form = 0;
     let f = made(0, |s, _| {

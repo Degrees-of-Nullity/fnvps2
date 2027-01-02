@@ -1163,7 +1163,7 @@ fn carried(s: &Story, body: u16) -> BTreeSet<story::Form> {
 const MAP_RESERVE: usize = 33 << 10;
 
 /// Chooses human room bodies to upgrade from one `256x256` sheet to split `256x256` head + `256x256` body
-/// with baked bump/AO and shared head (`#205.1`). Outdoors (`CAST11`) and rooms below `256x256` stay untouched.
+/// with baked bump/AO and shared head. Outdoors (`CAST11`) and rooms below `256x256` stay untouched.
 fn room_face_upgrades(
     place_id: u32,
     bodies: &BTreeSet<u16>,

@@ -1,4 +1,4 @@
-// Checks, selection, and save-place lookup for TITLES.DAT version 2 (laws 47.2, 51.1, 51.2, #181).
+// Checks, selection, and save-place lookup for TITLES.DAT version 2 (laws 47.2, 51.1, 51.2).
 // Platform-free: also compiled on PC by corecheck.
 #pragma once
 #include <stdint.h>
@@ -52,7 +52,7 @@ int32_t title_pic_for_place(const TitlePicHeader &header, uint16_t place);
 // Returns 0 when `title_count == 0`.
 uint32_t title_pic_pick(uint32_t title_count, uint32_t clock, int32_t last_shown, bool deterministic);
 
-// #181 / #177 title save-place selection and 1/3 s fade math (laws 51.1, 51.2).
+// Title save-place selection and 1/3 s fade math (laws 51.1, 51.2).
 struct TitleSaveTarget {
     bool has_place;
     uint16_t place;

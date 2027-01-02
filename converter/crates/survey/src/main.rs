@@ -1,8 +1,8 @@
 //! `survey --game <install dir> [--out <dir>] [--dlc] [--whole | --acts | --rules VCG,VMS16,@GS]`
 //!
 //! Reads the game's files and writes per-cell costs. It never writes to the game folder. The
-//! reports name the game's records and files, so they stay on this machine (`/reports/` is
-//! ignored by git).
+//! reports name the game's records and files, so they stay on this machine (the folder `reports`
+//! is ignored by git).
 
 mod acts;
 mod budget;

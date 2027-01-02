@@ -4,7 +4,7 @@ No game files, converted game data, disc images or console firmware belong in th
 
 How the parts fit together, and the words that these pages use, are in [architecture.md](architecture.md). The tools for looking at people, rooms and the map are in [tools.md](tools.md).
 
-Many pages here are a diary of the work and stand as they were written. Numbers like `#213`, letters like "Package L", and names like `ANSWERS.md`, `TASKS.md`, `V-VATS.md` or `reports/...` are marks from the notes of those days, and `joined` was a branch; you need none of them to follow a page. "The trial file" was an early `TERRAIN.DAT`. Pictures, films and discs under `build/` are made on one's own PC and never committed. File names that end in `.rs` or `.md` and are not found here are mostly NVForever's.
+Many pages here are a diary of the work and stand as they were written. Letters like "Package L" are marks from the notes of those days, and `joined` was a branch; you need none of them to follow a page. "The trial file" was an early `TERRAIN.DAT`. Pictures, films and discs under `build/` are made on one's own PC and never committed. File names that end in `.rs` or `.md` and are not found here are mostly NVForever's.
 
 ## What you need
 
@@ -80,7 +80,7 @@ do not share them.
 
     cargo run --release -p survey -- --game "<install folder>"
 
-Writes `reports/cells.csv` and `reports/problems.csv` (ignored by git). Add `--dlc`
+Writes `cells.csv` and `problems.csv` in the folder `reports` (ignored by git). Add `--dlc`
 for the add-ons.
 
 What the numbers leave out:
@@ -144,7 +144,7 @@ This puts together the zip for players in `build/release`, on Windows. The addre
 
 ## How long a disc takes
 
-Without any kept file, on 31 December (`7e339913`, no `--jobs`, an empty cache, looked at every 2 seconds) on a PC with 16 cores, 24 threads and 51 GB of free memory:
+Without any kept file, on 31 December (no `--jobs`, an empty cache, looked at every 2 seconds) on a PC with 16 cores, 24 threads and 51 GB of free memory:
 
 | Step | Time | Working set, most | Private memory, most |
 |---|---|---|---|
@@ -156,8 +156,8 @@ Without any kept file, on 31 December (`7e339913`, no `--jobs`, an empty cache, 
 | all | **65.2 min** | **5,250 MiB** | **7,996 MiB** |
 
 - The image was the same, byte for byte, as the one made on another PC (10 cores, 16 threads) from the same copy of the game.
-- Again on 31 December (`d93f1710`), on the same PC with `--threads 12` and beside its tests: 97 min, 3,944 MiB working set and 5,628 MiB private at the most, 8.4 cores on average and never more than 12. This image, too, was the same as the one of the other PC.
-- Step 4, and since `b47bc65e` (after this measurement) the people outdoors in step 5, take fewer threads when less memory is free: with 2,660 MiB free the program took 2,740 MiB at the most in step 5 instead of 5,185. Steps 3 and 6 do not: count on about 5.5 GB for the program alone.
+- Again on 31 December, on the same PC with `--threads 12` and beside its tests: 97 min, 3,944 MiB working set and 5,628 MiB private at the most, 8.4 cores on average and never more than 12. This image, too, was the same as the one of the other PC.
+- Step 4, and since a change after this measurement the people outdoors in step 5, take fewer threads when less memory is free: with 2,660 MiB free the program took 2,740 MiB at the most in step 5 instead of 5,185. Steps 3 and 6 do not: count on about 5.5 GB for the program alone.
 - Step 3 alone with 8 threads, on the same PC while it did other work: 46 min, 3,679 MiB working set and 3,551 MiB private at the most. The memory grows by about 7 MiB with each piece of the land that is done, whatever the threads; we guess, and have not tried, that it is the simpler forms of the pieces, which are all kept.
 - Cache kept: 1,121 MiB in 1,339 files. With it, the next image takes about three minutes.
 - Not measured: a PC with 8 GB of memory, and one with fewer than ten cores. An earlier version took 1 h 20 min with `--jobs 6` on the PC with ten cores.

@@ -1,5 +1,5 @@
 // Hot Verlet ragdoll solver translation unit, compiled at -O2 separately from ragdoll.cpp (-Os)
-// so GCC can inline all inner helpers cleanly without optimize attributes (ANSWERS.md #70).
+// so GCC can inline all inner helpers cleanly without optimize attributes.
 // Platform-free: no PS2 headers, no heap allocation, no exceptions, no RTTI.
 #include "ragdoll_inner.h"
 
@@ -213,7 +213,7 @@ void solve_hinge(const RagdollHinge &h, const float inv_mass[RAGDOLL_POINTS], co
 
     const float bend = dot3(v, fwd);
     // Tiny margin (0.3 deg, ~0.1 u) keeps straight limbs resting on the floor inside contact friction
-    // instead of levitating ~1.0 u above the floor as with 0.04 (ANSWERS.md §17.1).
+    // instead of levitating ~1.0 u above the floor as with 0.04.
     const float guard = is_knee ? -0.005f : 0.005f;
     const bool hyper = is_knee ? (bend > guard) : (bend < guard);
     if (!hyper) return;
@@ -240,7 +240,7 @@ void solve_hinge(const RagdollHinge &h, const float inv_mass[RAGDOLL_POINTS], co
     }
 }
 
-// Limits hip flexion so neither thigh folds onto the belly past 130 deg (ANSWERS.md #19.4).
+// Limits hip flexion so neither thigh folds onto the belly past 130 deg.
 // Rotates the whole leg (KNEE and FOOT rigidly around HIP via Rodrigues' formula) along -up
 // (or outward lateral abduction when folded nearly collinear, |pdir| < 0.25), keeping both bone
 // lengths and the knee hinge angle invariant so solve_hinge never deadlocks against hip unfolding.
@@ -639,7 +639,7 @@ void clamp_hips(const float anchor[3], float hips[3]) {
     }
 }
 
-// Bounded single-substep work (ANSWERS.md #44.3/#56.4, no escape search):
+// Bounded single-substep work (no escape search):
 // - <= 1 build_local_solids per frame (reused across substeps while body stays inside padded AABB; tight-box retry on > 128 overflow; <= 128 tris, <= 8 boxes in ascending room order)
 // - 16 collect_planes (<= 1,152 tri/box checks)
 // - 8+2 solver rounds (222 solve_stick, 8 separate_pairs = 984 dist2 pairs, 10 solve_hip_flex = 20 legs, 40 solve_hinge, <= 160 apply_planes)
@@ -754,7 +754,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
 
     // Law 19.25: solve soft bracing sticks first, then pair separation & hinges, then rigid structural
     // sticks, then contact planes. Track positional bias from hinges and pair separation so they act as
-    // inelastic joint/anti-collapse limits and never inject active-motor velocity into `r.prev` (§17.1).
+    // inelastic joint/anti-collapse limits and never inject active-motor velocity into `r.prev`.
     float bias[RAGDOLL_POINTS][3] = {};
     float snap[RAGDOLL_POINTS][3];
     const float hip_push = (r.age < 1.5f) ? 0.35f : 0.08f;
@@ -767,7 +767,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
                     const bool pelvis_brace = (r.sticks[s].a == RAGDOLL_L_HIP && r.sticks[s].b == RAGDOLL_R_HIP);
                     solve_stick(r.sticks[s], eff_inv, want, pelvis_brace ? 0.70f : 0.25f);
                 }
-            // #195.1 (B3) / #216 (B4) (law 19.34): standing-pose strength decay and foot hold.
+            // B3 / B4 (law 19.34): standing-pose strength decay and foot hold.
             if (r.strength_on == 1 && r.age < STRENGTH_MAX_T) {
                 for (int es = 0; es < RAGDOLL_STRENGTH_STICKS; ++es) {
                     if (r.age >= STRENGTH_T[es] || !(r.strength_len[es] > MIN_STICK)) continue;
@@ -785,7 +785,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
                     }
                 }
             } else if (r.strength_on == 2) {
-                // #216.1: legs hold until trunk leans >= 35 deg (or 0.50 s max), so body topples over feet.
+                // Legs hold until trunk leans >= 35 deg (or 0.50 s max), so body topples over feet.
                 if (r.tip_age < 0.0f) {
                     const float max_t = (r.tip_age < -1.5f) ? 0.12f : B4_TIP_MAX_T;
                     float cos_lean = 1.0f;
@@ -822,7 +822,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
                         for (int k = 0; k < 3; ++k) want[pi][k] += (r.foot_anchor[f][k] - want[pi][k]) * fk;
                     }
                 }
-                // #216.3: weak pull towards lying long for 0.5 s once chest drops < 40 above ground.
+                // Weak pull towards lying long for 0.5 s once chest drops < 40 above ground.
                 // Skip HIPS-FOOT (ss = 2, 3) so lying-long stretch does not side-load bent knees.
                 if (r.chest_down_age < 0.0f && r.inv_mass[RAGDOLL_CHEST] > 0.0f && r.points[RAGDOLL_CHEST].at[2] < r.anchor[2] - 22.0f)
                     r.chest_down_age = r.age;
@@ -854,7 +854,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
         }
         memcpy(snap, want, sizeof snap);
         if (round < SOLVE_ROUNDS) separate_pairs(keep, eff_inv, want);
-        // #216.2: 5 one-sided minimum-distance sticks (never fold in two; zero pull when extended).
+        // 5 one-sided minimum-distance sticks (never fold in two; zero pull when extended).
         if (r.strength_on == 2 && round < SOLVE_ROUNDS) {
             const bool wall_slide = (r.tip_age >= 0.0f && r.age - r.tip_age > 0.25f);
             bool torso_wall_propped = false;
@@ -946,7 +946,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
         }
     }
 
-    // ANSWERS.md #44.3: no escape search in a fight. On step 0 verify no stick starts straddling a solid;
+    // No escape search in a fight. On step 0 verify no stick starts straddling a solid;
     // any hit hands the body to D1 immediately in the same picture.
     if (r.steps == 0) {
         for (int s = 0; s < r.stick_count; ++s) {
@@ -973,7 +973,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
         sweep_ball(room, solids, start[i], want[i], r.points[i].radius, next[i], hit_pt[i], local);
     }
 
-    // Law 19.27 & ANSWERS.md #44.3: check all 15 structural sticks at `next` without any escape search.
+    // Law 19.27: check all 15 structural sticks at `next` without any escape search.
     // Linear [start, next] rollback runs on hitting sticks; only when rollback leaves `!cleared` may
     // at most 2 total LocalSolids-only single-endpoint normal nudges run per substep across the body.
     bool rolled[RAGDOLL_POINTS] = {};
@@ -1142,7 +1142,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
         const bool in_contact = hit_pt[i] || near_solid[i];
 
         // Compute outgoing inertial velocity separately from positional constraint corrections
-        // (ANSWERS.md §17.1): contact normals kill bounce, touching points use Coulomb ground friction.
+        // Contact normals kill bounce, touching points use Coulomb ground friction.
         float v_out[3];
         if (rolled[i]) {
             v_out[0] = v_in[i][0] * 0.25f;
@@ -1183,7 +1183,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
                 v_out[1] -= planes[i].n[p][1] * vn;
                 v_out[2] -= planes[i].n[p][2] * vn;
             }
-            // #216.3: when leaning against a vertical wall/rock past 0.65 s, relax leg/foot ground grip
+            // When leaning against a vertical wall/rock past 0.65 s, relax leg/foot ground grip
             // so boots slide out naturally instead of staying propped like a rigid ladder.
             bool wall_propped = false;
             if (r.strength_on == 2 && r.age > 0.65f &&
@@ -1218,7 +1218,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
         r.prev[i][2] = next[i][2] - v_out[2];
     }
 
-    // ANSWERS.md §17.4: falling more than 128 units below the death anchor aborts to D1 fallback.
+    // Falling more than 128 units below the death anchor aborts to D1 fallback.
     if (r.points[RAGDOLL_HIPS].at[2] < r.anchor[2] - DROP_LIMIT) {
         fail_to_d1(r);
         return;
@@ -1227,7 +1227,7 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
     r.age += SUBSTEP;
     ++r.steps;
 
-    // ANSWERS.md #39.2: give up promptly on bodies trembling > 60 u/s for a full continuous second after 4 s.
+    // Give up promptly on bodies trembling > 60 u/s for a full continuous second after 4 s.
     if (max_disp_step > FAST_SPEED_LIMIT * SUBSTEP) {
         r.calm_time = 0.0f;
         if (r.age >= FAST_CHECK_AGE - 1e-4f) {
@@ -1266,8 +1266,8 @@ void step_once(Ragdoll &r, const RoomHeader *room, const RagdollSolids &solids, 
         if (err > max_stick_err) max_stick_err = err;
     }
 
-    // Law 19.29 & ANSWERS.md §17.2: only rest as valid (active == 1) when 19.27, 19.29, 19.30,
-    // and the §17.4 drop limit all hold; at timeout, any invalid body falls back to D1 (active == 0).
+    // Law 19.29: only rest as valid (active == 1) when 19.27, 19.29, 19.30,
+    // and the drop limit all hold; at timeout, any invalid body falls back to D1 (active == 0).
     if (r.calm_time >= CALM_HOLD && ragdoll_valid_rest(r, room, solids, hits, max_stick_err, &local)) {
         clear_rest(r);
     } else if (r.age >= RAGDOLL_MAX_TIME - 1e-4f) {
