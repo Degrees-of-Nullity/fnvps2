@@ -212,3 +212,11 @@ lacks 59.3 ae536e | cập nhật thanh tiến trình, nhãn chữ và `MessageBo
 law 59.4 fb755a | Dừng giữa chừng không để lại mục đệm ghi dở hay ảnh đĩa ghi dở nào được dùng: ở lần chạy sau, các tệp đệm `.new` và tệp ảnh `.part` ghi dở của chính chương trình bị dọn sạch, còn mọi mục đệm đã xong được giữ và dùng lại (kể cả khi đổi giới hạn luồng, vì thư mục đệm và khóa không phụ thuộc số luồng), mỗi thư mục đệm chỉ có tối đa một lần chạy cùng lúc, và không đụng tới tệp của chương trình khác
 lacks 59.4 d40965 | việc kết thúc tiến trình con khi bấm Stop hoặc đóng cửa sổ và gắn job Win32 `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` trong `window_shown.rs` (chỉ có trên Windows)
 words REQ-66 ecc8d3 | Xem bằng mắt: các điều khiển cửa sổ Win32, chữ báo chi phí và nút Stop trên Windows.
+law 68.7 905179 | Vật không phá được (`stage_count == 0` hoặc `max_health <= 0`) giữ nguyên giai đoạn `-1` và giai đoạn mô hình `0`. Ngưỡng giai đoạn là `max_health * (100 - health_pct) / 100` (sai số `8e-6 * max_health`); `STAGE_CAP_DAMAGE` chặn một đòn vượt ngưỡng đó, `STAGE_DISABLE` và `STAGE_DESTROY` bật cờ, `DMDL` đổi sang mô hình thay thế của giai đoạn cao nhất đã tới (mở), và vật đã bị phá vẫn cháy tiếp qua `self_damage_per_s` nhưng bỏ qua sát thương bên ngoài (mở)
+lacks 68.7 a98040 | chưa làm: đang chờ mã nguồn và phép thử `breaking`
+law 68.8 599c45 | Vụ nổ của giai đoạn phá hủy chạy qua hàng đợi FIFO kích thước cố định (`MAX_BLAST_QUEUE = 64`), quét vật và giai đoạn theo chỉ số tăng dần khi nhiều vật cùng kích hoạt trong một nhịp, và vụ nổ không bao giờ làm hại chính vật phát ra nó (mở: giả thuyết #4798)
+lacks 68.8 a98040 | chưa làm: đang chờ mã nguồn và phép thử `breaking`
+law 68.9 327a07 | Mỗi cặp `(vật, giai đoạn)` chỉ kích hoạt tối đa một lần qua bit `fired_mask` không đảo ngược (chỉ xóa khi gọi `ClearDestruction`), nên mọi chuỗi nổ chéo đều kết thúc với tổng số vụ nổ không vượt quá `N * S` và không đệ quy ngăn xếp
+lacks 68.9 a98040 | chưa làm: đang chờ mã nguồn và phép thử `breaking`
+law 68.10 d434ca | `BreakSnapshot` có kích thước cố định, không con trỏ (căn lề tối đa 4 B), giữ nguyên `damage`, giai đoạn, mô hình thay thế, `destroyed`, `disabled`, `fired_mask` và bộ đếm vụ nổ qua lưu/nạp để không giai đoạn nào đã nổ lại nổ thêm lần nữa sau khi nạp
+lacks 68.10 a98040 | chưa làm: đang chờ mã nguồn và phép thử `breaking`
