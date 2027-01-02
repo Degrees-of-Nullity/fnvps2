@@ -4,6 +4,23 @@ Written on 2026-12-24, before the missing parts were built. Until then the proje
 check, and **no** fuzzer, **no** sanitizer, **no** measure of what the tests reach, and no command that runs everything. The Z3 check was broken for ten hours
 before anyone ran it.
 
+## What each wish leaves behind
+Quality goes before quantity: a version waits for its parts, and a part waits for its papers. That holds for what the game does, and as much for how fast, how large, how smooth and how safe it is.
+
+| Step | What is left behind | Where |
+|---|---|---|
+| The wish: what somebody wants | one sentence with a number, such as REQ-10 | [requirements.md](requirements.md) |
+| The specification: when the wish is fulfilled | laws: numbered sentences that must always hold, such as 24.6, each with the figure that decides | [invariants.md](invariants.md) |
+| The design | what was chosen, what was turned down and why, what it costs in time and memory | the page of its subject in `docs/`; a file's form in `format/` |
+| Formal verification | a model or a proof; or one sentence that says why a test is the better tool here | [proofs](../proofs), [testing.md](testing.md) |
+| The code | the number of the law in a comment, at the place that keeps it | `runtime/`, `converter/` |
+| The tests | each seen to fail without the change | named in the row of the law |
+| The acceptance | `yes`, from the owner alone, who has seen or played it | [requirements.md](requirements.md) |
+
+[how-we-check.md](how-we-check.md) follows one wish through all of this. `python tools/trace.py <number>` prints all that hangs on a wish or a law, and the checks refuse a name or a number that leads nowhere. They do not ask yet for a page of design, nor for the sentence about formal verification; whoever reads the change does.
+
+On 2 January 2027, 20 of the 48 wishes in the list had no law. They came before this rule and get theirs when their part is worked on next.
+
 ## Before the code: the design is written so that it can be wrong
 | The question is | Written as | Looked at with |
 |---|---|---|
