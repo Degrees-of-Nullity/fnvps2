@@ -12,8 +12,8 @@ All structs in `runtime/play/weapon_parts.h` are fixed-size, plain data, with no
 |---|---|---|
 | `WeaponModSlot` | 16 | One slot (`WMI1..3`): `item` (`Form`, 2 B), `effect` (`WeaponModEffect`, 1 B), `pad` (1 B), `value_a` (`float`, 4 B), `value_b` (`float`, 4 B), `item_value` (`uint32_t`, 4 B) |
 | `WeaponModDef` | 56 | Mod definitions for one weapon: `weapon` (`Form`, 2 B), `scope_flags` (`uint8_t`, 1 B), `pad` (1 B), `slot[3]` (`WeaponModSlot`, 48 B), `has_mod_sound` (`uint8_t`, 1 B), `has_mod_dist_sound` (`uint8_t`, 1 B), `has_mod_reload` (`uint8_t`, 1 B), `pad2` (1 B) |
-| `WeaponBaseStats` | 36 | Unmodified weapon stats passed to `weapon_parts_apply` |
-| `WeaponModResult` | 48 | Computed weapon stats, `sound`, `sound_mode`, `reload_anim_mod`, `scoped`, `regen_every_4th`, `valid_mask` |
+| `WeaponBaseStats` | 40 | Unmodified weapon stats passed to `weapon_parts_apply` |
+| `WeaponModResult` | 44 | Computed weapon stats, `sound`, `sound_mode`, `reload_anim_mod`, `scoped`, `regen_every_4th`, `valid_mask` |
 | `WeaponBagRow` | 8 | Compact bag row: `item` (`Form`, 2 B), `count` (`uint16_t`, 2 B), `mods` (`uint8_t`, 1 B), `worn` (`uint8_t`, 1 B), `cond_q` (`uint16_t`, 2 B) |
 | `WeaponBag` | 8 + 8 × N | Caller-owned fixed-capacity array (`rows`, `count`, `capacity`, `allow_detach`) |
 | `WeaponQuick` | 16 | Quick-slot mirror for 5 weapons: `weapon[5]` (`Form`, 10 B), `mods[5]` (`uint8_t`, 5 B), `last` (`uint8_t`, 1 B) |
