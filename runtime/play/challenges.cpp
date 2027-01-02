@@ -5,6 +5,20 @@
 namespace play {
 namespace {
 
+constexpr uint16_t CASCADE_MAX = 512u;
+
+struct EventCascade {
+    uint8_t done_bits[CASCADE_MAX / 8u];
+    uint32_t pending_stat27;
+
+    bool is_done(uint16_t idx) const {
+        return idx < CASCADE_MAX && (done_bits[idx >> 3u] & uint8_t(1u << (idx & 7u))) != 0;
+    }
+    void mark_done(uint16_t idx) {
+        if (idx < CASCADE_MAX) done_bits[idx >> 3u] |= uint8_t(1u << (idx & 7u));
+    }
+};
+
 bool list_contains(const ChallengeTracker &tr, story::Form list, story::Form member) {
     return tr.list_has && list && member && tr.list_has(tr.list_ctx, list, member);
 }
@@ -24,10 +38,11 @@ bool is_recurring(const ChallengeDef &def, const ChallengeState &st) {
     return (def.flags & CHAL_RECURRING) != 0 && (st.state_flags & CHAL_STATE_NO_RECURRING) == 0;
 }
 
-// 63.3: queue notice, keeping at most one notice per challenge with the newest number.
+// 63.3: queue notice, keeping at most one notice per challenge; a completion notice is never replaced by progress.
 void enqueue_notice(ChallengeTracker &tr, story::Form form, uint8_t kind, uint32_t progress, uint32_t threshold) {
     for (uint8_t i = 0; i < tr.notice_count; ++i) {
         if (tr.notices[i].form == form) {
+            if (tr.notices[i].kind == CHAL_NOTICE_COMPLETED && kind == CHAL_NOTICE_PROGRESS) return;
             tr.notices[i] = ChallengeNotice{form, kind, 0, progress, threshold};
             return;
         }
@@ -48,10 +63,9 @@ void enqueue_notice(ChallengeTracker &tr, story::Form form, uint8_t kind, uint32
     tr.notices[tr.notice_count++] = ChallengeNotice{form, kind, 0, progress, threshold};
 }
 
-void misc_stat_step(const ChallengeTable &table, ChallengeTracker &tr, uint16_t stat_code, uint32_t amount, int depth);
-
-// 63.2, 63.4, 63.5: advance a single challenge by whole units + optional milli-damage.
-bool advance_challenge(const ChallengeTable &table, ChallengeTracker &tr, uint16_t idx, uint64_t add_whole, uint16_t add_milli, int depth) {
+// 63.2, 63.4, 63.5: advance one challenge; each challenge completes at most once per external event.
+bool advance_one(const ChallengeTable &table, ChallengeTracker &tr, uint16_t idx, uint64_t add_whole, uint16_t add_milli, EventCascade &cas) {
+    if (cas.is_done(idx)) return false;
     const ChallengeDef &def = table.defs[idx];
     ChallengeState &st = tr.states[idx];
     if (challenge_is_locked(def, st)) return false;
@@ -79,7 +93,8 @@ bool advance_challenge(const ChallengeTable &table, ChallengeTracker &tr, uint16
         st.progress = recur ? 0u : eff_threshold;
         st.frac_milli = 0u; // excess progress in one step is dropped
         enqueue_notice(tr, def.form, CHAL_NOTICE_COMPLETED, eff_threshold, eff_threshold);
-        if (depth == 0) misc_stat_step(table, tr, CHALLENGE_STAT_COMPLETED, 1u, 1);
+        cas.mark_done(idx);
+        ++cas.pending_stat27;
     } else {
         st.progress = next_progress;
         st.frac_milli = new_frac;
@@ -90,13 +105,18 @@ bool advance_challenge(const ChallengeTable &table, ChallengeTracker &tr, uint16
     return true;
 }
 
-void misc_stat_step(const ChallengeTable &table, ChallengeTracker &tr, uint16_t stat_code, uint32_t amount, int depth) {
-    if (amount == 0 || !valid_pair(table, tr)) return;
+// 63.2: iterative stat-27 cascade (no recursion). Bounded by table.count because each challenge completes at most once per event.
+void run_stat27_cascade(const ChallengeTable &table, ChallengeTracker &tr, EventCascade &cas) {
     const uint16_t lo = table.bucket_start[CHAL_MISC_STAT];
     const uint16_t hi = table.bucket_start[CHAL_MISC_STAT + 1];
-    for (uint16_t i = lo; i < hi; ++i) {
-        ++tr.inspected;
-        if (table.defs[i].value1 == stat_code) advance_challenge(table, tr, i, amount, 0, depth);
+    while (cas.pending_stat27 > 0) {
+        --cas.pending_stat27;
+        for (uint16_t i = lo; i < hi; ++i) {
+            if (table.defs[i].value1 != CHALLENGE_STAT_COMPLETED) continue;
+            if (cas.is_done(i)) continue;
+            ++tr.inspected;
+            advance_one(table, tr, i, 1u, 0u, cas);
+        }
     }
 }
 
@@ -154,13 +174,14 @@ bool challenge_remove_recurring(const ChallengeTable &table, ChallengeTracker &t
 // 63.1, 63.6: kills inspect only buckets 0..2.
 void challenge_on_kill(const ChallengeTable &table, ChallengeTracker &tr, const ChallengeKillEvent &ev) {
     if (!ev.by_player || ev.victim_is_player || !valid_pair(table, tr)) return;
+    EventCascade cas{};
 
     for (uint16_t i = table.bucket_start[CHAL_KILL_LIST]; i < table.bucket_start[CHAL_KILL_LIST + 1]; ++i) {
         ++tr.inspected;
         const ChallengeDef &d = table.defs[i];
         const bool victim_ok = d.form1 != 0 && (list_contains(tr, d.form1, ev.victim_ref) || list_contains(tr, d.form1, ev.victim_base));
         if (victim_ok && weapon_matches(tr, d, ev.weapon_form, ev.weapon_skill, ev.weapon_anim, true)) {
-            advance_challenge(table, tr, i, 1u, 0u, 0);
+            advance_one(table, tr, i, 1u, 0u, cas);
         }
     }
     for (uint16_t i = table.bucket_start[CHAL_KILL_FORM]; i < table.bucket_start[CHAL_KILL_FORM + 1]; ++i) {
@@ -168,7 +189,7 @@ void challenge_on_kill(const ChallengeTable &table, ChallengeTracker &tr, const 
         const ChallengeDef &d = table.defs[i];
         const bool victim_ok = d.form1 != 0 && (ev.victim_ref == d.form1 || ev.victim_base == d.form1);
         if (victim_ok && weapon_matches(tr, d, ev.weapon_form, ev.weapon_skill, ev.weapon_anim, true)) {
-            advance_challenge(table, tr, i, 1u, 0u, 0);
+            advance_one(table, tr, i, 1u, 0u, cas);
         }
     }
     for (uint16_t i = table.bucket_start[CHAL_KILL_CATEGORY]; i < table.bucket_start[CHAL_KILL_CATEGORY + 1]; ++i) {
@@ -176,14 +197,16 @@ void challenge_on_kill(const ChallengeTable &table, ChallengeTracker &tr, const 
         const ChallengeDef &d = table.defs[i];
         const bool cat_ok = ev.creature_type != CHALLENGE_NO_CREATURE && d.value2 == uint16_t(ev.creature_type) + 1u;
         if (cat_ok && weapon_matches(tr, d, ev.weapon_form, ev.weapon_skill, ev.weapon_anim, false)) {
-            advance_challenge(table, tr, i, 1u, 0u, 0);
+            advance_one(table, tr, i, 1u, 0u, cas);
         }
     }
+    run_stat27_cascade(table, tr, cas);
 }
 
 // 63.1, 63.5, 63.6: hits inspect only buckets 3 and 8.
 void challenge_on_hit(const ChallengeTable &table, ChallengeTracker &tr, const ChallengeHitEvent &ev) {
     if (!ev.by_player || ev.victim_is_player || !valid_pair(table, tr)) return;
+    EventCascade cas{};
 
     for (uint16_t i = table.bucket_start[CHAL_HIT_ENEMY]; i < table.bucket_start[CHAL_HIT_ENEMY + 1]; ++i) {
         ++tr.inspected;
@@ -192,81 +215,105 @@ void challenge_on_hit(const ChallengeTable &table, ChallengeTracker &tr, const C
         if (d.value1 != 0 && d.value1 != ev.body_part) continue;
         if (d.form1 != 0 && ev.victim_ref != d.form1 && ev.victim_base != d.form1) continue;
         if (weapon_matches(tr, d, ev.weapon_form, ev.weapon_skill, ev.weapon_anim, false)) {
-            advance_challenge(table, tr, i, 1u, 0u, 0);
+            advance_one(table, tr, i, 1u, 0u, cas);
         }
     }
 
-    if (!isfinite(ev.damage) || ev.damage <= 0.0f) return;
-    const double scaled = double(ev.damage) * 1000.0;
-    const double max_scaled = double(UINT32_MAX) * 1000.0;
-    const uint64_t total_milli = scaled >= max_scaled ? uint64_t(UINT32_MAX) * 1000ULL : uint64_t(scaled + 0.5);
-    const uint64_t add_whole = total_milli / 1000ULL;
-    const uint16_t add_milli = uint16_t(total_milli % 1000ULL);
+    if (isfinite(ev.damage) && ev.damage > 0.0f) {
+        const double scaled = double(ev.damage) * 1000.0;
+        const double max_scaled = double(UINT32_MAX) * 1000.0;
+        const uint64_t total_milli = scaled >= max_scaled ? uint64_t(UINT32_MAX) * 1000ULL : uint64_t(scaled + 0.5);
+        const uint64_t add_whole = total_milli / 1000ULL;
+        const uint16_t add_milli = uint16_t(total_milli % 1000ULL);
 
-    for (uint16_t i = table.bucket_start[CHAL_DO_DAMAGE]; i < table.bucket_start[CHAL_DO_DAMAGE + 1]; ++i) {
-        ++tr.inspected;
-        const ChallengeDef &d = table.defs[i];
-        if (d.value1 != 0 && d.value1 != ev.body_part) continue;
-        if (weapon_matches(tr, d, ev.weapon_form, ev.weapon_skill, ev.weapon_anim, true)) {
-            advance_challenge(table, tr, i, add_whole, add_milli, 0);
+        for (uint16_t i = table.bucket_start[CHAL_DO_DAMAGE]; i < table.bucket_start[CHAL_DO_DAMAGE + 1]; ++i) {
+            ++tr.inspected;
+            const ChallengeDef &d = table.defs[i];
+            if (d.value1 != 0 && d.value1 != ev.body_part) continue;
+            if (weapon_matches(tr, d, ev.weapon_form, ev.weapon_skill, ev.weapon_anim, true)) {
+                advance_one(table, tr, i, add_whole, add_milli, cas);
+            }
         }
     }
+    run_stat27_cascade(table, tr, cas);
 }
 
 void challenge_on_discover(const ChallengeTable &table, ChallengeTracker &tr, story::Form marker) {
     if (!marker || !valid_pair(table, tr)) return;
+    EventCascade cas{};
     for (uint16_t i = table.bucket_start[CHAL_DISCOVER_MARKER]; i < table.bucket_start[CHAL_DISCOVER_MARKER + 1]; ++i) {
         ++tr.inspected;
         const ChallengeDef &d = table.defs[i];
         const bool ok = (d.form1 != 0 && d.form1 == marker) || (d.form2 != 0 && list_contains(tr, d.form2, marker));
-        if (ok) advance_challenge(table, tr, i, 1u, 0u, 0);
+        if (ok) advance_one(table, tr, i, 1u, 0u, cas);
     }
+    run_stat27_cascade(table, tr, cas);
 }
 
 void challenge_on_use_item(const ChallengeTable &table, ChallengeTracker &tr, story::Form item, bool by_player) {
     if (!by_player || !item || !valid_pair(table, tr)) return;
+    EventCascade cas{};
     for (uint16_t i = table.bucket_start[CHAL_USE_ITEM]; i < table.bucket_start[CHAL_USE_ITEM + 1]; ++i) {
         ++tr.inspected;
-        if (table.defs[i].form1 == item) advance_challenge(table, tr, i, 1u, 0u, 0);
+        if (table.defs[i].form1 == item) advance_one(table, tr, i, 1u, 0u, cas);
     }
     for (uint16_t i = table.bucket_start[CHAL_USE_ITEM_LIST]; i < table.bucket_start[CHAL_USE_ITEM_LIST + 1]; ++i) {
         ++tr.inspected;
-        if (list_contains(tr, table.defs[i].form1, item)) advance_challenge(table, tr, i, 1u, 0u, 0);
+        if (list_contains(tr, table.defs[i].form1, item)) advance_one(table, tr, i, 1u, 0u, cas);
     }
+    run_stat27_cascade(table, tr, cas);
 }
 
 void challenge_on_acquire_item(const ChallengeTable &table, ChallengeTracker &tr, story::Form item, uint32_t amount, bool by_player) {
     if (!by_player || amount == 0 || !valid_pair(table, tr)) return;
+    EventCascade cas{};
     for (uint16_t i = table.bucket_start[CHAL_ACQUIRE_ITEM]; i < table.bucket_start[CHAL_ACQUIRE_ITEM + 1]; ++i) {
         ++tr.inspected;
         const ChallengeDef &d = table.defs[i];
-        if (d.form1 == 0 || d.form1 == item) advance_challenge(table, tr, i, amount, 0u, 0);
+        if (d.form1 == 0 || d.form1 == item) advance_one(table, tr, i, amount, 0u, cas);
     }
     for (uint16_t i = table.bucket_start[CHAL_ACQUIRE_ITEM_LIST]; i < table.bucket_start[CHAL_ACQUIRE_ITEM_LIST + 1]; ++i) {
         ++tr.inspected;
-        if (list_contains(tr, table.defs[i].form1, item)) advance_challenge(table, tr, i, amount, 0u, 0);
+        if (list_contains(tr, table.defs[i].form1, item)) advance_one(table, tr, i, amount, 0u, cas);
     }
+    run_stat27_cascade(table, tr, cas);
 }
 
 void challenge_on_misc_stat(const ChallengeTable &table, ChallengeTracker &tr, uint16_t stat_code, uint32_t amount) {
-    misc_stat_step(table, tr, stat_code, amount, 0);
+    if (amount == 0 || !valid_pair(table, tr)) return;
+    EventCascade cas{};
+    const uint16_t lo = table.bucket_start[CHAL_MISC_STAT];
+    const uint16_t hi = table.bucket_start[CHAL_MISC_STAT + 1];
+    for (uint16_t i = lo; i < hi; ++i) {
+        ++tr.inspected;
+        if (table.defs[i].value1 == stat_code) advance_one(table, tr, i, amount, 0u, cas);
+    }
+    run_stat27_cascade(table, tr, cas);
 }
 
 void challenge_on_craft(const ChallengeTable &table, ChallengeTracker &tr, story::Form ingredient, uint32_t amount) {
     if (amount == 0 || !ingredient || !valid_pair(table, tr)) return;
+    EventCascade cas{};
     for (uint16_t i = table.bucket_start[CHAL_CRAFT_INGREDIENT]; i < table.bucket_start[CHAL_CRAFT_INGREDIENT + 1]; ++i) {
         ++tr.inspected;
-        if (table.defs[i].form1 == ingredient) advance_challenge(table, tr, i, amount, 0u, 0);
+        if (table.defs[i].form1 == ingredient) advance_one(table, tr, i, amount, 0u, cas);
     }
+    run_stat27_cascade(table, tr, cas);
 }
 
 bool challenge_on_scripted(const ChallengeTable &table, ChallengeTracker &tr, story::Form form) {
     if (!form || !valid_pair(table, tr)) return false;
+    EventCascade cas{};
+    bool changed = false;
     for (uint16_t i = table.bucket_start[CHAL_SCRIPTED]; i < table.bucket_start[CHAL_SCRIPTED + 1]; ++i) {
         ++tr.inspected;
-        if (table.defs[i].form == form) return advance_challenge(table, tr, i, 1u, 0u, 0);
+        if (table.defs[i].form == form) {
+            changed = advance_one(table, tr, i, 1u, 0u, cas);
+            break;
+        }
     }
-    return false;
+    run_stat27_cascade(table, tr, cas);
+    return changed;
 }
 
 // 63.3: suppress progress notices in combat and throttle completions to 2,500 ms.
@@ -294,14 +341,15 @@ bool challenge_pop_notice(ChallengeTracker &tr, bool in_combat, uint32_t now_ms,
     return true;
 }
 
-// 63.4: drain one pending deferred reward only while the player is alive.
+// 63.4: drain one pending deferred reward only while the player is alive, numbered sequentially (times_completed - pending + 1).
 ChallengeReward challenge_pop_reward(const ChallengeTable &table, ChallengeTracker &tr, bool player_alive) {
     ChallengeReward none{};
     if (!player_alive || !valid_pair(table, tr)) return none;
     for (uint16_t i = 0; i < table.count; ++i) {
         if (tr.states[i].pending_rewards > 0) {
+            const uint16_t reward_num = uint16_t(tr.states[i].times_completed - uint16_t(tr.states[i].pending_rewards) + 1u);
             --tr.states[i].pending_rewards;
-            return ChallengeReward{table.defs[i].form, table.defs[i].reward_script, tr.states[i].times_completed, 1, 0};
+            return ChallengeReward{table.defs[i].form, table.defs[i].reward_script, reward_num, 1, 0};
         }
     }
     return none;

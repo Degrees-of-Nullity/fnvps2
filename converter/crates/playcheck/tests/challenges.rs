@@ -381,69 +381,175 @@ fn challenges_bucket_lookup_and_oracle_five_thousand_deeds() {
     }
 }
 
-/// 63.4: exhaustive enumeration of all small event/save/load/death sequences verifies no reward is ever lost or given twice.
+/// 63.2, 63.3, 63.4: regressions for PR #28 review items (completion notice kept, iterative stat-27 cascade, reward numbering).
+#[test]
+fn challenges_pr28_regressions() {
+    // 1. Recurring challenge (threshold 3, interval 1), 4 steps in combat: completion notice must survive step 4.
+    let mut r1 = Runner::new(
+        vec![ChallengeDef { interval: 1, flags: CHAL_RECURRING, ..def(10, CHAL_SCRIPTED, 3) }],
+        &[],
+    );
+    for _ in 0..4 {
+        r1.on_scripted(10);
+    }
+    let n = r1.pop_notice(true, 1000).expect("completion notice must survive progress in combat");
+    assert_eq!(n.form, 10);
+    assert_eq!(n.kind, CHAL_NOTICE_COMPLETED);
+    assert_eq!(n.progress, 3);
+    assert!(r1.pop_notice(false, 5000).is_none(), "no stale progress notice should replace completion");
+
+    // 2. Stat-27 cascade without depth==0 cutoff: A, B normal; C2 (stat 27, thr 2); C3 (stat 27, thr 3).
+    let defs = vec![
+        def(1, CHAL_SCRIPTED, 1),
+        def(2, CHAL_SCRIPTED, 1),
+        ChallengeDef { value1: 27, ..def(3, CHAL_MISC_STAT, 2) },
+        ChallengeDef { value1: 27, ..def(4, CHAL_MISC_STAT, 3) },
+    ];
+    let mut r2 = Runner::new(defs, &[]);
+    r2.on_scripted(1);
+    r2.on_scripted(2);
+    let idx_c2 = r2.defs.iter().position(|d| d.form == 3).unwrap();
+    let idx_c3 = r2.defs.iter().position(|d| d.form == 4).unwrap();
+    assert_eq!(r2.states[idx_c2].times_completed, 1, "C2 must complete on 2nd completion");
+    assert_eq!(r2.states[idx_c3].times_completed, 1, "C3 must complete from C2's cascade");
+    assert_eq!(r2.states[idx_c3].progress, 3, "stat-27 counter must reach 3, not stop at 2");
+
+    // 3. Reward numbering: two pending rewards drain as 1st then 2nd (no duplicate 'second time').
+    let mut r3 = Runner::new(
+        vec![ChallengeDef { flags: CHAL_RECURRING, reward_script: 99, ..def(5, CHAL_SCRIPTED, 1) }],
+        &[],
+    );
+    r3.on_scripted(5);
+    r3.on_scripted(5);
+    let first = r3.pop_reward(true).expect("first reward");
+    let second = r3.pop_reward(true).expect("second reward");
+    assert_eq!(first.times_completed, 1, "first reward must be numbered 1");
+    assert_eq!(second.times_completed, 2, "second reward must be numbered 2");
+    assert!(r3.pop_reward(true).is_none());
+}
+
+/// 63.4: exhaustive enumeration of small event/save/load/death sequences verifies reward exactness, numbering, completion notices, and stat-27 count.
 #[test]
 fn challenges_exhaustive_small_cases_rewards_and_saves() {
     #[derive(Clone)]
     struct Snap {
         states: Vec<ChallengeState>,
-        given: [u32; 2],
+        notices: [playcheck::challenges::ChallengeNotice; 8],
+        notice_count: u8,
+        given: [u32; 3],
+        told: [u32; 3],
+        last_num: [u16; 3],
+        in_combat: bool,
+        now_ms: u32,
+        last_combat_ms: u32,
+        has_last_combat: u8,
     }
 
-    fn dfs(r: &mut Runner, given: [u32; 2], saved: Option<&Snap>, depth: u32, visited: &mut u32) {
+    fn snap_of(r: &Runner, given: [u32; 3], told: [u32; 3], last_num: [u16; 3], in_combat: bool, now_ms: u32) -> Snap {
+        Snap {
+            states: r.states.clone(),
+            notices: r.notices,
+            notice_count: r.notice_count,
+            given,
+            told,
+            last_num,
+            in_combat,
+            now_ms,
+            last_combat_ms: r.last_combat_ms,
+            has_last_combat: r.has_last_combat,
+        }
+    }
+
+    fn restore(r: &mut Runner, s: &Snap) {
+        r.states.clone_from(&s.states);
+        r.notices = s.notices;
+        r.notice_count = s.notice_count;
+        r.last_combat_ms = s.last_combat_ms;
+        r.has_last_combat = s.has_last_combat;
+    }
+
+    fn dfs(r: &mut Runner, given: [u32; 3], told: [u32; 3], last_num: [u16; 3], saved: Option<&Snap>, in_combat: bool, now_ms: u32, depth: u32, visited: &mut u32) {
         *visited += 1;
-        for (i, &g) in given.iter().enumerate() {
+        let idx_c1 = r.defs.iter().position(|d| d.form == 1).unwrap();
+        let idx_c2 = r.defs.iter().position(|d| d.form == 2).unwrap();
+        let idx_stat = r.defs.iter().position(|d| d.form == 3).unwrap();
+        let total_done_non_stat = u32::from(r.states[idx_c1].times_completed) + u32::from(r.states[idx_c2].times_completed);
+
+        for i in 0..r.defs.len() {
+            let form_idx = usize::from(r.defs[i].form - 1);
             let s = &r.states[i];
-            assert_eq!(g + u32::from(s.pending_rewards), u32::from(s.times_completed), "reward mismatch for form {}", r.defs[i].form);
+            assert_eq!(given[form_idx] + u32::from(s.pending_rewards), u32::from(s.times_completed), "reward mismatch for form {}", r.defs[i].form);
+            assert_eq!(u32::from(last_num[form_idx]), given[form_idx], "reward numbering gap/dup for form {}", r.defs[i].form);
+            let has_queued_complete = r.notices[..usize::from(r.notice_count)].iter().any(|n| n.form == r.defs[i].form && n.kind == CHAL_NOTICE_COMPLETED);
+            assert!(
+                s.times_completed == 0 || told[form_idx] > 0 || has_queued_complete,
+                "completion vanished without notice for form {} at depth {depth}",
+                r.defs[i].form
+            );
             if r.defs[i].form == 1 {
                 assert!(s.times_completed <= 1, "non-recurring completed twice");
             }
         }
+        assert_eq!(r.states[idx_stat].progress, total_done_non_stat.min(5), "stat-27 counter drifted from completions");
         assert!(r.pop_reward(false).is_none(), "dead player must never drain a reward");
         if depth == 0 {
             return;
         }
-        let base_states = r.states.clone();
-        // 0: Scripted(1), 1: Scripted(2), 2: PopReward, 3: Save, 4: DieAndLoad
-        for op in 0..5 {
-            r.states.clone_from(&base_states);
+        let base = snap_of(r, given, told, last_num, in_combat, now_ms);
+        // 0: Scripted(1), 1: Scripted(2), 2: PopReward, 3: PopNotice, 4: Save, 5: DieAndLoad
+        for op in 0..6 {
+            restore(r, &base);
             match op {
                 0 => {
                     r.on_scripted(1);
-                    dfs(r, given, saved, depth - 1, visited);
+                    dfs(r, given, told, last_num, saved, in_combat, now_ms + 3000, depth - 1, visited);
                 }
                 1 => {
                     r.on_scripted(2);
-                    dfs(r, given, saved, depth - 1, visited);
+                    dfs(r, given, told, last_num, saved, in_combat, now_ms + 3000, depth - 1, visited);
                 }
                 2 => {
                     let mut g = given;
+                    let mut ln = last_num;
                     if let Some(rw) = r.pop_reward(true) {
-                        g[usize::from(rw.challenge - 1)] += 1;
+                        let fi = usize::from(rw.challenge - 1);
+                        assert_eq!(rw.times_completed, ln[fi] + 1, "reward numbered out of order");
+                        ln[fi] = rw.times_completed;
+                        g[fi] += 1;
                     }
-                    dfs(r, g, saved, depth - 1, visited);
+                    dfs(r, g, told, ln, saved, in_combat, now_ms, depth - 1, visited);
                 }
                 3 => {
-                    let snap = Snap { states: r.states.clone(), given };
-                    dfs(r, given, Some(&snap), depth - 1, visited);
+                    let mut t = told;
+                    if let Some(n) = r.pop_notice(in_combat, now_ms) {
+                        if n.kind == CHAL_NOTICE_COMPLETED {
+                            t[usize::from(n.form - 1)] += 1;
+                        }
+                    }
+                    dfs(r, given, t, last_num, saved, in_combat, now_ms + 3000, depth - 1, visited);
+                }
+                4 => {
+                    let snap = snap_of(r, given, told, last_num, in_combat, now_ms);
+                    dfs(r, given, told, last_num, Some(&snap), in_combat, now_ms, depth - 1, visited);
                 }
                 _ => {
                     if let Some(snap) = saved {
-                        r.states.clone_from(&snap.states);
-                        dfs(r, snap.given, saved, depth - 1, visited);
+                        restore(r, snap);
+                        dfs(r, snap.given, snap.told, snap.last_num, saved, snap.in_combat, snap.now_ms, depth - 1, visited);
                     }
                 }
             }
         }
-        r.states = base_states;
+        restore(r, &base);
     }
 
     let defs = vec![
         def(1, CHAL_SCRIPTED, 2),
-        ChallengeDef { flags: CHAL_RECURRING, ..def(2, CHAL_SCRIPTED, 2) },
+        ChallengeDef { interval: 1, flags: CHAL_RECURRING, ..def(2, CHAL_SCRIPTED, 2) },
+        ChallengeDef { value1: 27, ..def(3, CHAL_MISC_STAT, 5) },
     ];
     let mut r = Runner::new(defs, &[]);
     let mut visited = 0u32;
-    dfs(&mut r, [0, 0], None, 5, &mut visited);
+    dfs(&mut r, [0; 3], [0; 3], [0; 3], None, true, 3000, 5, &mut visited);
     assert!(visited > 1_000, "expected exhaustive small-case search, visited {visited}");
 }

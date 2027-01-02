@@ -237,6 +237,8 @@ RUNS = [
     ("CH-5", "challenges", {"Change": '{"load restores given"}'}, "ExactReward", "loading keeps rewards given after the save"),
     ("CH-6", "challenges", {"Change": '{"dead runs no reward"}'}, "AliveForReward", "reward script executes while the player is dead"),
     ("CH-7", "challenges", {"Change": '{"finish queues reward"}'}, "ExactReward", "completing a challenge forgets to queue its reward"),
+    ("CH-8", "challenges", {"Change": '{"progress keeps completion notice"}'}, "CompletionTold", "progress notice overwrites a pending completion notice"),
+    ("CH-9", "challenges", {"Change": '{"stat27 cascade completes chain"}'}, "Stat27Exact", "stat-27 cascade stops after the first completion"),
 ]
 
 DEEP = [
