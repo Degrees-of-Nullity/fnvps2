@@ -159,12 +159,13 @@ pub fn make(m: &Make) -> Result<(), String> {
     println!("Rooms ({}): {}", ids.len(), ids.iter().map(|id| name(*id)).collect::<Vec<_>>().join(", "));
 
     let options = Options::default();
-    let cache = Cache::open(&kept, &describe(&root, &options, &converter()));
+    let made_dir = std::fs::create_dir_all(&kept);
+    let _held = if made_dir.is_ok() { crate::cache::hold(&kept)? } else { None };
+    let cache = made_dir.and_then(|()| Cache::open(&kept, &describe(&root, &options, &converter())));
     if let Err(e) = &cache {
         println!("Note: converted rooms cannot be kept for next time in {}: {}.\nThe image can still be made, but a second run starts from the beginning.", kept.display(), system::io_words(e));
     }
     let cache = cache.ok();
-    let _held = if cache.is_some() { crate::cache::hold(&kept)? } else { None };
     let mut rooms: Vec<Option<Room>> = ids.iter().map(|id| cache.as_ref()?.get(*id)).collect();
     let todo: Vec<usize> = (0..ids.len()).filter(|i| rooms[*i].is_none()).collect();
     if todo.len() < ids.len() {

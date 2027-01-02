@@ -286,6 +286,17 @@ pub fn hold(dir: &Path) -> Result<Option<std::fs::File>, String> {
     Ok(Some(f))
 }
 
+/// Creates `dir` if needed, acquires the folder lock before probing or writing `READ ME.txt`, and opens each cache description.
+pub fn open_held(dir: &Path, descriptions: &[&str]) -> Result<(Option<std::fs::File>, Vec<Cache>), String> {
+    std::fs::create_dir_all(dir).map_err(|e| crate::output::trouble(&e, dir, 0))?;
+    let held = hold(dir)?;
+    let mut caches = Vec::with_capacity(descriptions.len());
+    for desc in descriptions {
+        caches.push(Cache::open(dir, desc).map_err(|e| crate::output::trouble(&e, dir, 0))?);
+    }
+    Ok((held, caches))
+}
+
 /// FNV-1a.
 pub fn hash(d: &[u8]) -> u64 {
     d.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100_0000_01b3))
@@ -621,5 +632,23 @@ mod tests {
         assert!(cache.put_part("kiln", b"hot").is_err(), "must not overwrite a 1-byte stranger part file");
         assert_eq!(std::fs::read(&room_file).unwrap(), b"theirs");
         assert_eq!(std::fs::read(&part_file).unwrap(), b"x");
+    }
+
+    #[test]
+    fn a_second_run_is_refused_without_touching_a_held_cache_folder() {
+        let f = Folder::new("open-held");
+        let dir = f.path("kept");
+        std::fs::create_dir_all(&dir).unwrap();
+        let held = hold(&dir).unwrap();
+        assert!(held.is_some());
+        let err = open_held(&dir, &["a"]).err().expect("a second run on a held folder must be refused");
+        assert!(err.contains("already at work"), "{err}");
+        assert!(!dir.join("READ ME.txt").exists(), "a refused run must not write READ ME.txt");
+        let has_new = std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".new"));
+        assert!(!has_new, "a refused run must not leave probe files");
+        drop(held);
+        let (held2, caches) = open_held(&dir, &["a"]).unwrap();
+        assert!(held2.is_some() && caches.len() == 1);
+        assert!(dir.join("READ ME.txt").exists());
     }
 }
