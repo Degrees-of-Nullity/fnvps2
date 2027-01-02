@@ -28,6 +28,7 @@ The files on the disc are described in [`format`](../format). The parts of the c
 - [vu1.md](vu1.md) and [packing.md](packing.md): drawing triangles, and unpacking files
 - [opening.md](opening.md), [town.md](town.md) and [belongings.md](belongings.md): the story, the town, taking and trading
 - [fighters.md](fighters.md) and [hands.md](hands.md): how people fight, and the hands in first person
+- [fighting-more.md](fighting-more.md): choosing rounds, bare-hand moves, and disarming
 - [spec-notes/ragdoll.md](spec-notes/ragdoll.md): how far the joints of a falling body may bend
 - [sound.md](sound.md), [saving.md](saving.md) and [interface.md](interface.md)
 
