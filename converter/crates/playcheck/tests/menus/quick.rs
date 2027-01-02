@@ -60,7 +60,7 @@ fn empty(g: &mut Game, f: &Full) {
     have.into_iter().for_each(|(i, n)| _ = g.give(f.me, i, -n));
 }
 
-/// Eight weapons by chance found, lost, broken, mended, taken from the bag, given a place, taken from it; both ways are asked after every step.
+/// 24.16: eight weapons by chance found, lost, broken, mended, taken from the bag, given a place, taken from it; both ways are asked after every step.
 #[test]
 fn the_places_go_as_in_the_model() {
     let f = with_weapons();
@@ -134,7 +134,7 @@ fn the_places_go_as_in_the_model() {
     assert!(did.len() == 9 && did.values().all(|&n| n > 100), "every step was done often: {did:?}");
 }
 
-/// What comes from a save cannot be anything that the bag could not have made.
+/// 24.18: what comes from a save cannot be anything that the bag could not have made.
 #[test]
 fn what_cannot_be_is_not_taken_from_a_save() {
     let f = with_weapons();
