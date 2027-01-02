@@ -60,7 +60,7 @@ fn empty(g: &mut Game, f: &Full) {
     have.into_iter().for_each(|(i, n)| _ = g.give(f.me, i, -n));
 }
 
-/// Eight weapons by chance found, lost, broken, mended, taken from the bag, given a place, taken from it; both ways are asked after every step.
+/// 24.16: eight weapons by chance found, lost, broken, mended, taken from the bag, given a place, taken from it; both ways are asked after every step.
 #[test]
 fn the_places_go_as_in_the_model() {
     let f = with_weapons();
@@ -134,7 +134,7 @@ fn the_places_go_as_in_the_model() {
     assert!(did.len() == 9 && did.values().all(|&n| n > 100), "every step was done often: {did:?}");
 }
 
-/// What comes from a save cannot be anything that the bag could not have made.
+/// 24.18: what comes from a save cannot be anything that the bag could not have made.
 #[test]
 fn what_cannot_be_is_not_taken_from_a_save() {
     let f = with_weapons();
@@ -181,7 +181,7 @@ fn a_refusal_in_the_bag_ends_with_the_next_press() {
     }
 }
 
-/// R2 in the bag gives and takes, the row says which key brings the thing, and a sixth weapon is refused in words.
+/// 24.16, 24.17: R2 in the bag gives and takes, the row says which key brings the thing, and a sixth weapon is refused in words.
 #[test]
 fn the_bag_gives_and_shows_the_places() {
     let f = with_weapons();
@@ -245,7 +245,7 @@ fn the_bag_gives_and_shows_the_places() {
     assert_eq!(g.quick().last, 4);
 }
 
-/// The first time that the bag is open it says what R2 is for: of weapons under a weapon, of up under a thing to take; later the line is free again.
+/// 24.20: the first time that the bag is open it says what R2 is for: of weapons under a weapon, of up under a thing to take; later the line is free again.
 #[test]
 fn the_bag_says_once_what_the_key_is_for() {
     let f = with_weapons();
@@ -288,7 +288,46 @@ fn the_bag_says_once_what_the_key_is_for() {
     }
 }
 
-/// R2 is the bag's: on the other pages it chooses nothing, though a row's number may be a thing's, too (those of the limbs are 25 to 30).
+/// 24.20: seeing only one kind in the bag does not silence the other kind when it is seen later.
+#[test]
+fn each_kind_in_the_bag_is_told_once_on_its_own() {
+    let f = with_weapons();
+    let (file, (letters, bytes)) = (Aligned::new(&f.bytes), font());
+    let (sling, bread) = (f.items[1], f.items[5]);
+    let said = |g: &Game| {
+        let q = g.draw(&letters, &Hud::default());
+        within(&q, &bytes, "bag");
+        read(&q, &bytes).into_iter().filter(|w| w.starts_with("R2: ")).collect::<Vec<_>>()
+    };
+    let open = |g: &mut Game| {
+        g.press(SELECT);
+        while g.get(Of::Tab) != 1 { g.press(R1); }
+    };
+    for (first, first_line, second, second_line) in [
+        (sling, "R2: left and right bring this weapon", bread, "R2: up on the d-pad takes this"),
+        (bread, "R2: up on the d-pad takes this", sling, "R2: left and right bring this weapon"),
+    ] {
+        let mut g = start(&file, &f);
+        empty(&mut g, &f);
+        g.give(f.me, first, 1);
+        open(&mut g);
+        assert_eq!(g.selected(), first);
+        assert_eq!(said(&g), vec![first_line]);
+        g.press(SELECT);
+        g.give(f.me, second, 1);
+        open(&mut g);
+        while g.selected() != first { g.press(DOWN); }
+        assert_eq!(said(&g), Vec::<String>::new(), "first kind was already told");
+        while g.selected() != second { g.press(DOWN); }
+        assert_eq!(said(&g), vec![second_line], "second kind has not been told yet");
+        g.press(SELECT);
+        open(&mut g);
+        while g.selected() != second { g.press(DOWN); }
+        assert_eq!(said(&g), Vec::<String>::new(), "second kind was told on the previous opening");
+    }
+}
+
+/// 24.20: R2 is the bag's: on the other pages it chooses nothing, though a row's number may be a thing's, too (those of the limbs are 25 to 30).
 #[test]
 fn only_the_bag_gives_places() {
     let f = with_things_for_limbs();

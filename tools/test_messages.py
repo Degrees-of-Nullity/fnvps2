@@ -21,13 +21,14 @@ def test_wrong_form(text, word): assert [w for w in c.message(text) if word in w
 
 @pytest.mark.parametrize("text, what", [
     (TALK, "talk"), ("Claude-" + "Session: 12", "talk"), ("see chatgpt" + ".com/share/abc", "talk"), ("by somebody.else" + "@gmail.com", "mail"),
+    ("task [12](https://jules" + ".google.com/task/12)", "talk"), ("https://jules" + ".google.com/session/12", "talk"), ("https://antigravity" + ".google.com/remote/12", "talk"), ("https://antigravity" + ".google/r/12", "talk"),
     ("in C" + ":" + "\\Users\\somebody\\x", "folder"), ("in c" + ":/us" + "ers/somebody", "folder"), ("under /home" + "/somebody/work", "folder"), ("with ghp" + "_" + "a1" * 12, "key")])
 def test_private_things(text, what):
     assert what in " ".join(c.message(f"fix: a thing\n\n{text}\n"))
     assert what in " ".join(c.private(f"one\ntwo\n{text}")) and "line 3" in c.private(f"one\ntwo\n{text}")[0]
 
 
-def test_links_that_are_no_talk(): assert c.private("made with https://claude.com/claude-code, and https://docs.claude.com/home/users") == []
+def test_links_that_are_no_talk(): assert c.private("made with https://claude.com/claude-code, and https://docs.claude.com/home/users; see https://jules.google/docs/faq/ and https://antigravity.google/docs/remote-agents, or https://antigravity.google") == []
 
 
 def test_a_pull_request_is_looked_at_as_a_whole(monkeypatch, capsys):
