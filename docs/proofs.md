@@ -284,6 +284,25 @@ engine's functions beside a copy of these rules by chance. **Not in the model:**
 | FM-8 | `decode never ends` | `NoStandstill` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
 | FM-9 | `draining ignores queued` | `NoStandstill` and `QueueAlwaysDrained` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
 
+## Concurrent cache runs
+`proofs/tla/Cache.tla`, `run.py --only CA-`, 4 s. Models two concurrent converter runs (`Runs = {1, 2}`) sharing one cache folder (`converter/crates/fnvps2/src/cache.rs`, `opening.rs`, `make.rs`), with either run able to crash at any step, including after acquiring the folder lock, writing a probe, or writing a `.new` temp file.
+
+`ExclusiveWork`: when file locking works, at most one run enters `ready` or writes. `NoMutationWhileHeld`: a second run never creates a probe while another holds the lock. `NeverCorruptEntry`: no corrupt entry exists on disk and none is read back. `StrangerUntouched`: an unrelated `.new` file without `MAGIC` and any stranger file under an entry name stay intact. `CompletedNeverLost`: once a valid entry is renamed into place, later crashes or runs never lose it. `NoInFlightClobber`: no run's active probe or `.new` file is deleted by another run. `CleanOnResume`: when a run holding the lock reaches `ready`, no stale `.new` file containing `MAGIC` remains from an earlier crashed run.
+
+| | Rule left out / variant | States (steps) | What TLC says |
+|---|---|---|---|
+| CA-1 | none (`LockWorks = TRUE`) | 280 | holds |
+| CA-2 | none (`InitStranger = TRUE`) | 27 | holds |
+| CA-3 | none (`LockWorks = FALSE`, network-drive fallback) | 1,690 | holds |
+| CA-4 | `open before hold` | 10 (4) | `NoMutationWhileHeld` (reproduces old `opening.rs` / `make.rs` order) |
+| CA-5 | `write directly` | 16 (5) | `NeverCorruptEntry` |
+| CA-6 | `sweep without magic` | 2 (2) | `StrangerUntouched` |
+| CA-7 | `no ours check` (`InitStranger = TRUE`) | 44 (8) | `StrangerUntouched` |
+| CA-8 | `sweep without lock` (`LockWorks = FALSE`) | 18 (5) | `NoInFlightClobber` |
+| CA-9 | `no sweep on hold` | 46 (7) | `CleanOnResume` |
+
+**Not in the model:** OS-specific `try_lock()` semantics, more than two runs or one cache entry, 0-byte `.new` files left before `MAGIC` is written (which `hold()` intentionally leaves untouched), FNV-1a hash collisions, and partial writes to `READ ME.txt`.
+
 ## Related work
 The nearest is the work on DMA races in programs for the Cell processor, whose cores also move data between main memory and small private ones, with
 double buffering. Donaldson, Kroening and Rümmer turn a C program into one with assertions about the memory flow controller, find races with bounded model

@@ -241,18 +241,19 @@ pub fn place(chosen: Option<&Path>, out: &Path) -> PathBuf {
     if names.is_empty() || noted() || ours() { dir.to_path_buf() } else { dir.join(FOLDER) }
 }
 
-/// Whether a file under an entry's name in our cache folder is ours: its first bytes are our magic,
-/// or it is shorter than the magic, as a write cut short before the magic was whole.
+/// Whether a file under an entry's name in our cache folder is ours: its first bytes match our magic,
+/// or it is empty or holds a prefix of our magic from a write cut short before the magic was whole.
 fn ours_entry(file: &Path) -> bool {
     let Ok(meta) = std::fs::metadata(file) else { return false };
     if !meta.is_file() {
         return false;
     }
-    if meta.len() < MAGIC.len() as u64 {
+    if meta.len() == 0 {
         return true;
     }
+    let n = (meta.len() as usize).min(MAGIC.len());
     let mut head = [0u8; 8];
-    std::fs::File::open(file).and_then(|mut f| f.read_exact(&mut head)).is_ok() && &head == MAGIC
+    std::fs::File::open(file).and_then(|mut f| f.read_exact(&mut head[..n])).is_ok() && MAGIC.starts_with(&head[..n])
 }
 
 /// What stands behind the two numbers in a name that we give to a file, and the second number: it says what the file was made from.
@@ -283,6 +284,17 @@ pub fn hold(dir: &Path) -> Result<Option<std::fs::File>, String> {
         if old_part && ours { let _ = std::fs::remove_file(e.path()); }
     }
     Ok(Some(f))
+}
+
+/// Creates `dir` if needed, acquires the folder lock before probing or writing `READ ME.txt`, and opens each cache description.
+pub fn open_held(dir: &Path, descriptions: &[&str]) -> Result<(Option<std::fs::File>, Vec<Cache>), String> {
+    std::fs::create_dir_all(dir).map_err(|e| crate::output::trouble(&e, dir, 0))?;
+    let held = hold(dir)?;
+    let mut caches = Vec::with_capacity(descriptions.len());
+    for desc in descriptions {
+        caches.push(Cache::open(dir, desc).map_err(|e| crate::output::trouble(&e, dir, 0))?);
+    }
+    Ok((held, caches))
 }
 
 /// FNV-1a.
@@ -604,5 +616,41 @@ mod tests {
         std::fs::write(&file, &other_beginning).unwrap();
         assert!(cache.put(&room).is_err(), "a file that does not begin with our magic is left alone");
         assert_eq!(std::fs::read(&file).unwrap(), other_beginning);
+    }
+
+    /// 59.8: a short file of another program under a cache entry name is never overwritten.
+    #[test]
+    fn short_file_of_another_program_is_not_overwritten_by_cache() {
+        let f = Folder::new("short-stranger");
+        let cache = Cache::open(&f.path("kept"), "a").unwrap();
+        let mut room = roomtool::pottery::build(1).rounded();
+        room.id = 77;
+        let room_file = cache.file(77);
+        let part_file = cache.part("kiln");
+        std::fs::write(&room_file, b"theirs").unwrap();
+        std::fs::write(&part_file, b"x").unwrap();
+        assert!(cache.put(&room).is_err(), "must not overwrite a short stranger room file");
+        assert!(cache.put_part("kiln", b"hot").is_err(), "must not overwrite a 1-byte stranger part file");
+        assert_eq!(std::fs::read(&room_file).unwrap(), b"theirs");
+        assert_eq!(std::fs::read(&part_file).unwrap(), b"x");
+    }
+
+    /// 59.8: a second run on a held cache folder is refused before probing or writing READ ME.txt.
+    #[test]
+    fn a_second_run_is_refused_without_touching_a_held_cache_folder() {
+        let f = Folder::new("open-held");
+        let dir = f.path("kept");
+        std::fs::create_dir_all(&dir).unwrap();
+        let held = hold(&dir).unwrap();
+        assert!(held.is_some());
+        let err = open_held(&dir, &["a"]).err().expect("a second run on a held folder must be refused");
+        assert!(err.contains("already at work"), "{err}");
+        assert!(!dir.join("READ ME.txt").exists(), "a refused run must not write READ ME.txt");
+        let has_new = std::fs::read_dir(&dir).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".new"));
+        assert!(!has_new, "a refused run must not leave probe files");
+        drop(held);
+        let (held2, caches) = open_held(&dir, &["a"]).unwrap();
+        assert!(held2.is_some() && caches.len() == 1);
+        assert!(dir.join("READ ME.txt").exists());
     }
 }

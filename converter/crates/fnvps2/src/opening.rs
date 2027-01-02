@@ -194,10 +194,12 @@ pub fn make(o: &Opening) -> Result<(), String> {
     for r in find::remarks(&root) {
         println!("Note: {r}");
     }
-    let open = |made_by: &str| Cache::open(&kept, &describe(&root, &(), made_by)).map_err(|e| output::trouble(&e, &kept, 0));
+    let d_all = describe(&root, &(), &converter());
+    let d_ground = describe(&root, &(), &ground());
+    let d_terrain = describe(&root, &(), &crate::cache::terrain());
     // `solid`: made without the story, rooms and the land in pieces; `seen`: the land as one sees it.
-    let (cache, solid, seen) = (open(&converter())?, open(&ground())?, open(&crate::cache::terrain())?);
-    let _held = cache::hold(&kept)?;
+    let (_held, caches) = cache::open_held(&kept, &[&d_all, &d_ground, &d_terrain])?;
+    let [cache, solid, seen]: [Cache; 3] = caches.try_into().map_err(|_| "could not open the three caches".to_string())?;
     let (ready, others) = Cache::sizes(&kept, &[&cache, &solid, &seen]);
     let old = if others < 50 << 20 { String::new() } else {
         format!("The folder {} also holds {:.0} MB from another version of this program or another copy of the game. They are not used now.\nIf you need the room, delete that folder: the next image then takes as long as the first one.", kept.display(), megabytes(others as usize))

@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "cache": "Cache.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -229,6 +229,16 @@ RUNS = [
     ("H-4", "wait", {"Latched": "TRUE"}, "NoOverlap", "if a new picture appeared at the next field, not at once"),
     ("H-5", "pieces", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
     ("H-6", "beside", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
+
+    ("CA-1", "cache", {}, None, "concurrent cache runs with lock held before open: two runs, crash anywhere"),
+    ("CA-2", "cache", {"InitStranger": "TRUE"}, None, "same starting with a stranger file under the entry name"),
+    ("CA-3", "cache", {"LockWorks": "FALSE"}, None, "network-drive fallback when try_lock() does not exclude"),
+    ("CA-4", "cache", {"Change": '{"open before hold"}'}, "NoMutationWhileHeld", "Cache::open probes before hold() acquires the lock"),
+    ("CA-5", "cache", {"Change": '{"write directly"}'}, "NeverCorruptEntry", "writing entry directly without temp file and rename"),
+    ("CA-6", "cache", {"Change": '{"sweep without magic"}'}, "StrangerUntouched", "hold() deletes *.new files without checking MAGIC"),
+    ("CA-7", "cache", {"InitStranger": "TRUE", "Change": '{"no ours check"}'}, "StrangerUntouched", "writing over a stranger file under the entry name"),
+    ("CA-8", "cache", {"LockWorks": "FALSE", "Change": '{"sweep without lock"}'}, "NoInFlightClobber", "sweeping another run's temp file without holding the lock"),
+    ("CA-9", "cache", {"Change": '{"no sweep on hold"}'}, "CleanOnResume", "hold() leaves stale crashed .new files on disk"),
 ]
 
 DEEP = [

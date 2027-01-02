@@ -167,3 +167,13 @@ Without any kept file, on 31 December (no `--jobs`, an empty cache, looked at ev
 ## The same disc from the same game
 
 `fnvps2 opening` calls `open_base` (`converter/crates/gamedata/src/open.rs`), so it reads only the archives of the base game and ignores add-ons. With them, 15 pieces of the land came out different, because one picture is in a later archive too. Two PCs with the same copy of the game make the same image, byte for byte.
+
+## Finding and checking the game
+`converter/crates/fnvps2/src/find.rs` locates and validates a player's copy of the game using read-only calls only:
+
+- `installed`: queries the Windows registry under `HKCU\Software\Valve\Steam` (`SteamPath`), `HKLM\SOFTWARE\[WOW6432Node\]Valve\Steam` (`InstallPath`), `GOG.com\Games\{1454587428,1312824873}` (`path`), and `Bethesda Softworks\FalloutNV` (`Installed Path`), deduplicating resolved folders by canonical path.
+- `steam_games`, `libraries_in`, `pairs`: parses `steamapps/libraryfolders.vdf` and `config/libraryfolders.vdf` in both the new (`"path"`) and old numeric-key forms, ignoring `//` comments outside quotes and empty keys, then reads `appmanifest_{22380,22490}.acf` (`installdir`) and falls back to `steamapps/common/Fallout New Vegas`.
+- `root` and `check`: accepts the game root, its `Data` folder, a file inside it, or a parent folder holding one copy one level down (preferring `English`). Verifies that `FalloutNV.esm` and all six base archives exist and are whole (`whole_master` walks `TES4`/`GRUP` lengths; `whole_archive` validates the `BSA\0` directory table and entry offsets), and prints targeted messages for missing files, unreadable folders, or mod-manager folders.
+- `remarks`: warns when third-party plugins, loose `textures`/`meshes`, or `nvse_loader.exe` are present in the install.
+- `outside_game`, `inside`, `real`: resolves `.`, `..`, and symlinks so no output image or cache folder is ever created inside the given game folder, its `Data` folder, or any other copy of the game on disk.
+
