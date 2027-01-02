@@ -37,7 +37,7 @@ pub fn mirroring(path: &str, m: &Mirror) -> String {
 
 /// The file of a picture, whatever is added to it.
 pub fn file(name: &str) -> &str {
-    name.split(['|', '>']).next().unwrap_or(name)
+    name.split(['|', '>', '^']).next().unwrap_or(name)
 }
 
 /// The picture itself with `around` added where the mask is bright, or where its alpha is. The engine draws no reflections, so what one would
@@ -70,6 +70,13 @@ pub fn read(game: &Game, path: &str, side: u32, clear: bool) -> Result<Image, St
         let (Ok(around), Ok(mask)) = (game.around(around), game.picture(mask, side)) else { return Ok(own) };
         let mask = Image { width: mask.width, height: mask.height, rgba: mask.rgba };
         return Ok(with_mirror(own, &mask, alpha == "1", around.map(|v| v * scale)));
+    }
+    if let [path, relief] = path.split('^').collect::<Vec<_>>()[..] {
+        let Ok(relief) = game.picture(relief, u32::MAX) else { return read(game, path, side, clear) };
+        let Picture { width, height, mut rgba } = game.picture(path, u32::MAX)?;
+        rgba.iter_mut().for_each(|p| p[3] = 255);
+        let relief = Image { width: relief.width, height: relief.height, rgba: relief.rgba };
+        return Ok(even(&crate::relief::with_relief(Image { width, height, rgba }, &relief, side)));
     }
     let stored = |side| game.picture(path, side).map(|Picture { width, height, rgba }| Image { width, height, rgba });
     let mut image = stored(side)?;

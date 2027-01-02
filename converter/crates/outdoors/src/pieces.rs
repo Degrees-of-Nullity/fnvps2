@@ -222,9 +222,39 @@ fn is_utility_pole(path: &str) -> bool {
     name.starts_with("utilitypole") || name.contains("windmill") || name.contains("flagpole")
 }
 
+fn is_rock(path: &str) -> bool {
+    path.contains("rock") || path.contains("cliff")
+}
+
+/// A picture that lies over more units than this, 6.4 m, has dots of more than 5 cm at 128 a side.
+const STRETCHED: f32 = 460.0;
+/// And only one with so many dots a side in the game has much to lose at 128: gravel of 512 flickers from afar as it is.
+const RICH: u32 = 1024;
+
+/// Law 57.27: where the picture of a rock is stretched it takes half of it, twice as often and with its relief in it: dots half as wide for the same memory.
+fn rough(p: &mut model::Part, relief: impl Fn(&str) -> Option<String>) {
+    let Some(r) = relief(&p.texture).filter(|_| p.alpha == room::Alpha::Opaque) else { return };
+    let cross = |u: [f32; 3], v: [f32; 3]| (0..3).map(|i| (u[i] * v[(i + 1) % 3] - u[(i + 1) % 3] * v[i]).powi(2)).sum::<f32>().sqrt();
+    let (mut real, mut shown) = (0.0, 0.0);
+    for t in &p.triangles {
+        let [a, b, c] = t.map(|i| (p.positions[i as usize], p.uvs[i as usize]));
+        real += cross(std::array::from_fn(|i| b.0[i] - a.0[i]), std::array::from_fn(|i| c.0[i] - a.0[i]));
+        shown += ((b.1[0] - a.1[0]) * (c.1[1] - a.1[1]) - (b.1[1] - a.1[1]) * (c.1[0] - a.1[0])).abs();
+    }
+    if real <= shown * STRETCHED * STRETCHED { return }
+    p.uvs.iter_mut().flatten().for_each(|v| *v *= 2.0);
+    p.texture = convert::relief::named(&p.texture, &r);
+}
+
 impl Source {
     fn new(game: &Game, path: &str, lit: Option<[f32; 3]>, side: u32, pictures: &Pictures) -> Option<Source> {
-        Some(Source::of(model::read(&game.model(path).ok()?).lit(lit).amid(trial::AMID), path, |file, alpha| pictures.get(game, file, alpha, side)))
+        let file = game.model(path).ok()?;
+        let mut m = model::read(&file).lit(lit).amid(trial::AMID);
+        if is_rock(path) {
+            let relief = |t: &str| file.shapes.iter().find(|s| s.material.texture.as_deref() == Some(t))?.material.relief.clone().filter(|_| game.picture(t, u32::MAX).is_ok_and(|p| p.width.max(p.height) >= RICH));
+            m.parts.iter_mut().for_each(|p| rough(p, relief));
+        }
+        Some(Source::of(m, path, |file, alpha| pictures.get(game, file, alpha, side)))
     }
 
     /// `picture`: the number of a texture; a part without one is not shown.
@@ -265,7 +295,7 @@ impl Source {
             .then(|| parts.iter().enumerate().max_by(|a, b| a.1.area.total_cmp(&b.1.area)).map(|(i, _)| i))
             .flatten();
         let area = parts.iter().map(|p| p.area).sum();
-        Source { area, parts, pole, rests, over: Mutex::default(), solid, low, high, plant: is_plant(path), road: path.contains("road"), rock: path.contains("rock") || path.contains("cliff"), model: m, portrait: OnceLock::new() }
+        Source { area, parts, pole, rests, over: Mutex::default(), solid, low, high, plant: is_plant(path), road: path.contains("road"), rock: is_rock(path), model: m, portrait: OnceLock::new() }
     }
 
     /// Whether a card stands for it, when it looks so large from the nearest place in the square.

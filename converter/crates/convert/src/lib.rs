@@ -3,6 +3,7 @@
 
 mod light;
 pub mod model;
+pub mod relief;
 pub mod texture;
 pub mod things;
 

@@ -508,6 +508,9 @@ fn held(s: &Source, make: &Make, over: Option<hold::Over>, known: &front::Known)
             level.1 = WHOLE as i32;
             own = p.level(level);
         }
+        // One of all the leaves of a plant, where every one is there: as coarse as it may be, but there.
+        let leaf = p.crown.is_some() && thin == 1;
+        if leaf && own.triangles.is_empty() { (level, own) = p.level_kept(level) }
         if own.triangles.is_empty() && p.crown.is_none() && (missed || long >= error * least) && long * FOCAL / far >= THIN_ONES {
             (level, own) = p.level_kept(level);
         }
@@ -516,7 +519,7 @@ fn held(s: &Source, make: &Make, over: Option<hold::Over>, known: &front::Known)
         if window && (own.triangles.is_empty() || area(&own) < 0.7 * p.area) {
             (level, own) = large(p, level);
         }
-        let kept = missed || long >= error * least || shows || window;
+        let kept = missed || long >= error * least || shows || window || leaf;
         if !kept || own.triangles.is_empty() || p.crown.is_some_and(|c| c.3 % thin != 0) {
             return (None, None);
         }
@@ -693,6 +696,8 @@ fn makes(s: &Source, rings: &[f32], j: usize) -> Vec<Vec<Make>> {
     let hold = HELD * from / FOCAL;
     if s.plant {
         let of = |k: usize| Make { from, gap, hold: hold.min(LEVELS[k]), ..Make::of(k, LEVELS[k]) };
+        // Who stands before it sees every leaf, and in its own size.
+        if rings[j] == 0.0 { return (0..LEVELS.len()).map(|k| vec![Make { thin: 1, ..of(k) }]).collect() }
         // With all of its leaves first, for each that is left out makes the others larger.
         return (0..3).map(|k| Make { thin: 1, ..of(k) }).chain((0..LEVELS.len()).map(of)).map(|m| vec![m]).collect();
     }
@@ -822,7 +827,7 @@ fn divided(s: &Source, want: Want, part: impl Fn(&Part) -> [i32; 2], lump: bool,
                 of.sort_by_key(|m| m.0);
                 of.dedup_by_key(|m| m.0);
                 of.truncate(of.iter().filter(|m| m.0 <= dear).count().max(1));
-                let each = |m: &Make| { let c = cook(m); let ([a, b, d], [e, f]) = (trial.each(&seen, &meshes_of(&c)), close(&c)); [a, b, d, e, f] };
+                let each = |m: &Make| { let c = cook(m); let ([a, b, d, g], [e, f]) = (trial.each(&seen, &meshes_of(&c)), close(&c)); [a, b, d, g, e, f] };
                 let may = each(&all[0][0]).map(|v| (v * NEARLY).max(1.0));
                 let mut worst = vec![];
                 for m in &of {
@@ -2204,6 +2209,62 @@ mod tests {
         let levels: Vec<(f32, usize)> = made[0].levels.iter().map(|l| (l.from, l.corners.len() / 3)).collect();
         let [.., right, light] = &levels[..] else { panic!("{levels:?}") };
         assert!(right.0 == RINGS[2] && light.0 == RINGS[2] * LAST && (light.1 as f32) < right.1 as f32 * SAVES, "{levels:?}");
+    }
+
+    /// A bush of 56 leaves that stand out from its middle, each a strip of four squares.
+    fn bush(p: &Pictures) -> Source {
+        p.add("leaf", Image::from_fn(16, 16, |x, y| [70, 110, 40, if (x + y / 4) % 5 == 0 { 0 } else { 255 }]), Alpha::Cutout);
+        let (mut at, mut of) = (vec![], vec![]);
+        for i in 0..56u32 {
+            let (turn, up) = (i as f32 * 2.4, 0.25 + (i * 13 % 11) as f32 * 0.1);
+            let (out, side, long) = ([turn.cos(), turn.sin()], [-turn.sin() * 4.0, turn.cos() * 4.0], 45.0 + (i * 7 % 5) as f32 * 5.0);
+            for k in 0..=4u32 {
+                let far = 6.0 + long * k as f32 / 4.0;
+                for s in [-1.0, 1.0] { at.push([out[0] * far * up.cos() + side[0] * s, out[1] * far * up.cos() + side[1] * s, 4.0 + far * up.sin() - (k * k) as f32 * 0.6]) }
+                if k > 0 { let n = i * 10 + k * 2; of.extend([[n - 2, n - 1, n + 1], [n - 2, n + 1, n]]) }
+            }
+        }
+        let leaves = model::Part { alpha: Alpha::Cutout, uvs: at.iter().enumerate().map(|(n, _)| [(n % 2) as f32, (n % 10 / 2) as f32 / 4.0]).collect(), ..part("leaf", &at, of) };
+        let s = Source::of(model::Model { parts: vec![leaves], ..Default::default() }, "\\plants\\bush", |file, alpha| p.known(file, alpha));
+        assert!(s.plant && s.parts.len() == 56 && s.parts.iter().all(|q| q.crown.is_some()));
+        s
+    }
+
+    /// Law 57.28: a bush once had 14 of its 56 leaves, each twice as long, where the player stood before it.
+    #[test]
+    fn near_by_a_plant_has_every_leaf_in_its_own_size() {
+        let p = pictures();
+        let s = bush(&p);
+        let day = Day::default();
+        let court = law::Court::new(&p, &day);
+        let made = shapes(&s, Want { court: Some(&court), rings: &RINGS, whole: None }, None, false, None, &p);
+        let first = made[0].levels[0].make.unwrap();
+        let kept = held(&s, &first, None, &front::Known::new(&s));
+        for (n, (q, own)) in s.parts.iter().zip(kept.iter()).enumerate() {
+            let own = own.as_ref().unwrap_or_else(|| panic!("leaf {n} is gone"));
+            let size = |m: &Mesh| { let (a, b) = bounds(m.points.iter().map(|q| &q.position)).unwrap(); length(a, b) };
+            assert!((0.8..1.1).contains(&(size(own) / size(&q.mesh))), "leaf {n}: {} for {}", size(own), size(&q.mesh));
+        }
+    }
+
+    /// Law 57.28: what stands beside where the game has anything counts too.
+    #[test]
+    fn a_plant_that_is_too_large_breaks_the_law() {
+        let p = pictures();
+        let s = bush(&p);
+        let day = Day::default();
+        let court = law::Court::new(&p, &day);
+        let trial = court.trial(s.parts.iter().map(|q| (&q.mesh, q.own)), true).unwrap();
+        let of = |times: f32| s.parts.iter().map(|q| {
+            let mut m = q.mesh.clone();
+            m.points.iter_mut().for_each(|a| a.position = std::array::from_fn(|i| q.middle[i] + (a.position[i] - q.middle[i]) * times));
+            (Arc::new(m), q.own, false, 0)
+        }).collect::<Vec<_>>();
+        for far in [law::NEAREST, 300.0, 900.0] {
+            let looks = trial.looks(&[far]);
+            assert!(trial.passes(&looks, &of(1.0), law::Which::Law), "the game's own, from {far}");
+            assert!(!trial.passes(&looks, &of(2.0), law::Which::Law), "twice as long, from {far}");
+        }
     }
 
     /// Sand on a round rock faces every way. Where the rock was made of a few triangles it once stood 100 units above it, and one saw the sky between them.
