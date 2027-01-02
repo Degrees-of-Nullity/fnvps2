@@ -44,6 +44,19 @@ All rules, betting, random numbers, and AI scoring use pure integer arithmetic w
 
 On the 300 MHz PlayStation 2 EE, one 1/30 s picture has 10,000,000 cycles. A typical turn evaluates 20 to 60 legal moves, copying one 868 B track for non-Joker moves and running roughly 150 cycles of board evaluation per candidate: roughly 20,000 to 50,000 cycles (~0.17 ms). Even a heavy turn with 200 candidate moves stays under 300,000 cycles (under 1 ms, under 3% of one picture).
 
+## Formal verification
+
+`proofs/tla/Caravan.tla` (config `proofs/tla/caravan.cfg`, runs `CV-1` to `CV-6` in `proofs/tla/run.py`) checks phase transitions, fixed track bounds, end-check priority, progress, and termination with `InitHand = 3`, `InitDeck = 1`, `Tracks = 2`, `MaxTrack = 2`:
+
+| Run | Change | States | Steps | Result |
+|---|---|---:|---:|---|
+| `CV-1` | none (clean model) | 4,300 | - | holds |
+| `CV-2` | `discard_empty_track` | 650 | 7 | violates `Progress` |
+| `CV-3` | `empty_before_sold` | 1,151 | 8 | violates `SoldWinsBeforeEmpty` |
+| `CV-4` | `no_track_cap` (`MaxTrack = 1`) | 231 | 6 | violates `TrackBounds` |
+| `CV-5` | `attack_in_opening` | 13 | 3 | violates `NoFaceInOpening` |
+| `CV-6` | `stuck_opening` | 112 | 5 | violates `OpeningGuard` |
+
 ## What was turned down and why
 
 - **Heap containers (`std::vector`):** risk fragmentation on the console and complicate fixed-size saves and bounds proofs.

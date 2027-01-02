@@ -211,9 +211,9 @@ lacks 59.8 7b13dc | chưa làm: mã nguồn và kiểm thử đi sau trong nhán
 law 59.9 ea2a58 | Giá trị làn là tổng `base.rank << king_count` (Át là `1`); làn được bán cho bên có giá trị trong `21..26` và lớn hơn hẳn bên kia nếu bên kia cũng trong `21..26` (hòa thì không bên nào bán); khi cả 3 làn đã bán thì bên có `2` hoặc `3` thắng ngay, xét trước hết bài (câu hỏi mở 6); nếu không thì hết nước với `0` lá trên tay và `0` lá trong bộ sẽ thua, và bỏ cuộc thua ngay
 lacks 59.9 7b13dc | chưa làm: mã nguồn và kiểm thử đi sau trong nhánh này
 law 59.10 66476e | Mọi trạng thái chưa kết thúc đều có ít nhất một nước hợp lệ (`hand_count >= 1`, nên Bỏ lá luôn hợp lệ), mọi nước hợp lệ không bỏ cuộc làm giảm chặt `2 * (hands + decks) + base_cards` nên ván bài kết thúc sau tối đa `2 * (deck0 + deck1)` nước, và không thao tác nào ghi ngoài vùng `9,724` byte cố định của `CaravanGame` không dùng heap
-lacks 59.10 7b13dc | chưa làm: mã nguồn và kiểm thử đi sau trong nhánh này
+lacks 59.10 6d95ff | MÔ HÌNH `proofs/tla/Caravan.tla` (`CV-1` đến `CV-6`); chưa làm: mã C++ và kiểm thử đi sau trong nhánh này
 law 59.11 2a98c8 | Qua `10,000` ván ngẫu nhiên, bản đối chiếu Rust thuần độc lập khớp `runtime/play/caravan.cpp` từng nước về tính hợp lệ, giá trị làn, chất, hướng, làn bán, giai đoạn, số lá tay và bộ, và người thắng; cùng hạt giống và chuỗi nước đi cho trạng thái và mã băm giống hệt từng bit trên mọi máy
 lacks 59.11 7b13dc | chưa làm: mã nguồn và kiểm thử đi sau trong nhánh này
 law 59.12 d28d37 | Kỹ năng đối thủ trong `0..1000` tăng tuyến tính từ `0` ở mức `<= 10%` lá hình trong bộ bài đầu lên `1000` ở `>= 35%`; ở mọi lượt chưa kết thúc `caravan_ai_choose` trả về nước hợp lệ tất định theo `(state, rng)`, tấn công nhiều hơn khi kỹ năng cao và nhiễu nhiều hơn khi kỹ năng thấp, thời gian nghĩ trong `800..1400` ms và chạy dưới `1 ms` trên EE 300 MHz
 lacks 59.12 7b13dc | chưa làm: mã nguồn và kiểm thử đi sau trong nhánh này
-words REQ-122 51b29d | Chưa có: mã nguồn, mô hình và kiểm thử đi sau trong nhánh này.
+words REQ-122 79b86d | Chưa có: mã nguồn và kiểm thử đi sau trong nhánh này.
