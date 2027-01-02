@@ -101,7 +101,7 @@ impl Image {
         // The see-through entry must not be averaged with a visible colour.
         let clear = colors.first().is_some_and(|c| c.0[3] == 0);
         let mut palette = if clear { vec![[0; 4]] } else { vec![] };
-        palette.extend(median_cut(colors.split_off(usize::from(clear)), most - usize::from(clear)));
+        palette.extend(best_colors(colors.split_off(usize::from(clear)), most - usize::from(clear)));
         let mut nearest: HashMap<[u8; 4], u8> = HashMap::new();
         let indices = texels
             .iter()
@@ -112,41 +112,61 @@ impl Image {
     }
 }
 
+/// How often the colours move; after that they get better by less than a hundredth.
+const ROUNDS: usize = 6;
+
 fn distance(a: &[u8; 4], b: &[u8; 4]) -> u32 {
     (0..4).map(|i| u32::from(a[i].abs_diff(b[i])).pow(2) * if i == 3 { 16 } else { 1 }).sum()
 }
 
-fn median_cut(colors: Vec<([u8; 4], u32)>, most: usize) -> Vec<[u8; 4]> {
-    let widest = |b: &[([u8; 4], u32)]| {
-        (0..4)
-            .map(|c| {
-                let v = b.iter().map(|x| x.0[c]);
-                (v.clone().max().unwrap_or(0) - v.min().unwrap_or(0), c)
-            })
-            .max()
-            .unwrap_or((0, 0))
+/// The colours that are together least wrong, each difference squared and as often as it is there. First the box that is most wrong is cut where that
+/// helps most, until there are so many; then each colour goes to the nearest of them, and they to the middle of theirs.
+fn best_colors(colors: Vec<([u8; 4], u32)>, most: usize) -> Vec<[u8; 4]> {
+    struct Box { of: Vec<([u8; 4], u32)>, wrong: [f64; 4] }
+    // Alpha counts as in `distance`.
+    const COUNTS: [f64; 4] = [1.0, 1.0, 1.0, 16.0];
+    let wrong = |n: f64, sum: f64, squares: f64| (squares - sum * sum / n).max(0.0);
+    let new = |of: Vec<([u8; 4], u32)>| {
+        let of_channel = |c: usize| {
+            let (n, sum, squares) = of.iter().fold((0.0, 0.0, 0.0), |s, x| { let (v, n) = (f64::from(x.0[c]), f64::from(x.1)); (s.0 + n, s.1 + n * v, s.2 + n * v * v) });
+            wrong(n, sum, squares) * COUNTS[c]
+        };
+        // (One colour alone is right, whatever the sums are rounded to.)
+        Box { wrong: if of.len() < 2 { [0.0; 4] } else { std::array::from_fn(of_channel) }, of }
     };
-    let mut boxes = if colors.is_empty() { vec![] } else { vec![colors] };
+    if colors.is_empty() { return vec![] }
+    let mut boxes = vec![new(colors.clone())];
     while boxes.len() < most {
-        let pick = (0..boxes.len()).filter(|&i| boxes[i].len() > 1).max_by_key(|&i| u64::from(widest(&boxes[i]).0) * boxes[i].iter().map(|c| u64::from(c.1)).sum::<u64>());
-        let Some(i) = pick else { break };
-        let mut b = boxes.swap_remove(i);
-        let c = widest(&b).1;
-        b.sort_unstable_by_key(|x| (x.0[c], x.0));
-        let half = b.iter().map(|x| u64::from(x.1)).sum::<u64>() / 2;
-        let mut seen = 0;
-        let cut = b.iter().position(|x| { seen += u64::from(x.1); seen > half }).unwrap_or(0).clamp(1, b.len() - 1);
-        let rest = b.split_off(cut);
-        boxes.push(b);
-        boxes.push(rest);
+        let Some(i) = (0..boxes.len()).filter(|&i| boxes[i].of.len() > 1).max_by(|&a, &b| boxes[a].wrong.iter().sum::<f64>().total_cmp(&boxes[b].wrong.iter().sum()).then(b.cmp(&a))) else { break };
+        let Box { mut of, wrong: by } = boxes.swap_remove(i);
+        let c = (0..4).max_by(|&a, &b| by[a].total_cmp(&by[b]).then(b.cmp(&a))).unwrap_or(0);
+        of.sort_unstable_by_key(|x| (x.0[c], x.0));
+        let add = |s: (f64, f64, f64), x: &([u8; 4], u32)| { let (v, n) = (f64::from(x.0[c]), f64::from(x.1)); (s.0 + n, s.1 + n * v, s.2 + n * v * v) };
+        let all = of.iter().fold((0.0, 0.0, 0.0), add);
+        let (mut left, mut best) = ((0.0, 0.0, 0.0), (f64::MAX, 1));
+        for (k, x) in of.iter().enumerate().take(of.len() - 1) {
+            left = add(left, x);
+            let both = wrong(left.0, left.1, left.2) + wrong(all.0 - left.0, all.1 - left.1, all.2 - left.2);
+            if both < best.0 { best = (both, k + 1) }
+        }
+        let rest = of.split_off(best.1);
+        boxes.extend([new(of), new(rest)]);
     }
-    boxes
-        .iter()
-        .map(|b| {
-            let n: u64 = b.iter().map(|c| u64::from(c.1)).sum();
-            std::array::from_fn(|i| ((b.iter().map(|c| u64::from(c.0[i]) * u64::from(c.1)).sum::<u64>() + n / 2) / n) as u8)
-        })
-        .collect()
+    let middle = |of: &mut dyn Iterator<Item = &([u8; 4], u32)>| {
+        let (sums, n) = of.fold(([0u64; 4], 0u64), |(s, n), x| (std::array::from_fn(|c| s[c] + u64::from(x.0[c]) * u64::from(x.1)), n + u64::from(x.1)));
+        (n > 0).then(|| sums.map(|s| ((s + n / 2) / n) as u8))
+    };
+    let mut palette: Vec<[u8; 4]> = boxes.iter().filter_map(|b| middle(&mut b.of.iter())).collect();
+    for _ in 0..ROUNDS {
+        let mut of: Vec<Vec<([u8; 4], u32)>> = vec![vec![]; palette.len()];
+        for x in &colors {
+            of[(0..palette.len()).min_by_key(|&i| distance(&palette[i], &x.0)).unwrap_or(0)].push(*x);
+        }
+        let new: Vec<[u8; 4]> = palette.iter().zip(&of).map(|(old, of)| middle(&mut of.iter()).unwrap_or(*old)).collect();
+        if new == palette { break }
+        palette = new;
+    }
+    palette
 }
 
 #[cfg(test)]
@@ -167,6 +187,24 @@ mod tests {
         let out = img.index(Alpha::Opaque);
         let worst = out.indices.iter().zip(&img.rgba).map(|(&i, p)| distance(&out.palette[i as usize], p)).max().unwrap();
         assert!(worst < 48 * 48, "{worst}");
+    }
+
+    /// Law 1.17: a yellow number on a back was orange, for the face and its many shades took the colours.
+    #[test]
+    fn a_small_mark_keeps_its_colour() {
+        let face = |n: u32| { let v = 60 + n * 7919 % 150; [v as u8 + 40, (v * 7 / 10) as u8 + (n % 9) as u8, (v / 2) as u8 + (n % 7) as u8, 255] };
+        let cloth = |n: u32| { let v = (n * 104_729 % 90) as u8; [v / 2 + 10, v / 2 + 14, v + 40, 255] };
+        let brown = |n: u32| { let v = (n * 31 % 120) as u8; [v + 90, v / 2 + 40, v / 5, 255] };
+        let yellow = [230, 190, 40, 255];
+        // Of 65,536 texels 100 are the number; the face counts twelve times, as on the sheet of a person.
+        let img = Image::from_fn(256, 256, |x, y| { let n = y * 256 + x; if n % 655 == 0 { yellow } else if y < 150 { face(n) } else if y < 220 { cloth(n) } else { brown(n) } });
+        for most in [256, 64] {
+            let out = img.index_to(Alpha::Opaque, most);
+            let got = out.palette[out.indices[0] as usize];
+            assert!(distance(&got, &yellow) < 20 * 20, "{most} colours: {got:?}");
+            let all: u64 = out.indices.iter().zip(&img.rgba).map(|(&i, p)| u64::from(distance(&out.palette[i as usize], p))).sum();
+            println!("{most}: {:.2} off on the average", (all as f64 / img.rgba.len() as f64).sqrt());
+        }
     }
 
     #[test]
