@@ -1,6 +1,7 @@
 //! Turns one interior cell of the player's own game install into a room file. It runs on the
 //! player's PC and only reads the install.
 
+mod follow;
 mod light;
 pub mod model;
 pub mod relief;
@@ -277,31 +278,41 @@ impl Rooms<'_> {
         let uses: BTreeSet<(&str, Alpha, bool)> = parts().filter(|(_, p)| images.contains_key(p.texture.as_str())).map(|(_, p)| (p.texture.as_str(), kind(p), p.whole)).collect();
         let uses: Vec<(&str, Alpha, bool)> = uses.into_iter().collect();
 
-        let (owners, pieces): (Vec<u32>, Vec<Mesh>) = objects
+        // Each part where it stands, with its picture and of which object it is.
+        let (of, mut lit): (Vec<(usize, usize, &model::Part)>, Vec<follow::Lit>) = objects
             .par_iter()
-            .filter_map(|o| Some((o, models.get(&o.look)?)))
-            .flat_map_iter(|(o, m)| {
-                let mut by_texture: BTreeMap<usize, Mesh> = BTreeMap::new();
-                for p in &m.parts {
-                    let Ok(texture) = uses.binary_search(&(p.texture.as_str(), kind(p), p.whole)) else { continue };
-                    let mesh = by_texture.entry(texture).or_insert_with(|| Mesh { texture, ..Default::default() });
-                    let first = mesh.points.len() as u32;
-                    for i in 0..p.positions.len() {
-                        let (position, normal) = (o.at.place(p.positions[i]), turn(&o.at.rotation, p.normals[i]));
-                        let lit = grade.light(p.own.light(light.at(position, normal)));
-                        // The light holds all that the normal did; without it more corners are shared.
-                        mesh.points.push(Point { position, normal: [0.0; 3], uv: p.uvs[i], color: std::array::from_fn(|c| lit[c] * p.colors[i][c]) });
-                    }
-                    mesh.triangles.extend(p.triangles.iter().map(|t| t.map(|i| i + first)));
-                }
-                by_texture.into_values().flat_map(|m| m.weld().pieces()).map(|m| (o.loose, m))
+            .enumerate()
+            .filter_map(|(n, o)| Some((n, o, models.get(&o.look)?)))
+            .flat_map_iter(|(n, o, m)| m.parts.iter().filter_map(move |p| Some((n, o, p))))
+            .filter_map(|(n, o, p)| {
+                let texture = uses.binary_search(&(p.texture.as_str(), kind(p), p.whole)).ok()?;
+                let corners = (0..p.positions.len()).map(|i| follow::Corner { position: o.at.place(p.positions[i]), normal: turn(&o.at.rotation, p.normals[i]), uv: p.uvs[i], color: p.colors[i] }).collect();
+                Some(((n, texture, p), follow::Lit { corners, triangles: p.triangles.clone() }))
             })
             .unzip();
+        let shines = |n: usize, c: &follow::Corner| -> [f32; 3] {
+            let lit = grade.light(of[n].2.own.light(light.at(c.position, c.normal)));
+            std::array::from_fn(|k| lit[k] * c.color[k])
+        };
+        let cut = follow::follow(&mut lit, shines);
+        if cut > 0 {
+            notes.push(format!("{cut} triangles more, where the light is not what the corners make of it"));
+        }
+        let mut by_texture: BTreeMap<(usize, usize), Mesh> = BTreeMap::new();
+        for (n, l) in lit.iter().enumerate() {
+            let mesh = by_texture.entry((of[n].0, of[n].1)).or_insert_with(|| Mesh { texture: of[n].1, ..Default::default() });
+            let first = mesh.points.len() as u32;
+            // The light holds all that the normal did; without it more corners are shared.
+            mesh.points.extend(l.corners.iter().map(|c| Point { position: c.position, normal: [0.0; 3], uv: c.uv, color: shines(n, c) }));
+            mesh.triangles.extend(l.triangles.iter().map(|t| t.map(|i| i + first)));
+        }
+        let (owners, pieces): (Vec<u32>, Vec<Mesh>) = by_texture.into_iter().collect::<Vec<_>>().into_par_iter()
+            .flat_map_iter(|((n, _), m)| m.weld().pieces().into_iter().map(move |m| (objects[n].loose, m))).unzip();
 
         let before: usize = pieces.iter().map(|m| m.triangles.len()).sum();
         let read: usize = parts().map(|(_, p)| p.triangles.len()).sum();
         let joints: usize = parts().flat_map(|(_, p)| &p.triangles).filter(|t| t[0] == t[1] || t[1] == t[2] || t[2] == t[0]).count();
-        notes.push(format!("{read} triangles read, {joints} of them only join strips, {} more have no area", read - joints - before));
+        notes.push(format!("{read} triangles read, {joints} of them only join strips, {} more have no area", (read + cut).saturating_sub(joints + before)));
         let fixed = seams(&pieces);
         let error = error_for(whole, MOST_ERROR, |e| pieces.par_iter().zip(&fixed).map(|(m, f)| m.simplify_piece(e, f).triangles.len()).sum());
         if error.is_none() {
