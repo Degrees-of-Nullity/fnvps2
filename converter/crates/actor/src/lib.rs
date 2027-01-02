@@ -21,4 +21,4 @@ mod worn;
 mod wrap;
 
 pub use file::Actor;
-pub use make::{beside, beside_styled, make, make_person, make_person_styled, measure, Options, Style};
+pub use make::{beside, beside_styled, make, make_person, make_person_styled, measure, Options, Style, PLAYER_TRIANGLES};

@@ -33,7 +33,7 @@ const FOR_THINGS: usize = 90 << 10;
 const SHEETS: [([u32; 2], usize); 4] = [([256, 256], 250 << 10), ([256, 128], FOR_THINGS), ([128, 128], FOR_THINGS), ([128, 64], 0)];
 /// Triangles of all people who stand in one place at the start.
 const PEOPLE_TRIANGLES: usize = 9600;
-/// Triangles outdoors for people whom the player talks to by name (`line.speaker`), within the player's own 1,200 so packet RAM does not grow.
+/// Triangles outdoors for people whom the player talks to by name (`line.speaker`), fewer than the player's own, so packet RAM does not grow.
 const TALKER_TRIANGLES: usize = 1000;
 /// The same for a machine: with 1,000 the fingers of its hands hang in the air, in pieces.
 const MACHINE_TRIANGLES: usize = 1200;
@@ -47,7 +47,7 @@ const DRAWN: u32 = 12;
 /// `MAX_BODIES` in runtime/ee/renderer.h.
 const MOST_BODIES: usize = 40;
 /// The player's own body, seen from behind and never from near by.
-const MINE: actor::Options = actor::Options { triangles: 1200, bones: 40, sheet: [256, 128], colors: gamedata::Grade::NONE.by, crouches: true, closed: false };
+const MINE: actor::Options = actor::Options { triangles: actor::PLAYER_TRIANGLES, bones: 40, sheet: [256, 128], colors: gamedata::Grade::NONE.by, crouches: true, closed: false };
 /// The arms before the player's own eyes, made for every body above. `None`: the weapon there is held by nobody, and all files are what they were
 /// without. The numbers: `docs/hands.md`.
 const HANDS: Option<actor::Options> = Some(actor::Options { triangles: 500, bones: 36, sheet: [128, 128], colors: gamedata::Grade::NONE.by, crouches: false, closed: false });

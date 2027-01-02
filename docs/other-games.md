@@ -59,7 +59,7 @@ is what the games send, never how long a console takes for it.
 | God of War II, in play | 6,600 for the hero, 2,500 or more for each of four soldiers | |
 | San Andreas, in the street (265 models) | 844 to 2,048, half above 1,079 (quarters 1,011 and 1,202) | one of 128 x 256 for 235 of 265 |
 | San Andreas, hero in first clothes | 2,332 (head 756, trunk and arms 646, trousers 428, hands 300, shoes 202) | 128 x 128 face, 256 x 256 trunk, 128 x 256 legs, 64 x 64 shoes |
-| Ours | 630 outdoors, 1,030 for who has something to say there; 1,620 alone in a room; 1,200 for the player | 128 x 128 for most; 256 x 256 alone in a room |
+| Ours | 630 outdoors, 1,030 for who has something to say there; 1,620 alone in a room; 1,400 for the player | 128 x 128 for most; 256 x 256 alone in a room |
 
 **What goes to VU1**, followed through the whole drawing list in one save state each. God of War II: 16 to 19 bytes a corner (place 4 x 16
 bits, texture 2 x 16, colour 4 x 8, a normal of 3 x 8 only where light needs it), about 35 bytes a triangle with

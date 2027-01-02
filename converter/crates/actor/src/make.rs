@@ -122,7 +122,9 @@ impl Use {
 }
 
 /// The same of the player, whom one sees whole and from everywhere, and whose mouth and lids never move.
-const SHARES_WHOLE: [(Group, f32); 4] = [(Group::Mouth, 0.02), (Group::Face, 0.20), (Group::Eye, 0.02), (Group::Hair, 0.09)];
+const SHARES_WHOLE: [(Group, f32); 4] = [(Group::Mouth, 0.02), (Group::Face, 0.29), (Group::Eye, 0.02), (Group::Hair, 0.09)];
+/// Triangles of the player's own body: as many for arms, legs and trunk as 1,200 were, and a face that is one of the drawn nets.
+pub const PLAYER_TRIANGLES: usize = 1400;
 /// How many times larger than it is a thing counts there when triangles are shared out by surface, and limbs when they are given up.
 /// Found by trying about 35 sets on all eight looks: `format/actor.md`.
 const THING: f32 = 2.5;
@@ -1605,6 +1607,15 @@ mod tests {
             }
         }
         assert!(bad.is_empty(), "eyes occluded below 80% of pre-02994211:\n{}", bad.join("\n"));
+    }
+
+    /// Law 55.29: the player's eyes looked shut, for his face had 240 triangles and no net is that small.
+    #[test]
+    fn the_players_share_is_enough_for_a_drawn_face() {
+        let share = SHARES_WHOLE.iter().find(|s| s.0 == Group::Face).unwrap().1;
+        let budget = (PLAYER_TRIANGLES as f32 * share) as usize + GIVES;
+        let least = net::of(false).iter().map(|n| n.triangles.len() * 2).min().unwrap();
+        assert!(budget >= least, "{budget} triangles for the face, and the smallest net has {least}");
     }
 
     #[test]

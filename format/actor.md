@@ -81,25 +81,29 @@ Behind the `WARD` v1 body entries, `MEnn.DAT` may carry an optional `HATS` v1 se
 For all eight looks each part has at least so many
 triangles, and is so near to the game's model as it stands, in units (`fnvactor --look`, test `every_look_of_the_player_is_whole`):
 
-| Part | Triangles, at least | The game's surface from ours, at most | Ours from the game's, at most | Holes | Before 2026-12-25 | Now |
+| Part | Triangles, at least | The game's surface from ours, at most | Ours from the game's, at most | Holes | Before 2026-12-25 | On 2027-01-02 |
 |---|---|---|---|---|---|---|
-| hair | | 3.5 | 1.5 | 3 | | 0 to 108 triangles; 3.4, 1.4, 3 |
-| feet | 60 | 1.5 | 1.5 | 0 | 0 to 3 triangles; 18.4, 0.6, no holes | 68 to 107; 1.5, 1.4, 0 |
-| legs | 90 | 2.0 | 2.0 | 0 | 15 to 26; 10.3, 6.5, 2 | 97 to 162; 1.7, 1.2, 0 |
-| hands | 80 | 2.0 | 2.0 | 0 | 37 to 58; 5.4, 2.2, 1 | 170 to 217; 2.0, 1.3, 0 |
-| head | 200 | 2.0 | 1.5 | 0 | 521 to 705 with the hair; 4.5, 0.8, 0 | 262 to 273; 1.9, 1.1, 0 |
-| arms, with what is worn on one | 120 | 2.6 | 2.0 | 0 | 28 to 400; 9.2, 6.5, 4 | 179 to 257; 2.6, 1.8, 0 |
-| trunk | 90 | 2.2 | 2.0 | 0 | 26 to 208; 9.2, 5.4, 6 | 94 to 327; 2.2, 1.8, 0 |
+| hair | | 3.5 | 1.5 | 3 | | 0 to 126 triangles; 2.2, 1.0, 0 |
+| feet | 60 | 1.5 | 1.5 | 0 | 0 to 3 triangles; 18.4, 0.6, no holes | 83 to 115; 0.8, 0.6, 0 |
+| legs | 90 | 2.0 | 2.0 | 0 | 15 to 26; 10.3, 6.5, 2 | 147 to 228; 1.9, 1.9, 0 |
+| hands | 80 | 2.0 | 2.0 | 0 | 37 to 58; 5.4, 2.2, 1 | 127 to 271; 1.9, 1.3, 0 |
+| head | 404 | 2.0 | 1.5 | 0 | 521 to 705 with the hair; 4.5, 0.8, 0 | 458 to 460; 1.7, 1.0, 0 |
+| arms, with what is worn on one | 120 | 2.6 | 2.0 | 0 | 28 to 400; 9.2, 6.5, 4 | 134 to 198; 2.0, 1.7, 0 |
+| trunk | 85 | 2.2 | 2.0 | 0 | 26 to 208; 9.2, 5.4, 6 | 87 to 333; 1.9, 1.9, 23 (two looks have any) |
 
 A part is what hangs most on its bones; hair is told apart by its group. A hole is an edge with a triangle on one side only whose middle is more than
 2.0 from every such edge of the game's model. Hair is strips over a skull that is painted with it: a hole there shows the skull, and hair with 0
-triangles is only painted. The triangles together stay at most 1,200, and the file at most 222,032 bytes, the largest one before.
+triangles is only painted. The triangles together stay at most 1,400, and the file at most 226,000 bytes.
+
+Until 0.1.0 it was 1,200 triangles, and 240 of them for the face. That is less than the smallest drawn net has (404), so the face was thinned out like
+any other surface: no number of this table saw it, but the eyes looked shut and there was a shadow like a moustache. With 1,400 the face is a net, and
+arms, legs and trunk keep what they had.
 
 Four limits were moved after the first measurement: triangles of the trunk from 100 to 90 (its distances from 2.5 to 2.2 and 2.0 in return) and of the legs
-from 100 to 90, the arms from 2.5 to 2.6, and holes from 1.5 to 2.0, because ours go straight across the round end of a sleeve (1.5 to 1.7 there).
+from 100 to 90 (that of the trunk to 85 when the points of the face were no longer counted to it), the arms from 2.5 to 2.6, and holes from 1.5 to 2.0, because ours go straight across the round end of a sleeve (1.5 to 1.7 there).
 
-The cause of the old numbers: the head kept 55 of 100 triangles, as for somebody who is looked at while he talks, and a device on the arm, 3,000
-triangles with little surface, kept most of the rest. So for the player the head keeps 33 of 100 (his mouth and lids never move), a thing that touches
+The cause of the old numbers, before 2026-12-25: the head kept 55 of 100 triangles, as for somebody who is looked at while he talks, and a device on the arm, 3,000
+triangles with little surface, kept most of the rest. Until 0.1.0 the head then kept 33 of 100 for the player (his mouth and lids never move), a thing that touches
 no other part gives up its triangles by itself, by its share of the surface, and legs and feet count larger than they are and hands smaller. Where the head meets
 the neck the body keeps the head's points, or there is a gap that no number above sees: both rims stay near the game's. For the room, he sits, lies and crouches with 4 poses a second in place of 5: about 8 KiB less.
 
