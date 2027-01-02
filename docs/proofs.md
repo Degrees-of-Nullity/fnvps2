@@ -300,6 +300,22 @@ engine's functions beside a copy of these rules by chance. **Not in the model:**
 
 **Not in the model:** two-slot dual-card iteration (`STILL` retry on card 1 does not reset `k.looked`), `UINT32_MAX` serial wrap, LZ4 payload contents, `LOAD`/`LIST` jobs, and more than one physical card swap per job.
 
+## Ragdoll corpse and slot pools
+`proofs/tla/Ragdoll.tla`, `run.py --only RG-`, seven seconds. Models three corpses sharing the falling ragdoll pool (`RAGDOLL_SLOTS = 2`), raw corpse data pool (`CORPSE_DATA_SLOTS = 3`), and packed resting pose cache (`RestSlots = 2`; 8 in code so the full-cache path is reached) in `runtime/play/people.cpp` (laws 19.32, 19.35).
+
+`SlotsBijection`: `ragUsed` matches `FALLING` corpses one-to-one. `DataBijection`: `dataUsed` matches corpses holding a `dataSlot` one-to-one. `RestBijection`: `restUsed` matches `REST` corpses holding a `restSlot` one-to-one. `BlendHasData`: `BLEND_D1` always holds a valid `dataSlot` and no other slot. `RestHasPose`: `REST` always holds exactly one of `restSlot` or `dataSlot`. `D1HoldsNothing`: `NONE` and `D1` hold no slot in any pool.
+
+| | Rule left out | What breaks |
+|---|---|---|
+| RG-1 | none; 126,545 states | nothing |
+| RG-2 | unloaded ground calls `finish_ragdoll_slot` then overwrites `REST` (`unloaded calls finish`) | `RestBijection` (350 states, 4 steps) |
+| RG-3 | falling back to `D1` keeps `dataSlot` (`keep data on d1`) | `D1HoldsNothing` (43 states, 3 steps) |
+| RG-4 | evicting a corpse skips releasing slots (`skip release on evict`) | `SlotsBijection` (43 states, 3 steps) |
+| RG-5 | caching a resting pose keeps `dataSlot` (`keep data after cache`) | `RestHasPose` (348 states, 4 steps) |
+| RG-6 | loading a save leaves `rest_used` set (`keep rest on load`) | `RestBijection` (1,496 states, 5 steps) |
+
+**Not in the model:** Verlet point positions, collision sweeps, resting-pose quantization (`pack_rest_pose`), the exact 8-slot `REST_POSE_SLOTS` size, and starvation of `CORPSE_DATA_SLOTS = 3` when all 8 resting slots fill up (noted separately on #14).
+
 ## Related work
 The nearest is the work on DMA races in programs for the Cell processor, whose cores also move data between main memory and small private ones, with
 double buffering. Donaldson, Kroening and Rümmer turn a C program into one with assertions about the memory flow controller, find races with bounded model
