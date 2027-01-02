@@ -220,3 +220,4 @@ law 68.9 327a07 | Mỗi cặp `(vật, giai đoạn)` chỉ kích hoạt tối �
 lacks 68.9 a98040 | chưa làm: đang chờ mã nguồn và phép thử `breaking`
 law 68.10 d434ca | `BreakSnapshot` có kích thước cố định, không con trỏ (căn lề tối đa 4 B), giữ nguyên `damage`, giai đoạn, mô hình thay thế, `destroyed`, `disabled`, `fired_mask` và bộ đếm vụ nổ qua lưu/nạp để không giai đoạn nào đã nổ lại nổ thêm lần nữa sau khi nạp
 lacks 68.10 a98040 | chưa làm: đang chờ mã nguồn và phép thử `breaking`
+words REQ-131 e78311 | Chưa có: mã nguồn và phép thử.
