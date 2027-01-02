@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "wider_respawn": "WiderRespawn.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -222,6 +222,14 @@ RUNS = [
     ("R-8", "rest", rest_without("it counts hours"), "AsLong", "it waits for a time of day, and a script sets the clock back"),
     ("R-9", "rest", rest_without("asked at every hour"), "NoEnemy", "asleep though an enemy has come"),
     ("R-10", "rest", rest_without("an hour is whole"), "Effect", "stopped or saved in the middle of an hour"),
+
+    ("WR-1", "wider_respawn", {}, None, "levels and cell respawn (laws 66.1, 66.3, 66.4): two cells, two zones, two actors, three containers"),
+    ("WR-2", "wider_respawn", {"Bug": '"zone locks level"'}, "ZoneLevelLocked", "re-entering a locked zone updates its level"),
+    ("WR-3", "wider_respawn", {"Bug": '"must be away"'}, "NoResetWhilePresent", "a tick while inside resets the cell"),
+    ("WR-4", "wider_respawn", {"Bug": '"never resets flag"'}, "NeverResetsObeyed", "entering a never-resets cell after the delay resets it"),
+    ("WR-5", "wider_respawn", {"Bug": '"delay check"'}, "NoPrematureReset", "re-entering before 72 hours resets the cell"),
+    ("WR-6", "wider_respawn", {"Bug": '"keep quest corpse"'}, "QuestProtected", "reset revives a quest-important actor or corpse with quest items"),
+    ("WR-7", "wider_respawn", {"Bug": '"keep safe container"'}, "SafeStoragePreserved", "reset clears a player-safe container"),
 
     ("H-1", "wait", {"Timely": "FALSE"}, "FlipInBlank", "without: from the interrupt to the flip takes less than the blank"),
     ("H-2", "wait", {"Drained": "FALSE"}, "NoOverlap", "as it was, without: the GIF's FIFO is empty before the first frame of a room"),
