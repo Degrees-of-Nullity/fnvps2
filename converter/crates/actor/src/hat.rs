@@ -15,39 +15,18 @@ pub const HAT_TEX_SIZE: u32 = 32;
 pub const HAT_HALF_HEIGHT: u32 = 16;
 const HEAD: &str = "Bip01 Head";
 
-/// Quantizes a `32x16` sheet into at most 128 palette entries and embeds it in the top (`group == 0`) or bottom (`group == 1`)
+/// Law 1.17: quantizes a `32x16` sheet into at most 128 palette entries and embeds it in the top (`group == 0`) or bottom (`group == 1`)
 /// half of a `32x32` `Indexed` texture so two headgear items combine in `hats_combine()` within one `2,048 B` GS texture.
 pub fn embed_half_sheet(sheet: &Image, alpha: Alpha, group: u8) -> Indexed {
-    let full = sheet.index(alpha);
-    let mut half_pal: Vec<[u8; 4]> = full.palette.iter().copied().take(128).collect();
-    half_pal.resize(128, [0u8; 4]);
-    let clear = matches!(alpha, Alpha::Cutout) && full.palette[0][3] == 0;
-    let dist = |a: &[u8; 4], b: &[u8; 4]| -> u32 {
-        (0..4).map(|k| u32::from(a[k].abs_diff(b[k])).pow(2) * if k == 3 { 16 } else { 1 }).sum()
-    };
-    let shift = if group == 1 { 128u8 } else { 0u8 };
+    let half = sheet.index_to(alpha, 128);
+    let (colors, rows) = (128 * usize::from(group), (HAT_HALF_HEIGHT * u32::from(group)) as usize);
     let mut palette = vec![[0u8; 4]; 256];
-    let pal_start = if group == 1 { 128 } else { 0 };
-    palette[pal_start..pal_start + 128].copy_from_slice(&half_pal);
-    let remap_from = |idx: u8| -> u8 {
-        let i = usize::from(idx);
-        if i < 128 {
-            return idx;
-        }
-        let c = full.palette[i];
-        let start = usize::from(clear);
-        (start..128).min_by_key(|&j| dist(&half_pal[j], &c)).unwrap_or(0) as u8
-    };
-
+    palette[colors..colors + 128].copy_from_slice(&half.palette[..128]);
     let mut indices = vec![0u8; (HAT_TEX_SIZE * HAT_TEX_SIZE) as usize];
-    let y_off = if group == 1 { HAT_HALF_HEIGHT as usize } else { 0usize };
     let w = sheet.width.min(HAT_TEX_SIZE) as usize;
-    let h = sheet.height.min(HAT_HALF_HEIGHT) as usize;
-    for y in 0..h {
-        for x in 0..w {
-            let src = full.indices[y * sheet.width as usize + x];
-            indices[(y_off + y) * HAT_TEX_SIZE as usize + x] = remap_from(src) + shift;
-        }
+    for (y, line) in half.indices.chunks(sheet.width as usize).take(HAT_HALF_HEIGHT as usize).enumerate() {
+        let to = (rows + y) * HAT_TEX_SIZE as usize;
+        indices[to..to + w].iter_mut().zip(line).for_each(|(i, &of)| *i = of + colors as u8);
     }
     Indexed { width: HAT_TEX_SIZE, height: HAT_TEX_SIZE, palette, indices, alpha }
 }
@@ -195,4 +174,36 @@ pub fn build(game: &Game, id: u32, group: u8, who: &Person, colors: &[[f32; 3]; 
     }
     let mesh = Mesh { texture: 0, points, triangles };
     Ok(model::write(&[indexed], &[vec![mesh]]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Law 1.17: two hats share one picture and its 256 colours, so each has 128. They were the first 128 of 256, in no order, and half of a hat's own colours were lost.
+    #[test]
+    fn a_hat_keeps_its_colours_in_half_a_palette() {
+        // A weave: light and dark straw, in the light from one side, and a red band with holes.
+        let sheet = Image::from_fn(HAT_TEX_SIZE, HAT_HALF_HEIGHT, |x, y| {
+            let light = |v: u32| (v * (40 + x * 2) / 100).min(255) as u8;
+            match (x + y) % 3 {
+                0 => [light(230), light(200), light(120), 255],
+                1 => [light(120), light(90) + y as u8, light(40), 255],
+                _ if y == 7 && x % 4 == 0 => [0; 4],
+                _ => [light(200), y as u8 * 3, light(30), 255],
+            }
+        });
+        for (alpha, group) in [(Alpha::Opaque, 0), (Alpha::Cutout, 0), (Alpha::Cutout, 1)] {
+            let out = embed_half_sheet(&sheet, alpha, group);
+            assert_eq!((out.width, out.height, out.palette.len(), out.indices.len()), (32, 32, 256, 1024));
+            for (i, want) in sheet.rgba.iter().enumerate() {
+                let index = out.indices[i + usize::from(group) * 512];
+                assert_eq!(index >= 128, group == 1, "the other hat's colours");
+                let got = out.palette[usize::from(index)];
+                if alpha == Alpha::Cutout { assert_eq!(got[3], want[3]) }
+                let off = (0..3).map(|k| got[k].abs_diff(want[k])).max().unwrap();
+                assert!(want[3] == 0 || off <= 8, "{alpha:?} {group}: texel {i} is {got:?} and was {want:?}");
+            }
+        }
+    }
 }

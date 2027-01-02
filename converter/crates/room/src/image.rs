@@ -96,21 +96,55 @@ impl Image {
         for t in &texels {
             *counts.entry(*t).or_default() += 1;
         }
+        // The console mixes a texel with its neighbours, and a black one that cannot be seen darkens the edge of the leaf beside it. So each has the
+        // colour of what is beside it, and they have entries of their own: they must not be averaged with a visible colour.
+        let edges: Vec<Option<[u8; 4]>> = if counts.remove(&[0; 4]).is_some() { self.beside_holes(&texels) } else { vec![] };
+        let mut palette = vec![];
+        if !edges.is_empty() {
+            let mut counts: HashMap<[u8; 4], u32> = HashMap::new();
+            edges.iter().flatten().for_each(|c| *counts.entry(*c).or_default() += 1);
+            let mut colors: Vec<([u8; 4], u32)> = counts.into_iter().collect();
+            colors.sort_unstable();
+            palette = best_colors(colors, CLEAR.min(most / 16).max(1));
+            if palette.is_empty() { palette.push([0; 4]) }
+        }
+        let clear = palette.len();
         let mut colors: Vec<([u8; 4], u32)> = counts.into_iter().collect();
         colors.sort_unstable();
-        // The see-through entry must not be averaged with a visible colour.
-        let clear = colors.first().is_some_and(|c| c.0[3] == 0);
-        let mut palette = if clear { vec![[0; 4]] } else { vec![] };
-        palette.extend(best_colors(colors.split_off(usize::from(clear)), most - usize::from(clear)));
+        palette.extend(best_colors(colors, most - clear));
+        let closest = |range: std::ops::Range<usize>, t: &[u8; 4]| range.min_by_key(|&i| distance(&palette[i], t)).unwrap_or(0) as u8;
         let mut nearest: HashMap<[u8; 4], u8> = HashMap::new();
         let indices = texels
             .iter()
-            .map(|t| *nearest.entry(*t).or_insert_with(|| (0..palette.len()).min_by_key(|&i| distance(&palette[i], t)).unwrap_or(0) as u8))
+            .enumerate()
+            .map(|(i, t)| match t {
+                [0, 0, 0, 0] => edges[i].map_or(0, |c| closest(0..clear, &c)),
+                _ => *nearest.entry(*t).or_insert_with(|| closest(clear..palette.len(), t)),
+            })
             .collect();
         palette.resize(256, [0; 4]);
         Indexed { width: self.width, height: self.height, palette, indices, alpha }
     }
+
+    /// For each see-through texel the mean colour of the visible ones that touch it, with no alpha; the picture goes on beyond its sides.
+    fn beside_holes(&self, texels: &[[u8; 4]]) -> Vec<Option<[u8; 4]>> {
+        let (w, h) = (self.width as usize, self.height as usize);
+        (0..texels.len()).map(|i| {
+            if texels[i][3] != 0 { return None }
+            let (mut sum, mut all) = ([0u32; 3], 0u32);
+            for (dx, dy) in [(0, 1), (1, 0), (1, 1), (1, 2), (2, 1), (0, 0), (0, 2), (2, 0), (2, 2)] {
+                let t = texels[(i / w + h + dy - 1) % h * w + (i % w + w + dx - 1) % w];
+                (0..3).for_each(|k| sum[k] += u32::from(t[k]) * u32::from(t[3]));
+                all += u32::from(t[3]);
+            }
+            let [r, g, b] = sum.map(|s| (s + all / 2).checked_div(all).unwrap_or(0) as u8);
+            (all > 0).then_some([r, g, b, 0])
+        }).collect()
+    }
 }
+
+/// At most so many entries for what cannot be seen: hair and a strap on one sheet, or leaf and flower.
+const CLEAR: usize = 4;
 
 /// How often the colours move; after that they get better by less than a hundredth.
 const ROUNDS: usize = 6;
@@ -208,11 +242,36 @@ mod tests {
     }
 
     #[test]
-    fn cutouts_keep_one_clear_entry() {
+    fn cutouts_keep_what_is_clear_apart() {
         let img = Image::from_fn(8, 8, |x, _| if x < 4 { [200, 10, 10, 20] } else { [10, 200, 10, 250] });
         let out = img.index(Alpha::Cutout);
-        assert_eq!(out.palette[out.indices[0] as usize], [0; 4]);
+        assert_eq!(out.palette[out.indices[0] as usize], [10, 200, 10, 0], "beside the visible half, where the picture begins anew");
+        assert_eq!(out.palette[out.indices[1] as usize][3], 0);
         assert_eq!(out.palette[out.indices[7] as usize], [10, 200, 10, 255]);
+    }
+
+    /// Law 1.18: see-through texels were black, and the console mixes neighbours, so every leaf and strand of hair had a dark edge.
+    #[test]
+    fn what_has_holes_has_no_dark_edge() {
+        let (green, straw) = ([90, 140, 60], [210, 190, 110]);
+        // Small leaves of two colours with holes between, as far as the sides, for such a picture goes on and on.
+        let leaf = |x: u32, y: u32| ((x / 3 + y / 5) % 2 == 0).then_some(if x < 32 { green } else { straw });
+        for (alpha, full) in [(Alpha::Cutout, 255), (Alpha::Blend, 180)] {
+            let out = Image::from_fn(64, 64, |x, y| leaf(x, y).map_or([0; 4], |c| [c[0], c[1], c[2], full])).index(alpha);
+            let texel = |x: u32, y: u32| out.palette[out.indices[(y % 64 * 64 + x % 64) as usize] as usize].map(f32::from);
+            for (x, y) in (0..64).flat_map(|y| (0..64).map(move |x| (x, y))) {
+                for (u, v) in [(0.5, 0.0), (0.0, 0.5), (0.3, 0.1), (0.1, 0.4), (0.25, 0.25)] {
+                    // What the console shows between four texels.
+                    let four = [(0, 0, (1.0 - u) * (1.0 - v)), (1, 0, u * (1.0 - v)), (0, 1, (1.0 - u) * v), (1, 1, u * v)];
+                    let seen: [f32; 4] = std::array::from_fn(|k| four.iter().map(|(dx, dy, s)| texel(x + dx, y + dy)[k] * s).sum());
+                    if seen[3] < 0.5 * full as f32 { continue }
+                    let of = |c: [u8; 3]| (0..3).map(|k| (seen[k] - f32::from(c[k])).abs()).fold(0.0, f32::max);
+                    // Where both colours meet any mixture of them is right.
+                    let near = (x + 2) % 32 < 4;
+                    assert!(near || of(green).min(of(straw)) < 6.0, "{alpha:?} at {x} {y}: {seen:?}");
+                }
+            }
+        }
     }
 
     #[test]
