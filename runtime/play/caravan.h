@@ -1,4 +1,4 @@
-// Pure rules for the card game Caravan (laws 59.1 to 59.12, docs/caravan.md).
+// Pure rules for the card game Caravan (laws 60.1 to 60.13, docs/caravan.md).
 // Knows no console, draws nothing, reads no file, uses zero heap and zero floats.
 #pragma once
 #include <cstddef>
@@ -167,14 +167,14 @@ uint32_t caravan_rng_seed(uint32_t seed);
 uint32_t caravan_rng_next(uint32_t &rng);
 uint32_t caravan_rng_below(uint32_t &rng, uint32_t limit);
 
-// Cards and decks (law 59.1).
+// Cards and decks (law 60.1).
 bool caravan_card_valid(const CaravanCard &card);
 bool caravan_card_is_number(const CaravanCard &card);
 bool caravan_card_is_face(const CaravanCard &card);
 bool caravan_deck_valid(const CaravanCard *cards, uint32_t count);
 uint32_t caravan_randomize_deck(const CaravanCard *owned, uint32_t owned_count, CaravanCard *out, uint32_t out_cap, uint32_t &rng);
 
-// Betting and currencies (law 59.2).
+// Betting and currencies (law 60.2).
 uint32_t caravan_funds(const CaravanPurse &purse);
 bool caravan_pay_ante(CaravanPurse &purse, uint32_t amount, uint32_t *change_out);
 void caravan_bet_init(CaravanBet &bet, const CaravanPurse &player, const CaravanPurse &opp_carry, const CaravanPurse &opp_merchant, uint32_t max_bet_bp);
@@ -183,7 +183,7 @@ bool caravan_bet_raise(CaravanBet &bet);
 bool caravan_bet_accept(CaravanBet &bet, CaravanPurse &player);
 bool caravan_bet_settle(CaravanBet &bet, CaravanPurse &player, CaravanPurse &opp_carry, CaravanPurse &opp_merchant, CaravanRecord &rec, bool player_won);
 
-// Match rules (laws 59.3 to 59.11).
+// Match rules (laws 60.3 to 60.11, 60.13).
 bool caravan_start(CaravanGame &g, const CaravanCard *player_deck, uint32_t player_count, const CaravanCard *opp_deck, uint32_t opp_count, uint32_t seed);
 uint32_t caravan_track_value(const CaravanTrack &track);
 uint8_t caravan_track_suit(const CaravanTrack &track);

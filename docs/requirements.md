@@ -34,7 +34,7 @@ Each row is one wish for the project, in one sentence. Numbers that are missing 
 | REQ-20 | Expand gradually to the whole base game and later its add-ons. | 2026-12-24 | after 0.1.0 | no | none | `docs/whole-game.md`, `docs/roadmap.md`. Nothing yet: it begins after 0.1.0 |
 | REQ-21 | Target a dual-layer DVD layout by default for the whole game, while keeping 0.1.0 on one layer. | 2026-12-25 | after 0.1.0; 0.1.0 fits on one layer | no | none | `docs/whole-game.md`. Nothing yet: two-layer disc default begins after 0.1.0 |
 | REQ-22 | Keep each saved game within 1 MiB and retain two saves per 8 MiB memory card (2 MiB at most). | 2026-12-25 | current saves are a few KiB; limit test scheduled | no | none | `format/save.md`. Nothing yet: 1 MiB cap law and 50 KB/s write-time budget in `docs/saving.md` are for 0.2.0 |
-| REQ-122 | Implement the rules and opponent of the card game Caravan without console, drawing, or game files. | 2027-01-02 | rules in progress | no | 59.1, 59.2, 59.3, 59.4, 59.5, 59.6, 59.7, 59.8, 59.9, 59.10, 59.11, 59.12 | `docs/caravan.md`, `proofs/tla/Caravan.tla`. Nothing yet: implementation and tests follow in this branch |
+| REQ-122 | Implement the rules and opponent of the card game Caravan without console, drawing, or game files. | 2027-01-02 | rules in progress | no | 60.1, 60.2, 60.3, 60.4, 60.5, 60.6, 60.7, 60.8, 60.9, 60.10, 60.11, 60.12, 60.13 | `docs/caravan.md`, `proofs/tla/Caravan.tla`. Nothing yet: oracle, ESBMC, opponent AI, and limit tests follow in this branch |
 
 ## Smoothness and presentation
 | ID | Requirement | Since | Status | Accepted | Laws | Evidence |

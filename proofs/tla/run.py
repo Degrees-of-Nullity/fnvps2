@@ -217,7 +217,7 @@ RUNS = [
     ("H-4", "wait", {"Latched": "TRUE"}, "NoOverlap", "if a new picture appeared at the next field, not at once"),
     ("H-5", "pieces", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
     ("H-6", "beside", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
-    ("CV-1", "caravan", {}, None, "Caravan phase transitions, bounds, end order, and termination (laws 59.3, 59.9, 59.10)"),
+    ("CV-1", "caravan", {}, None, "Caravan phase transitions, bounds, end order, and termination (laws 60.3, 60.9, 60.10, 60.13)"),
     ("CV-2", "caravan", {"Bug": '"discard_empty_track"'}, "Progress", "discarding an empty track makes no progress"),
     ("CV-3", "caravan", {"Bug": '"empty_before_sold"'}, "SoldWinsBeforeEmpty", "out-of-cards checked before 3-track sale"),
     ("CV-4", "caravan", {"Bug": '"no_track_cap"', "MaxTrack": "1", "INVARIANTS": "NoStuck OpeningGuard TrackBounds", "PROPERTIES": None}, "TrackBounds", "playing past CARAVAN_MAX_TRACK_CARDS"),

@@ -1,4 +1,4 @@
-//! Rust wrappers for the pure Caravan rules (`runtime/play/caravan.h`, laws 59.1 to 59.12).
+//! Rust wrappers for the pure Caravan rules (`runtime/play/caravan.h`, laws 60.1 to 60.13).
 
 pub const MIN_DECK: usize = 30;
 pub const MAX_DECK: usize = 272;

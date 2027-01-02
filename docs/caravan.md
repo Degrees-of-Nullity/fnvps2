@@ -2,7 +2,7 @@
 
 This page describes the pure rules engine and opponent for Caravan (`runtime/play/caravan.h` and `runtime/play/caravan.cpp`). It knows no console, draws nothing, and reads no file. The menu page, card pictures, and reading decks from the player's copy belong to later work; Caravan stays `no` in [features.md](features.md) until it can be played.
 
-The rules follow `third_party/NVForever/docs/spec-notes/caravan.md`, parts 2 to 7. NVForever's Caravan source code was not read for this implementation; all code in `runtime/play/` is written from scratch for this project. Laws `59.1` to `59.12` in [invariants.md](invariants.md) state what must hold, and REQ-122 in [requirements.md](requirements.md) tracks them.
+The rules follow `third_party/NVForever/docs/spec-notes/caravan.md`, parts 2 to 7. NVForever's Caravan source code was not read for this implementation; all code in `runtime/play/` is written from scratch for this project. Laws `60.1` to `60.13` in [invariants.md](invariants.md) state what must hold, and REQ-122 in [requirements.md](requirements.md) tracks them.
 
 ## Memory layout
 
@@ -66,15 +66,15 @@ On the 300 MHz PlayStation 2 EE, one 1/30 s picture has 10,000,000 cycles. A typ
 - **Stack move-list buffer:** risks either truncating legal moves or overflowing the EE stack.
 - **Multi-ply minimax:** adds large branching cost and obscures the spec's skill-scaled noise and attack behavior.
 
-## Open questions resolved
+## Open choices (not settled by the notes)
 
-The NVForever notes left eight edge cases open. Each was posted on issue #6 and resolved with the plainest rule:
+The NVForever notes left eight edge cases open. Each was posted on issue #6 and accepted as a provisional choice so somebody who knows the original better can find all eight in one place:
 
-1. **Asymmetric opening when one side discards** (`59.3`): while either side has an empty track, Discard Track and face cards stay disabled; a side with all 3 tracks filled may play numbered or Ace cards onto its own tracks (drawing 1) or discard and draw. Contract War begins permanently once all 6 tracks are non-empty.
-2. **Queen on a 1-card track and equal adjacent ranks after Jack or Joker** (`59.4`, `59.6`): direction is `NONE` (either direction allowed, repeating the last rank still forbidden). A Queen on a 1-card track sets the suit and leaves direction `NONE`. Multiple Queens flip direction once each and the latest sets the suit.
-3. **Direction and repeat-rank checks with Kings** (`59.4`, `59.7`): use printed base ranks (`1..10`); Kings affect value only.
-4. **Joker on an Ace with Queens present** (`59.8`): compares printed suits (`base.suit == target.base.suit`), removing every other numbered or Ace card of that suit across all 6 tracks while keeping the target Ace.
-5. **Fixed capacity limits** (`59.1`, `59.4`, `59.6`, `59.7`, `59.8`): `CARAVAN_MAX_MODS = 3` attached face cards per base card (Jack always allowed because it removes the slot), `CARAVAN_MAX_TRACK_CARDS = 24` base cards per track (above the 17-card non-busted alternating maximum), and `CARAVAN_MAX_DECK = 272`.
-6. **Final-card win vs out-of-cards** (`59.9`): check 3-track sale first; out-of-cards loss applies only if the game did not end by sale.
-7. **Low-numbered decks and broke player vs positive bid** (`59.1`, `59.2`): decks validate `30..272` valid cards with unique non-zero forms (too few numbered cards loses cleanly by running out of cards); Accept requires `ante > 0` or `bid == 0`.
-8. **Results record** (`59.2`): `winnings` and `biggest_ante` store net `ante` won, matching the §7 observation `18, 0, 1/0, 18` for ante 18 and pot 36.
+1. **Open — Asymmetric opening when one side discards** (`60.3`): the opponent lays the first card (from the notes' picture of the game); while either side has an empty track, Discard Track and face cards stay disabled, and a side with all 3 tracks filled may play numbered or Ace cards onto its own tracks (drawing 1) or discard and draw. Contract War begins permanently once all 6 tracks are non-empty.
+2. **Open — Queen on a 1-card track and equal adjacent ranks after Jack or Joker** (`60.4`, `60.6`): direction is `NONE` (either direction allowed, repeating the last rank still forbidden). A Queen on a 1-card track sets the suit and leaves direction `NONE`. Multiple Queens flip direction once each and the latest sets the suit.
+3. **Open — Direction and repeat-rank checks with Kings** (`60.4`, `60.7`): use printed base ranks (`1..10`); Kings affect value only.
+4. **Open — Joker on an Ace with Queens present** (`60.8`): compares printed suits (`base.suit == target.base.suit`), removing every other numbered or Ace card of that suit across all 6 tracks while keeping the target Ace.
+5. **Open — Fixed capacity limits** (`60.13`, project rules not in the notes): `CARAVAN_MAX_MODS = 3` attached face cards per base card (Queen, King, or Joker refused at 3; Jack stays allowed because it removes the slot), `CARAVAN_MAX_TRACK_CARDS = 24` base cards per track (a busted caravan over `26` can keep growing past `17`, so `24` is a project limit rather than a consequence of the notes), and `CARAVAN_MAX_DECK = 272`. When every caravan and card reaches its limit, the active side including the opponent AI can still discard.
+6. **Open — Final-card win vs out-of-cards** (`60.9`): check 3-track sale first; out-of-cards loss applies only if the game did not end by sale.
+7. **Open — Low-numbered decks and broke player vs positive bid** (`60.1`, `60.2`): decks validate `30..272` valid cards with unique non-zero forms (too few numbered cards loses cleanly by running out of cards); Accept requires `ante > 0` or `bid == 0`.
+8. **Open — Results record** (`60.2`): `winnings` and `biggest_ante` store net `ante` won, matching the §7 observation `18, 0, 1/0, 18` for ante 18 and pot 36.

@@ -1,4 +1,4 @@
-//! Tests for the pure Caravan rules and opponent (`runtime/play/caravan.h`, laws 59.1 to 59.12).
+//! Tests for the pure Caravan rules and opponent (`runtime/play/caravan.h`, laws 60.1 to 60.13).
 
 use playcheck::caravan::*;
 use std::collections::HashSet;
@@ -28,7 +28,7 @@ fn purse_with(caps: u32, other: &[(u32, u32)]) -> Purse {
     p
 }
 
-/// 59.1: Valid card suits/ranks, deck size bounds (30..=272), unique non-zero forms, and deterministic randomize.
+/// 60.1: Valid card suits/ranks, deck size bounds (30..=272), unique non-zero forms, and deterministic randomize.
 #[test]
 fn caravan_deck_validity_and_randomize() {
     assert_eq!(std::mem::size_of::<Card>(), 8);
@@ -104,7 +104,7 @@ fn caravan_deck_validity_and_randomize() {
     assert_ne!(r1, 0);
 }
 
-/// 59.2: Betting bounds, currency payment order (lowest value up, caps change, merchant first), conservation, and record.
+/// 60.2: Betting bounds, currency payment order (lowest value up, caps change, merchant first), conservation, and record.
 #[test]
 fn caravan_bet_currencies_and_payout() {
     // Ringo example from spec §3 and §7: opponent has 216 caps, max_bet = 25% (2500 bp) -> bid 54.
@@ -226,7 +226,7 @@ fn blank_game(phase: u8, turn: u8) -> Game {
     g
 }
 
-/// 59.3: 8-card deal, opponent starts, opening refuses face cards and Discard Track, asymmetric opening, permanent transition to WAR.
+/// 60.3: 8-card deal, opponent starts, opening refuses face cards and Discard Track, asymmetric opening, permanent transition to WAR.
 #[test]
 fn caravan_opening_rules_and_transition() {
     assert_eq!(std::mem::size_of::<Slot>(), 36);
@@ -300,7 +300,7 @@ fn caravan_opening_rules_and_transition() {
     assert_eq!(og.phase, PHASE_WAR);
 }
 
-/// 59.4: Numbered/Ace placement rules (own track only, repeat rank forbidden, direction or suit, 24-card cap).
+/// 60.4: Numbered/Ace placement rules (own track only, repeat rank forbidden, direction or suit, 24-card cap).
 #[test]
 fn caravan_numbered_suit_and_direction() {
     let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
@@ -349,7 +349,7 @@ fn caravan_numbered_suit_and_direction() {
     assert!(!can_move(&full, &Move::play(0, SIDE_PLAYER, 0, 0)));
 }
 
-/// 59.9: Track values, 21..26 selling, tie blocking, bust handling, 3-track sale before out-of-cards, empty loss, and forfeit.
+/// 60.9: Track values, 21..26 selling, tie blocking, bust handling, 3-track sale before out-of-cards, empty loss, and forfeit.
 #[test]
 fn caravan_value_sale_and_end_conditions() {
     let mk = |vals: &[u8]| -> Track {
@@ -412,7 +412,7 @@ fn caravan_value_sale_and_end_conditions() {
     assert!(!forfeit(&mut fg));
 }
 
-/// 59.5: Jack removes target slot and all modifiers on any track, even at 3 modifiers, preserving order and re-deriving suit/dir.
+/// 60.5: Jack removes target slot and all modifiers on any track, even at 3 modifiers, preserving order and re-deriving suit/dir.
 #[test]
 fn caravan_jack_removes_card_and_modifiers() {
     let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
@@ -460,7 +460,7 @@ fn caravan_jack_removes_card_and_modifiers() {
     assert!(!can_move(&g, &Move::play(0, SIDE_OPPONENT, 0, 5)));
 }
 
-/// 59.6: Queen goes only on the last card (under 3 mods), flips UP/DOWN (NONE stays NONE), and updates active suit.
+/// 60.6: Queen goes only on the last card (under 3 mods), flips UP/DOWN (NONE stays NONE), and updates active suit.
 #[test]
 fn caravan_queen_reverses_and_sets_suit() {
     let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
@@ -511,7 +511,7 @@ fn caravan_queen_reverses_and_sets_suit() {
     assert_eq!(track_suit(&g.table.tracks[0][1]), SUIT_SPADES);
 }
 
-/// 59.7: King doubles slot value (10 -> 20 -> 40 -> 80) up to 3 mods without altering base rank for dir/repeat.
+/// 60.7: King doubles slot value (10 -> 20 -> 40 -> 80) up to 3 mods without altering base rank for dir/repeat.
 #[test]
 fn caravan_king_doubles_stacking() {
     let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
@@ -549,7 +549,7 @@ fn caravan_king_doubles_stacking() {
     assert!(!can_move(&g, &Move::play(0, SIDE_OPPONENT, 0, 1)));
 }
 
-/// 59.8: Joker on 2..10 wipes all other matching ranks; Joker on Ace wipes all other cards of the Ace's printed suit (ignoring Queen overrides).
+/// 60.8: Joker on 2..10 wipes all other matching ranks; Joker on Ace wipes all other cards of the Ace's printed suit (ignoring Queen overrides).
 #[test]
 fn caravan_joker_wipes_suit_or_rank() {
     // Joker on 7 wipes every other 7 across all 6 tracks (with modifiers), keeping target 7 with Joker attached.

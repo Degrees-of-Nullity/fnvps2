@@ -1,4 +1,4 @@
-// Pure rules for the card game Caravan (laws 59.1 to 59.12, docs/caravan.md).
+// Pure rules for the card game Caravan (laws 60.1 to 60.13, docs/caravan.md).
 // No console, no drawing, no files, no heap, no floating point.
 #include "caravan.h"
 

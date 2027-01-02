@@ -1,5 +1,5 @@
 ------------------------------ MODULE Caravan ------------------------------
-\* Small model of Caravan's phase transitions, fixed track bounds, end-check order, and termination (laws 59.3, 59.9, 59.10).
+\* Small model of Caravan's phase transitions, fixed track bounds, end-check order, and termination (laws 60.3, 60.9, 60.10, 60.13).
 \* Card ranks, suits, and AI scoring are verified by the 10,000-game Rust oracle and ESBMC bounds proof.
 EXTENDS Integers, FiniteSets
 
