@@ -34,6 +34,19 @@ The kinds are `feat`, `fix`, `docs`, `refactor`, `perf`, `test`, `build`, `ci`, 
 
 Nothing private belongs into a message, a pull request or a file: no mail address but GitHub's `noreply` one, no folder of your PC, no link to a talk with an AI assistant. The hook of step 4 and GitHub look for both. If you work with an AI agent, it finds its rules in [AGENTS.md](AGENTS.md).
 
+## How a change gets into `main`
+
+Nobody pushes to `main`, the author of the project neither. Each change has a branch of its own, named after its kind and what it is about (`fix/voices-of-mods`), and a pull request. It is merged when
+
+- the three checks on GitHub hold: the tests of the PC program, the build of the engine, and the words of the commits;
+- somebody who did not write it has read it. That may be an AI agent, and the pull request says so then;
+- `python tools/check.py full` held on a PC that has the game, if the change can alter what is on a disc;
+- it stands on the newest `main`.
+
+It is merged by rebase, so the history is one line, and each commit in it is one that somebody wrote to be read. Put them in order before you open the pull request: one change for each, in the order in which one understands them, and no "wip", no "correct the last commit" and no merges. What has to be mended afterwards gets a commit of its own. If that would leave a mess, a new branch and a new pull request take the place of the old ones.
+
+The text of a pull request says what is different for a player or a developer, how it was tried, and what was not tried.
+
 ## Rules that are easy to miss
 
 - No code from NVForever goes into `runtime/`, also not translated into C++, because the engine is linked with ps2sdk: see [licences.md](docs/licences.md). Rules and numbers may come from there. `converter/crates/gamedata` may use its code.
