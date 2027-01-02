@@ -139,7 +139,7 @@ Followed by the CSM1 palette (`64` bytes for `bpp = 4`, `1,024` bytes for `bpp =
 | 8, 10 | i16 | `cell_x`, `cell_y` |
 | 12 | u8 | `patch`: `0..=15` (4 x 4 quadrant patch) or `16` (whole cell) |
 | 13 | u8 | `step`: one of `1, 2, 4, 8, 16, 32` |
-| 14 | u8 | `distant`: `0` textured, `1` distant vertex-coloured; its corner colours are means of the ground around each corner, not the colour at that point |
+| 14 | u8 | `distant`: `0` textured, `1` distant vertex-coloured; its corner colours are means of the ground around each corner, not the colour at that point. It names no texture; its uv, once around in 16 squares from the cell's corner on, are those of the grain that the engine has for it (`terrain_grain`) |
 | 15 | u8 | zero |
 | 16 | u32 | `batch_count` |
 | 20 | u32 | `corner_count` |

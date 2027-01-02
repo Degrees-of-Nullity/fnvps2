@@ -21,4 +21,5 @@ bool reader_make(const uint8_t *file, uint32_t key, uint32_t bytes, const uint8_
     u.kind = SHAPES_GROUND, u.key = key, u.ram_bytes = bytes;
     return terrain_make(reinterpret_cast<const ShapesHeader *>(file), u, from, to);
 }
+void reader_grain(uint8_t *pixels, uint32_t *palette) { terrain_grain(pixels, palette); }
 }

@@ -155,7 +155,7 @@ pub fn patch(name: Name, from: &[u8]) -> Result<Vec<u8>, String> {
                 low: [least[0], least[1], least[2]],
                 high: [most[0], most[1], most[2]],
                 places: places.iter().map(|p| std::array::from_fn(|a| (p[a] - (i64::from(least[a]) + i64::from(most[a]) >> 1)) as i16)).collect(),
-                uv: corners.iter().map(|&(i, j)| if factor.is_some() { [i - px, j - py].map(|v| v as i16 * 2048 - 8192) } else { [0; 2] }).collect(),
+                uv: corners.iter().map(|&(i, j)| if factor.is_some() { [i - px, j - py].map(|v| v as i16 * 2048 - 8192) } else { [i, j].map(|v| v as i16 * 256 - 4096) }).collect(),
                 colors: corners.iter().map(|&(i, j)| {
                     let k = 3 * (j / e.every * e.side + i / e.every);
                     let c = |a: usize| factor.map_or(u32::from(e.colors[k + a]), |f| (u32::from(e.colors[k + a]) * f[a] + 128) >> 8).min(255) as u8;

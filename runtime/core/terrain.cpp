@@ -117,6 +117,9 @@ const ShapesCoarseCell *coarse_cell(const ShapesHeader *file, uint32_t key) {
 }
 uint32_t ground_step(uint32_t key) { return key >> 1 & 7; } // its logarithm
 uint32_t ground_patch(uint32_t key) { return key >> 8 & 31; }
+// The grain of distant ground begins again after 16 squares; a square in 4096ths of it. What a step of its brightness is worth, before and after.
+constexpr int32_t GRAIN = 256, GRAIN_LEVEL = 3200, GRAIN_DEEP = 16;
+
 uint32_t ground_many(uint32_t key) { return ((ground_patch(key) == WHOLE_CELL ? 32u : 8u) >> ground_step(key)) + 1; }
 Edges &edges_of(uint8_t *payload, const ShapesUnit &u) { return *reinterpret_cast<Edges *>(payload + ((u.ram_bytes + 15) & ~15u)); }
 float *heights_of(Edges &e, uint32_t edge) { return reinterpret_cast<float *>(&e + 1) + edge * e.many; }
@@ -309,7 +312,8 @@ bool terrain_make(const ShapesHeader *file, const ShapesUnit &u, const uint8_t *
                     *place++ = int16_t(low[0] + int32_t(ci) * int32_t(GROUND_CORNER) - begin[0]);
                     *place++ = int16_t(low[1] + int32_t(cj) * int32_t(GROUND_CORNER) - begin[1]);
                     *place++ = int16_t(e.z(ci, cj) - begin[2]);
-                    *uv++ = int16_t(e.squares ? int32_t(ci - x0) * 2048 - 8192 : 0), *uv++ = int16_t(e.squares ? int32_t(cj - y0) * 2048 - 8192 : 0);
+                    *uv++ = int16_t(e.squares ? int32_t(ci - x0) * 2048 - 8192 : int32_t(ci) * GRAIN - 16 * GRAIN);
+                    *uv++ = int16_t(e.squares ? int32_t(cj - y0) * 2048 - 8192 : int32_t(cj) * GRAIN - 16 * GRAIN);
                     const uint8_t *const hue = e.hue(ci, cj);
                     for (int a = 0; a < 3; ++a) {
                         const uint32_t v = e.squares ? (hue[a] * uint32_t(e.textures[kind].factor[a]) + 128) >> 8 : hue[a];
@@ -322,6 +326,34 @@ bool terrain_make(const ShapesHeader *file, const ShapesUnit &u, const uint8_t *
         }
     }
     return at == u.ram_bytes;
+}
+
+void terrain_grain(uint8_t *pixels, uint32_t *palette) {
+    static int32_t dots[GRAIN_SIDE * GRAIN_SIDE];
+    int64_t sum = 0;
+    for (uint32_t y = 0; y < GRAIN_SIDE; ++y)
+        for (uint32_t x = 0; x < GRAIN_SIDE; ++x) {
+            int32_t v = 0;
+            // Points by chance 16, 8, 4 and 2 dots apart, and what lies between them.
+            for (uint32_t k = 4, much = 5; k; --k, much = k == 1 ? 3 : 4) {
+                const uint32_t wide = 1u << k, mask = (GRAIN_SIDE >> k) - 1, i = x >> k, j = y >> k;
+                const int32_t u = int32_t(x & (wide - 1)), w = int32_t(y & (wide - 1)), full = int32_t(wide);
+                const auto at = [&](uint32_t a, uint32_t b) {
+                    uint32_t h = (a & mask) * 0x9e3779b1u ^ (b & mask) * 0x85ebca77u ^ k * 0xc2b2ae3du;
+                    h = (h ^ h >> 15) * 0x2c1b3c6du, h = (h ^ h >> 12) * 0x297a2d39u;
+                    return int32_t((h ^ h >> 15) & 255);
+                };
+                v += int32_t(much) * 16 * ((at(i, j) * (full - u) + at(i + 1, j) * u) * (full - w) + (at(i, j + 1) * (full - u) + at(i + 1, j + 1) * u) * w) / (full * full);
+            }
+            dots[y * GRAIN_SIDE + x] = v, sum += v;
+        }
+    const int32_t mean = int32_t(sum / int64_t(GRAIN_SIDE * GRAIN_SIDE));
+    for (uint32_t i = 0; i < GRAIN_SIDE * GRAIN_SIDE; ++i) {
+        const int32_t v = (dots[i] - mean + 8 * GRAIN_LEVEL) / GRAIN_LEVEL;
+        const uint32_t level = uint32_t(v < 0 ? 0 : v > 15 ? 15 : v);
+        pixels[i / 2] = uint8_t(i & 1 ? pixels[i / 2] | level << 4 : level);
+    }
+    for (uint32_t i = 0; i < 16; ++i) palette[i] = 0x80000000u | uint32_t(128 + (2 * int32_t(i) - 15) * GRAIN_DEEP / 2) * 0x10101u;
 }
 
 void terrain_begin(LandTable &t, const ShapesHeader *file) {

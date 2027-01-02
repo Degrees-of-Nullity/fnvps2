@@ -127,5 +127,9 @@ void terrain_edges(LandTable &t, const ShapesHeader *file, const Pool &pool, con
 void terrain_fade(LandTable &t);
 // The blocks of graphics memory that a picture takes with its palette.
 uint32_t terrain_blocks(const uint8_t *picture);
+
+// The grain of the ground far away, which has no picture of its own: brightness alone, 1 on the average, and no edge where it begins again.
+constexpr uint32_t GRAIN_SIDE = 64, GRAIN_BYTES = GRAIN_SIDE * GRAIN_SIDE / 2; // 4 bits a dot
+void terrain_grain(uint8_t pixels[GRAIN_BYTES], uint32_t palette[16]);
 // Says of all that is drawn from that a picture is made of it.
 void terrain_drawn(const LandTable &t, const LandPlace &p, Pool &pool);

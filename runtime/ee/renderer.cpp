@@ -468,9 +468,9 @@ u32 renderer_land_room() { return land_blocks; }
 u32 renderer_land(const LandTable &t, const Pool &store) {
     constexpr u32 AT_ONCE = 32; // pictures with their palettes
     alignas(64) static qword_t chain[AT_ONCE * 2 * TRANSFER_QWORDS + 8];
-    alignas(64) static u32 white[8 + 16]; // 8 x 8 of 4 bits, all of colour 0; and its palette
-    for (u32 i = 0; i < 8; ++i) white[i] = 0;
-    for (u32 i = 8; i < 24; ++i) white[i] = 0x80808080u;
+    alignas(64) static u8 grain[GRAIN_BYTES];
+    alignas(64) static uint32_t grain_palette[16];
+    if (!grain_palette[0]) terrain_grain(grain, grain_palette);
     FlushCache(0);
     const u32 begin = u32(land_address) / 64;
     u32 at = begin, n = 0;
@@ -491,7 +491,7 @@ u32 renderer_land(const LandTable &t, const Pool &store) {
         if (++n == AT_ONCE) go();
         return tex;
     };
-    land_tex0[LAND_TEXTURES] = put(white + 8, white, 8, 8, true);
+    land_tex0[LAND_TEXTURES] = put(grain_palette, grain, GRAIN_SIDE, GRAIN_SIDE, true);
     for (u32 i = 0; i < t.texture_count; ++i) {
         const u8 *const p = pool_find(store, t.textures[i]);
         const bool card = p && p[0] == 'C';
