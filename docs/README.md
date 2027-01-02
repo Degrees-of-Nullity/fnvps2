@@ -29,7 +29,7 @@ The files on the disc are described in [`format`](../format). The parts of the c
 - [opening.md](opening.md), [town.md](town.md) and [belongings.md](belongings.md): the story, the town, taking and trading
 - [fighters.md](fighters.md) and [hands.md](hands.md): how people fight, and the hands in first person
 - [spec-notes/ragdoll.md](spec-notes/ragdoll.md): how far the joints of a falling body may bend
-- [sound.md](sound.md), [saving.md](saving.md) and [interface.md](interface.md)
+- [sound.md](sound.md), [saving.md](saving.md), [interface.md](interface.md) and [sides-and-breaking.md](sides-and-breaking.md)
 
 ## How it is checked
 
