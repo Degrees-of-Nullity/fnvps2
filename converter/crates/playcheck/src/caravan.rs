@@ -243,6 +243,9 @@ extern "C" {
     fn caravan_ffi_apply(g: *mut Game, m: *const Move) -> i32;
     fn caravan_ffi_forfeit(g: *mut Game) -> i32;
     fn caravan_ffi_digest(g: *const Game) -> u64;
+    fn caravan_ffi_ai_skill(total_cards: u32, face_cards: u32) -> u32;
+    fn caravan_ffi_ai_choose(g: *const Game, rng: *mut u32, out: *mut Move) -> i32;
+    fn caravan_ffi_ai_think_ms(rng: *mut u32) -> u32;
 }
 
 #[must_use]
@@ -334,4 +337,16 @@ pub fn forfeit(g: &mut Game) -> bool {
 #[must_use]
 pub fn digest(g: &Game) -> u64 {
     unsafe { caravan_ffi_digest(g) }
+}
+#[must_use]
+pub fn ai_skill(total_cards: u32, face_cards: u32) -> u32 {
+    unsafe { caravan_ffi_ai_skill(total_cards, face_cards) }
+}
+#[must_use]
+pub fn ai_choose(g: &Game, rng: &mut u32) -> Option<Move> {
+    let mut out = Move::default();
+    (unsafe { caravan_ffi_ai_choose(g, rng, &mut out) != 0 }).then_some(out)
+}
+pub fn ai_think_ms(rng: &mut u32) -> u32 {
+    unsafe { caravan_ffi_ai_think_ms(rng) }
 }

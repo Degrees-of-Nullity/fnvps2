@@ -528,4 +528,184 @@ uint64_t caravan_digest(const CaravanGame &g) {
     return h;
 }
 
+static int32_t score_board_state(const CaravanGame &g, uint8_t me, uint8_t mod_side, uint8_t mod_track, const CaravanTrack *mod_ptr, uint32_t hand_after, bool is_attack, uint32_t skill, bool is_discard_card, uint32_t &rng) {
+    const uint8_t opp = uint8_t(1u - me);
+    uint32_t my_sold = 0u;
+    uint32_t opp_sold = 0u;
+    int32_t score = 0;
+
+    for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t) {
+        const CaravanTrack &pt = (mod_ptr && mod_side == CARAVAN_SIDE_PLAYER && mod_track == t) ? *mod_ptr : g.table.tracks[CARAVAN_SIDE_PLAYER][t];
+        const CaravanTrack &ot = (mod_ptr && mod_side == CARAVAN_SIDE_OPPONENT && mod_track == t) ? *mod_ptr : g.table.tracks[CARAVAN_SIDE_OPPONENT][t];
+        const uint32_t vp = caravan_track_value(pt);
+        const uint32_t vo = caravan_track_value(ot);
+        const uint32_t mv = me == CARAVAN_SIDE_PLAYER ? vp : vo;
+        const uint32_t ov = me == CARAVAN_SIDE_PLAYER ? vo : vp;
+        const uint8_t my_cnt = me == CARAVAN_SIDE_PLAYER ? pt.count : ot.count;
+        const uint8_t w = caravan_track_winner(pt, ot);
+        if (w == me) {
+            ++my_sold;
+            score += 400 + int32_t(mv - 21u) * 15;
+        } else if (w == opp) {
+            ++opp_sold;
+            score -= 400 + int32_t(ov - 21u) * 15;
+        } else {
+            if (mv >= 21u && mv <= 26u) score += 180;
+            else if (mv > 26u) score -= 350 + int32_t(mv - 26u) * 10;
+            else if (mv > 0u) score += int32_t(mv) * 12;
+
+            if (ov > 26u) score += 180;
+            else if (ov >= 21u && ov <= 26u) score -= 180;
+            else if (ov > 0u) score -= int32_t(ov) * 8;
+        }
+        if (g.phase == CARAVAN_PHASE_OPENING && my_cnt > 0u) score += 120;
+    }
+
+    if (my_sold + opp_sold == CARAVAN_TRACKS) return my_sold > opp_sold ? 100000 : -100000;
+    if (hand_after == 0u && g.side[me].deck_count == 0u) return -100000;
+
+    if (my_sold == 2u) score += 220;
+    if (opp_sold == 2u) score -= 260;
+    if (is_discard_card) score -= 140;
+    if (is_attack) score -= int32_t(((1000u - skill) * 500u) / 1000u);
+    const uint32_t noise = ((1000u - skill) * 350u) / 1000u;
+    if (noise > 0u) score += int32_t(caravan_rng_below(rng, noise * 2u + 1u)) - int32_t(noise);
+    return score;
+}
+
+static int32_t score_table_after_joker(const CaravanGame &g, const CaravanTable &table, uint8_t me, uint32_t hand_after, bool is_attack, uint32_t skill, uint32_t &rng) {
+    const uint8_t opp = uint8_t(1u - me);
+    uint32_t my_sold = 0u;
+    uint32_t opp_sold = 0u;
+    int32_t score = 0;
+
+    for (uint32_t t = 0; t < CARAVAN_TRACKS; ++t) {
+        const CaravanTrack &pt = table.tracks[CARAVAN_SIDE_PLAYER][t];
+        const CaravanTrack &ot = table.tracks[CARAVAN_SIDE_OPPONENT][t];
+        const uint32_t vp = caravan_track_value(pt);
+        const uint32_t vo = caravan_track_value(ot);
+        const uint32_t mv = me == CARAVAN_SIDE_PLAYER ? vp : vo;
+        const uint32_t ov = me == CARAVAN_SIDE_PLAYER ? vo : vp;
+        const uint8_t w = caravan_track_winner(pt, ot);
+        if (w == me) {
+            ++my_sold;
+            score += 400 + int32_t(mv - 21u) * 15;
+        } else if (w == opp) {
+            ++opp_sold;
+            score -= 400 + int32_t(ov - 21u) * 15;
+        } else {
+            if (mv >= 21u && mv <= 26u) score += 180;
+            else if (mv > 26u) score -= 350 + int32_t(mv - 26u) * 10;
+            else if (mv > 0u) score += int32_t(mv) * 12;
+
+            if (ov > 26u) score += 180;
+            else if (ov >= 21u && ov <= 26u) score -= 180;
+            else if (ov > 0u) score -= int32_t(ov) * 8;
+        }
+    }
+
+    if (my_sold + opp_sold == CARAVAN_TRACKS) return my_sold > opp_sold ? 100000 : -100000;
+    if (hand_after == 0u && g.side[me].deck_count == 0u) return -100000;
+
+    if (my_sold == 2u) score += 220;
+    if (opp_sold == 2u) score -= 260;
+    if (is_attack) score -= int32_t(((1000u - skill) * 500u) / 1000u);
+    const uint32_t noise = ((1000u - skill) * 350u) / 1000u;
+    if (noise > 0u) score += int32_t(caravan_rng_below(rng, noise * 2u + 1u)) - int32_t(noise);
+    return score;
+}
+
+uint32_t caravan_ai_skill(uint32_t total_cards, uint32_t face_cards) {
+    if (total_cards == 0u) return 0u;
+    const uint64_t t = total_cards;
+    const uint64_t f = face_cards;
+    if (f * 100u <= t * 10u) return 0u;
+    if (f * 100u >= t * 35u) return 1000u;
+    return uint32_t((f * 4000u - t * 400u) / t);
+}
+
+bool caravan_ai_choose(const CaravanGame &g, uint32_t &rng, CaravanMove &out) {
+    if (g.phase == CARAVAN_PHASE_OVER || g.turn > 1u) return false;
+    const uint8_t me = g.turn;
+    const uint8_t opp = uint8_t(1u - me);
+    const CaravanSide &s = g.side[me];
+    if (s.hand_count == 0u || s.hand_count > CARAVAN_HAND_SIZE) return false;
+
+    const uint32_t skill = caravan_ai_skill(s.deck_total, s.deck_faces);
+    const uint32_t hand_with_draw = s.deck_count > 0u ? s.hand_count : uint32_t(s.hand_count - 1u);
+    bool have_best = false;
+    int32_t best_score = 0;
+    CaravanMove best_move = {};
+
+    auto consider = [&](const CaravanMove &mv, int32_t score) {
+        if (!have_best || score > best_score) {
+            have_best = true;
+            best_score = score;
+            best_move = mv;
+        }
+    };
+
+    // Canonical order: PLAY_CARD across hand and targets, then DISCARD_TRACK, then DISCARD_CARD.
+    for (uint8_t hi = 0; hi < s.hand_count; ++hi) {
+        const CaravanCard &card = s.hand[hi];
+        if (caravan_card_is_number(card)) {
+            const uint32_t ha = s.opening_done ? hand_with_draw : uint32_t(s.hand_count - 1u);
+            for (uint8_t tt = 0; tt < CARAVAN_TRACKS; ++tt) {
+                const CaravanMove mv = {CARAVAN_MOVE_PLAY_CARD, hi, me, tt, 0u, {0, 0, 0}};
+                if (!caravan_can_move(g, mv)) continue;
+                CaravanTrack scratch = g.table.tracks[me][tt];
+                CaravanSlot &slot = scratch.slots[scratch.count++];
+                slot = {};
+                slot.base = card;
+                consider(mv, score_board_state(g, me, me, tt, &scratch, ha, false, skill, false, rng));
+            }
+        } else if (caravan_card_is_face(card)) {
+            for (uint8_t ts = 0; ts < 2u; ++ts) {
+                for (uint8_t tt = 0; tt < CARAVAN_TRACKS; ++tt) {
+                    const uint8_t tc = u32_min(g.table.tracks[ts][tt].count, CARAVAN_MAX_TRACK_CARDS);
+                    for (uint8_t sl = 0; sl < tc; ++sl) {
+                        const CaravanMove mv = {CARAVAN_MOVE_PLAY_CARD, hi, ts, tt, sl, {0, 0, 0}};
+                        if (!caravan_can_move(g, mv)) continue;
+                        const bool is_attack = ts == opp;
+                        if (card.rank == CARAVAN_RANK_JOKER) {
+                            CaravanTable table_copy = g.table;
+                            CaravanSlot &slot = table_copy.tracks[ts][tt].slots[sl];
+                            slot.mods[slot.mod_count++] = card;
+                            const CaravanCard target_base = slot.base;
+                            apply_joker(table_copy, ts, tt, sl, target_base);
+                            consider(mv, score_table_after_joker(g, table_copy, me, hand_with_draw, is_attack, skill, rng));
+                        } else {
+                            CaravanTrack scratch = g.table.tracks[ts][tt];
+                            if (card.rank == CARAVAN_RANK_JACK) remove_slot(scratch, sl);
+                            else scratch.slots[sl].mods[scratch.slots[sl].mod_count++] = card;
+                            consider(mv, score_board_state(g, me, ts, tt, &scratch, hand_with_draw, is_attack, skill, false, rng));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for (uint8_t tt = 0; tt < CARAVAN_TRACKS; ++tt) {
+        const CaravanMove mv = {CARAVAN_MOVE_DISCARD_TRACK, 0u, me, tt, 0u, {0, 0, 0}};
+        if (!caravan_can_move(g, mv)) continue;
+        const CaravanTrack empty_track = {};
+        consider(mv, score_board_state(g, me, me, tt, &empty_track, s.hand_count, false, skill, false, rng));
+    }
+
+    for (uint8_t hi = 0; hi < s.hand_count; ++hi) {
+        const CaravanMove mv = {CARAVAN_MOVE_DISCARD_CARD, hi, 0u, 0u, 0u, {0, 0, 0}};
+        if (!caravan_can_move(g, mv)) continue;
+        consider(mv, score_board_state(g, me, CARAVAN_SIDE_NONE, 0u, nullptr, hand_with_draw, false, skill, true, rng));
+    }
+
+    if (!have_best) return false;
+    out = best_move;
+    return true;
+}
+
+uint32_t caravan_ai_think_ms(uint32_t &rng) {
+    return 800u + caravan_rng_below(rng, 601u);
+}
+
 } // namespace play

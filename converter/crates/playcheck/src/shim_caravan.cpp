@@ -41,4 +41,10 @@ int caravan_ffi_apply(play::CaravanGame *g, const play::CaravanMove *m) { return
 int caravan_ffi_forfeit(play::CaravanGame *g) { return play::caravan_forfeit(*g) ? 1 : 0; }
 uint64_t caravan_ffi_digest(const play::CaravanGame *g) { return play::caravan_digest(*g); }
 
+uint32_t caravan_ffi_ai_skill(uint32_t total_cards, uint32_t face_cards) { return play::caravan_ai_skill(total_cards, face_cards); }
+int caravan_ffi_ai_choose(const play::CaravanGame *g, uint32_t *rng, play::CaravanMove *out) {
+    return play::caravan_ai_choose(*g, *rng, *out) ? 1 : 0;
+}
+uint32_t caravan_ffi_ai_think_ms(uint32_t *rng) { return play::caravan_ai_think_ms(*rng); }
+
 } // extern "C"

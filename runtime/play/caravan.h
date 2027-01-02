@@ -194,4 +194,9 @@ bool caravan_apply(CaravanGame &g, const CaravanMove &m);
 bool caravan_forfeit(CaravanGame &g);
 uint64_t caravan_digest(const CaravanGame &g);
 
+// Opponent skill and move selection (laws 60.12, 60.13).
+uint32_t caravan_ai_skill(uint32_t total_cards, uint32_t face_cards);
+bool caravan_ai_choose(const CaravanGame &g, uint32_t &rng, CaravanMove &out);
+uint32_t caravan_ai_think_ms(uint32_t &rng);
+
 } // namespace play

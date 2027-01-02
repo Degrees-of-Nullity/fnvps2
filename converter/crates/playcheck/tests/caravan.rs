@@ -1088,3 +1088,282 @@ fn caravan_same_seed_same_game() {
     assert_eq!(d1, 0x7179_0de8_dba3_73d4);
     assert_eq!(d3, 0x9164_dadd_66ee_13b1);
 }
+
+/// 60.12: Opponent skill curve, think time in 800..=1400 ms, legality, determinism, immediate win, busted discard, attack rate, and head-to-head strength.
+#[test]
+fn caravan_opponent_skill_legality_and_behavior() {
+    // Skill curve: <= 10% -> 0, >= 35% -> 1000, linear in between (integer floor).
+    assert_eq!(ai_skill(0, 0), 0);
+    assert_eq!(ai_skill(30, 0), 0);
+    assert_eq!(ai_skill(30, 3), 0);
+    assert_eq!(ai_skill(30, 5), 266); // Ringo: 5/30
+    assert_eq!(ai_skill(54, 14), 637); // Full 54-card deck: 14/54
+    assert_eq!(ai_skill(52, 28), 1000); // Nash: 28/52
+    assert_eq!(ai_skill(20, 7), 1000); // 35% exact
+    assert_eq!(ai_skill(u32::MAX, u32::MAX), 1000);
+    assert_eq!(ai_skill(u32::MAX, u32::MAX / 2), 1000);
+    assert_eq!(ai_skill(u32::MAX, u32::MAX / 10), 0);
+
+    // Think time bounds and determinism.
+    let mut t_rng1 = rng_seed(0x4242_1234);
+    let mut t_rng2 = rng_seed(0x4242_1234);
+    let mut saw_low = false;
+    let mut saw_high = false;
+    for _ in 0..200 {
+        let ms1 = ai_think_ms(&mut t_rng1);
+        let ms2 = ai_think_ms(&mut t_rng2);
+        assert_eq!(ms1, ms2);
+        assert!((800..=1400).contains(&ms1), "think time out of bounds: {ms1}");
+        if ms1 < 1000 {
+            saw_low = true;
+        }
+        if ms1 > 1200 {
+            saw_high = true;
+        }
+    }
+    assert!(saw_low && saw_high);
+
+    // 500 AI-vs-AI games across skills 0, 266, 637, 1000: legality, termination, determinism, and PHASE_OVER -> None.
+    let mut trng = TestRng(0x517C_C1B7_2722_0A95);
+    let skills = [(100u16, 0u16), (30, 5), (54, 14), (52, 28)];
+    for game_idx in 0..500u32 {
+        let d0 = random_deck(&mut trng, 34, 30, 1);
+        let d1 = random_deck(&mut trng, 34, 30, 1000);
+        let seed = (trng.next() as u32) | 1;
+        let mut g = start(&d0, &d1, seed).unwrap();
+        let (t0, f0) = skills[(game_idx as usize) % skills.len()];
+        let (t1, f1) = skills[((game_idx as usize) / skills.len()) % skills.len()];
+        g.side[0].deck_total = t0;
+        g.side[0].deck_faces = f0;
+        g.side[1].deck_total = t1;
+        g.side[1].deck_faces = f1;
+        let mut ai_rng = rng_seed(seed ^ 0xABCD_0123);
+        while g.phase != PHASE_OVER {
+            let mut probe_rng = ai_rng;
+            let mv1 = ai_choose(&g, &mut ai_rng).expect("non-terminal state must yield move");
+            let mv2 = ai_choose(&g, &mut probe_rng).expect("deterministic move");
+            assert_eq!(mv1, mv2);
+            assert_eq!(ai_rng, probe_rng);
+            assert!(can_move(&g, &mv1), "AI chose illegal move {mv1:?}");
+            assert!(apply(&mut g, &mv1));
+            assert!(g.moves <= 2 * g.initial_cards);
+        }
+        let mut done_rng = ai_rng;
+        assert!(ai_choose(&g, &mut done_rng).is_none());
+    }
+
+    // Immediate winning move is always taken at both skill 0 and skill 1000.
+    let mut win_g = blank_game(PHASE_WAR, SIDE_OPPONENT);
+    set_track(&mut win_g, 0, 0, &[Card::new(1, SUIT_HEARTS, 10), Card::new(2, SUIT_HEARTS, 10), Card::new(3, SUIT_HEARTS, 5)]); // 25
+    set_track(&mut win_g, 1, 0, &[Card::new(4, SUIT_CLUBS, 10), Card::new(5, SUIT_CLUBS, 9)]); // 19
+    set_track(&mut win_g, 0, 1, &[Card::new(6, SUIT_SPADES, 10), Card::new(7, SUIT_SPADES, 9)]); // 19
+    set_track(&mut win_g, 1, 1, &[Card::new(8, SUIT_DIAMONDS, 10), Card::new(9, SUIT_DIAMONDS, 10), Card::new(10, SUIT_DIAMONDS, 4)]); // 24
+    set_track(&mut win_g, 0, 2, &[Card::new(11, SUIT_HEARTS, 10), Card::new(12, SUIT_HEARTS, 9)]); // 19
+    set_track(&mut win_g, 1, 2, &[Card::new(13, SUIT_SPADES, 10), Card::new(14, SUIT_SPADES, 8)]); // 18
+    set_hand(&mut win_g, 1, &[Card::new(20, SUIT_SPADES, 5), Card::new(21, SUIT_CLUBS, 2), Card::new(22, SUIT_HEARTS, 3)]);
+    win_g.side[1].deck_count = 1;
+    win_g.side[1].deck[0] = Card::new(30, SUIT_DIAMONDS, 2);
+    for (tot, faces) in [(100u16, 0u16), (100u16, 50u16)] {
+        win_g.side[1].deck_total = tot;
+        win_g.side[1].deck_faces = faces;
+        for s in 1..=25u32 {
+            let mut r = rng_seed(s * 97);
+            let mv = ai_choose(&win_g, &mut r).unwrap();
+            assert_eq!(mv, Move::play(0, SIDE_OPPONENT, 2, 0), "skill ({faces}/{tot}) seed {s}");
+        }
+    }
+
+    // Busted track (> 26) is discarded at skill 1000 instead of keeping it busted.
+    let mut bust_g = blank_game(PHASE_WAR, SIDE_OPPONENT);
+    set_track(&mut bust_g, 0, 0, &[Card::new(1, SUIT_HEARTS, 10), Card::new(2, SUIT_HEARTS, 9)]);
+    set_track(&mut bust_g, 1, 0, &[Card::new(3, SUIT_SPADES, 10), Card::new(4, SUIT_SPADES, 9), Card::new(5, SUIT_SPADES, 10)]); // 29 busted
+    set_track(&mut bust_g, 0, 1, &[Card::new(6, SUIT_CLUBS, 5)]);
+    set_track(&mut bust_g, 1, 1, &[Card::new(7, SUIT_CLUBS, 5)]);
+    set_track(&mut bust_g, 0, 2, &[Card::new(8, SUIT_DIAMONDS, 5)]);
+    set_track(&mut bust_g, 1, 2, &[Card::new(9, SUIT_DIAMONDS, 5)]);
+    set_hand(&mut bust_g, 1, &[Card::new(20, SUIT_HEARTS, 2)]);
+    bust_g.side[1].deck_total = 100;
+    bust_g.side[1].deck_faces = 50;
+    bust_g.side[1].deck_count = 1;
+    bust_g.side[1].deck[0] = Card::new(30, SUIT_HEARTS, 3);
+    let mut br = rng_seed(77);
+    assert_eq!(ai_choose(&bust_g, &mut br).unwrap(), Move::discard_track(SIDE_OPPONENT, 0));
+
+    // Attack rate: skill 1000 attacks opponent's sold track strictly more often than skill 0.
+    let mut atk_g = blank_game(PHASE_WAR, SIDE_OPPONENT);
+    set_track(&mut atk_g, 0, 0, &[Card::new(1, SUIT_HEARTS, 10), Card::new(2, SUIT_HEARTS, 8), Card::new(3, SUIT_HEARTS, 6)]); // 24 sold
+    set_track(&mut atk_g, 1, 0, &[Card::new(4, SUIT_SPADES, 10), Card::new(5, SUIT_SPADES, 5)]); // 15
+    set_track(&mut atk_g, 0, 1, &[Card::new(6, SUIT_CLUBS, 6)]);
+    set_track(&mut atk_g, 1, 1, &[Card::new(7, SUIT_CLUBS, 6)]);
+    set_track(&mut atk_g, 0, 2, &[Card::new(8, SUIT_DIAMONDS, 6)]);
+    set_track(&mut atk_g, 1, 2, &[Card::new(9, SUIT_DIAMONDS, 6)]);
+    set_hand(&mut atk_g, 1, &[Card::new(20, SUIT_SPADES, RANK_JACK), Card::new(21, SUIT_SPADES, 2)]);
+    atk_g.side[1].deck_count = 2;
+    atk_g.side[1].deck[0] = Card::new(30, SUIT_HEARTS, 2);
+    atk_g.side[1].deck[1] = Card::new(31, SUIT_CLUBS, 3);
+    let count_attacks = |faces: u16| -> u32 {
+        let mut g = atk_g;
+        g.side[1].deck_total = 100;
+        g.side[1].deck_faces = faces;
+        (1..=200u32)
+            .filter(|&s| {
+                let mut r = rng_seed(s * 131 + 17);
+                let mv = ai_choose(&g, &mut r).unwrap();
+                mv.kind == MOVE_PLAY_CARD && mv.target_side == SIDE_PLAYER
+            })
+            .count() as u32
+    };
+    let atk_low = count_attacks(0);
+    let atk_high = count_attacks(50);
+    assert!(atk_high > atk_low, "expected skill 1000 attacks ({atk_high}) > skill 0 attacks ({atk_low})");
+
+    // Head-to-head: 200 games with identical deck shapes, swapping sides, varying only deck_faces (skill 1000 vs 0).
+    let mut high_wins = 0u32;
+    let mut h_rng = TestRng(0xDEAD_BEEF_1234_9999);
+    for game_idx in 0..200u32 {
+        let d0 = random_deck(&mut h_rng, 40, 35, 1);
+        let d1 = random_deck(&mut h_rng, 40, 35, 1000);
+        let seed = (h_rng.next() as u32) | 1;
+        let mut g = start(&d0, &d1, seed).unwrap();
+        let high_side = (game_idx % 2) as usize;
+        g.side[high_side].deck_total = 100;
+        g.side[high_side].deck_faces = 50;
+        g.side[1 - high_side].deck_total = 100;
+        g.side[1 - high_side].deck_faces = 0;
+        let mut ai_rng = rng_seed(seed ^ 0x9988_7766);
+        while g.phase != PHASE_OVER {
+            let mv = ai_choose(&g, &mut ai_rng).unwrap();
+            assert!(apply(&mut g, &mv));
+        }
+        if g.winner as usize == high_side {
+            high_wins += 1;
+        }
+    }
+    assert!(high_wins > 120, "skill 1000 should beat skill 0 > 60% of 200 games, won {high_wins}");
+}
+
+/// 60.13: Project capacity limits (272-card deck, 24 base cards, 3 attached face cards) refuse excess while keeping Jack and AI discard legal.
+#[test]
+fn caravan_fixed_limits_25th_card_4th_mod_and_ai_still_moves() {
+    // 1. Deck cap: 272 accepted, 273 refused.
+    let d272 = standard_deck(MAX_DECK, 1);
+    let d273 = standard_deck(MAX_DECK + 1, 1);
+    assert!(deck_valid(&d272));
+    assert!(!deck_valid(&d273));
+
+    // 2. 25th card limit via 24 real apply() plays on track 0 (grows busted past 26 and past 17 cards).
+    let mut g = blank_game(PHASE_WAR, SIDE_PLAYER);
+    set_track(&mut g, 1, 0, &[Card::new(900, SUIT_CLUBS, 10)]);
+    set_track(&mut g, 1, 1, &[Card::new(901, SUIT_CLUBS, 10)]);
+    set_track(&mut g, 1, 2, &[Card::new(902, SUIT_CLUBS, 10)]);
+    set_track(&mut g, 0, 1, &[Card::new(903, SUIT_CLUBS, 5)]);
+    set_track(&mut g, 0, 2, &[Card::new(904, SUIT_CLUBS, 5)]);
+    g.side[0].deck_count = 30;
+    g.side[1].deck_count = 30;
+    for i in 0..30 {
+        g.side[0].deck[i] = Card::new(500 + i as u32, SUIT_HEARTS, (i % 9 + 2) as u8);
+        g.side[1].deck[i] = Card::new(600 + i as u32, SUIT_CLUBS, (i % 9 + 2) as u8);
+    }
+    set_hand(&mut g, 1, &[Card::new(700, SUIT_SPADES, 2)]);
+    for i in 0..MAX_TRACK_CARDS {
+        let rank = if i % 2 == 0 { 10u8 } else { 9u8 };
+        g.turn = SIDE_PLAYER;
+        g.side[0].hand[0] = Card::new(100 + i as u32, SUIT_HEARTS, rank);
+        g.side[0].hand_count = 1;
+        assert!(apply(&mut g, &Move::play(0, SIDE_PLAYER, 0, 0)), "play #{} failed", i + 1);
+        assert_eq!(g.phase, PHASE_WAR);
+    }
+    assert_eq!(g.table.tracks[0][0].count as usize, MAX_TRACK_CARDS);
+    assert!(track_value(&g.table.tracks[0][0]) > 26);
+    g.turn = SIDE_PLAYER;
+    g.side[0].hand[0] = Card::new(199, SUIT_HEARTS, 8);
+    g.side[0].hand_count = 1;
+    let before25 = digest(&g);
+    assert!(!can_move(&g, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    assert!(!apply(&mut g, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    assert_eq!(digest(&g), before25);
+
+    // 3. 4th face-card modifier limit via 3 real apply() plays; 4th Q/K/Joker refused while Jack stays allowed.
+    let mut mg = blank_game(PHASE_WAR, SIDE_PLAYER);
+    set_track(&mut mg, 0, 0, &[Card::new(1, SUIT_HEARTS, 5)]);
+    mg.side[0].deck_count = 4;
+    mg.side[1].deck_count = 4;
+    for i in 0..4 {
+        mg.side[0].deck[i] = Card::new(800 + i as u32, SUIT_HEARTS, 2 + i as u8);
+        mg.side[1].deck[i] = Card::new(810 + i as u32, SUIT_CLUBS, 2 + i as u8);
+    }
+    let mods = [
+        Card::new(10, SUIT_CLUBS, RANK_QUEEN),
+        Card::new(11, SUIT_SPADES, RANK_KING),
+        Card::new(12, SUIT_JOKER, RANK_JOKER),
+    ];
+    for mc in mods {
+        mg.turn = SIDE_PLAYER;
+        mg.side[0].hand[0] = mc;
+        mg.side[0].hand_count = 1;
+        assert!(apply(&mut mg, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    }
+    assert_eq!(mg.table.tracks[0][0].slots[0].mod_count as usize, MAX_MODS);
+    mg.turn = SIDE_PLAYER;
+    for refused in [
+        Card::new(20, SUIT_DIAMONDS, RANK_QUEEN),
+        Card::new(21, SUIT_HEARTS, RANK_KING),
+        Card::new(22, SUIT_JOKER, RANK_JOKER),
+    ] {
+        mg.side[0].hand[0] = refused;
+        mg.side[0].hand_count = 1;
+        assert!(!can_move(&mg, &Move::play(0, SIDE_PLAYER, 0, 0)), "4th mod {refused:?} must be refused");
+    }
+    mg.side[0].hand[0] = Card::new(23, SUIT_SPADES, RANK_JACK);
+    mg.side[0].hand_count = 1;
+    assert!(can_move(&mg, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    assert!(apply(&mut mg, &Move::play(0, SIDE_PLAYER, 0, 0)));
+    assert_eq!(mg.table.tracks[0][0].count, 0);
+
+    // 4. All 6 tracks filled to 24 base cards x 3 modifiers with no Jacks: zero PLAY_CARD legal moves, yet AI still moves.
+    let mut full_g = blank_game(PHASE_WAR, SIDE_OPPONENT);
+    let mut next_form = 1u32;
+    for s in 0..2 {
+        for t in 0..TRACKS {
+            full_g.table.tracks[s][t].count = MAX_TRACK_CARDS as u8;
+            for k in 0..MAX_TRACK_CARDS {
+                let sl = &mut full_g.table.tracks[s][t].slots[k];
+                sl.base = Card::new(next_form, SUIT_HEARTS, if k % 2 == 0 { 10 } else { 9 });
+                next_form += 1;
+                sl.mod_count = MAX_MODS as u8;
+                for m in 0..MAX_MODS {
+                    sl.mods[m] = Card::new(next_form, SUIT_CLUBS, RANK_KING);
+                    next_form += 1;
+                }
+            }
+        }
+    }
+    set_hand(
+        &mut full_g,
+        1,
+        &[
+            Card::new(next_form + 1, SUIT_HEARTS, 4),
+            Card::new(next_form + 2, SUIT_SPADES, RANK_QUEEN),
+            Card::new(next_form + 3, SUIT_DIAMONDS, RANK_KING),
+            Card::new(next_form + 4, SUIT_JOKER, RANK_JOKER),
+        ],
+    );
+    full_g.side[1].deck_count = 1;
+    full_g.side[1].deck[0] = Card::new(next_form + 5, SUIT_CLUBS, 2);
+    full_g.side[1].deck_total = 100;
+    full_g.side[1].deck_faces = 50;
+    for hi in 0..4u8 {
+        for ts in 0..2u8 {
+            for tt in 0..TRACKS as u8 {
+                for sl in 0..MAX_TRACK_CARDS as u8 {
+                    assert!(!can_move(&full_g, &Move::play(hi, ts, tt, sl)));
+                }
+            }
+        }
+    }
+    let mut fr = rng_seed(12345);
+    let mv = ai_choose(&full_g, &mut fr).expect("AI must still have a legal discard move at all limits");
+    assert!(mv.kind == MOVE_DISCARD_CARD || mv.kind == MOVE_DISCARD_TRACK);
+    assert!(can_move(&full_g, &mv));
+    assert!(apply(&mut full_g, &mv));
+}
