@@ -1,6 +1,6 @@
 # Changes
 
-## Not out yet: 0.1.1
+## 0.1.1
 
 - Whoever gains a level in the moment they die is taken back like everybody else. They used to stand there, and nothing could hurt them any more
 - A head, an arm or a leg that is cut off is drawn whole, with the light of the place, and is gone when the player is taken back after dying
