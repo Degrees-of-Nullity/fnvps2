@@ -196,3 +196,10 @@ law 24.16 8851b1 | Nút Trái và Phải chỉ đưa ra những vũ khí (tối 
 law 24.17 873713 | Nút Lên chỉ dùng đúng món người chơi đã chọn và không bao giờ dùng món khác; người đầy máu không dùng đồ hồi máu, cũng không dùng món cuối cùng cần cho công thức không đòi hỏi kỹ năng; dấu báo hiện khi nút đó có ích
 law 24.18 ad9259 | Những gì đã chọn được lưu lại, còn nguyên khi chết, và trống khi bắt đầu trò chơi mới hoặc mở bản lưu cũ hơn
 law 24.20 41fc03 | Lần đầu mở túi trên vũ khí hoặc đồ dùng, dòng dưới nói nút R2 dùng để làm gì (không nói với thứ khác); khi đã chọn một món loại đó hoặc đóng rồi mở lại túi sau khi đã thấy, dòng đó trở về cân nặng; mỗi loại được báo riêng một lần, và chỉ trong túi mới gán được phím nhanh
+law 58.1 8e9ad4 | Ai mất đồ mặc trên ngực, trên đầu hay trước mặt thì được vẽ không có món đó, đúng mặt và da của họ, chậm nhất sau tám hình, sống hay chết, bất kể món nào và theo thứ tự nào; khi có lại thì thấy lại. Không ai khác đổi. Chưa mất gì thì không đọc gì
+lacks 58.1 e00f66 | thân thể cởi bớt tạo từ game có thật sự hiện đầu trần hay đồ lót đúng mặt và da của nhân vật hay không, điều này xem bằng mắt trên đĩa
+law 58.2 7726ef | Ai nằm đó trông thế nào được tính từ đồ họ còn, không phải trạng thái riêng: quay lại hay nạp bản lưu thì họ vẫn như lúc rời đi, mọi thứ cần thiết được đọc trước hình đầu; qua cửa thì đọc trong các hình đen lúc đầu
+law 58.4 a10bb5 | Thân thể như vậy đứng trên đúng bộ xương và động tác của bản mặc đồ nên mọi tư thế đều khớp, kể cả khi ngã; tệp có thân sai xương, bị cắt cụt hay trỏ ra ngoài bị từ chối khi làm đĩa
+law 58.5 1211d0 | Không trẻ em và không sinh vật nào có thân thể cởi bớt
+lacks 58.5 b9a1ae | ĐÃ THỬ với mọi nhân vật trong game mỗi khi kiểm tra đĩa (cần bản game): `nobody_undresses_a_child_or_a_creature`
+words REQ-63 5ad5bc | Xem bằng mắt: một nhân vật bị lấy mũ, kính và áo quần trên đĩa, đúng khuôn mặt và màu da của họ.
