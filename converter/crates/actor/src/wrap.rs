@@ -72,12 +72,21 @@ const DEEP: f32 = 1.2;
 const NEAR: f32 = 1.5;
 /// Flesh, where a part closes inside its neighbour.
 const MEAT: [u8; 4] = [90, 30, 26, 255];
+/// Where a part ends, cloth so near, in units, is what one sees, and the rest is flesh: of a trunk, and of what can come off it. The ends of a trunk
+/// come out at the hips of who sits and at the arms of who runs.
+const RIM: [f32; 2] = [2.5, 1.5];
 /// How much stronger than it is the small light and dark of a picture is painted.
 const CONTRAST: f32 = 1.2;
 /// Limbs that differ less than this from each other share a picture, of 255.
 const SAME: f32 = 12.0;
 /// One looks at a chest and a back first: so many times more texels they get than arms and legs.
 const TRUNK: f32 = 2.0;
+/// What of a trunk lies so near to the neck, in units, has two pictures of its own, from ahead and above and from behind and above: round a strip a
+/// collar was pulled long, and it is next to the face to which one talks. So many times more than the rest of the trunk it counts.
+const COLLAR: f32 = 20.0;
+const COLLAR_SHARE: f32 = 3.0;
+/// What faces neither of these two ways more than so stays in the strip.
+const ASIDE: f32 = 0.35;
 /// How much denser than by its angles the front and back of a trunk are, and how much thinner its sides.
 const FLAT: f32 = 0.5;
 
@@ -161,6 +170,11 @@ impl<'a> Found<'a> {
 
     /// The nearest triangle within about `far`, and the weights of its corners there.
     fn nearest(&self, p: V3, far: f32) -> Option<(u32, [f32; 3])> { self.nearest_of(p, far, |_| true) }
+
+    /// The same, and no farther than `far`.
+    fn within(&self, p: V3, far: f32) -> Option<(u32, [f32; 3])> {
+        self.nearest(p, far).filter(|(t, w)| { let c = self.corners(*t); let o: V3 = std::array::from_fn(|k| (0..3).map(|i| c[i][k] * w[i]).sum::<f32>() - p[k]); dot(o, o) <= far * far })
+    }
 
     /// The same of those that `may` be it.
     fn nearest_of(&self, p: V3, far: f32, may: impl Fn(u32) -> bool) -> Option<(u32, [f32; 3])> {
@@ -718,13 +732,16 @@ struct Chart {
     to: f32,
     /// At its lower end other strips go on: a trunk, or a leg above its foot.
     goes_on: bool,
-    /// Seen from one of the six sides: what is worn on a head.
+    /// Seen from one of the six sides: what is worn on a head. Or a collar.
     flat: Option<usize>,
+    collar: bool,
     /// There, something else lies over it.
     under: bool,
     triangles: Vec<usize>,
 }
 impl Chart {
+    fn worn(&self) -> bool { self.flat.is_some() && !self.collar }
+
     /// Turns round it, from -0.5 to 0.5, and units along it. The ends bend over, so that a shoulder or a toe is no single line.
     fn uv(&self, p: V3) -> [f32; 2] {
         if self.flat.is_some() { return [dot(p, self.side[0]), dot(p, self.along)] }
@@ -747,13 +764,18 @@ impl Chart {
     }
 }
 
+/// The way a triangle faces, by its corners and not as it is lit.
+fn faces(b: &Body, t: usize) -> V3 {
+    let v = b.triangles[t].map(|i| &b.vertices[i as usize]);
+    let n = unit(cross(sub(v[1].position, v[0].position), sub(v[2].position, v[0].position)));
+    let out: V3 = std::array::from_fn(|k| v.iter().map(|v| v.normal[k]).sum());
+    if dot(n, out) < 0.0 { n.map(|v| -v) } else { n }
+}
+
 /// From which of the six sides a triangle is seen best. From one place in the middle what runs away from it is a line: the slope from a forehead to the
 /// goggles on it, a brim.
 fn best_side(b: &Body, t: usize) -> usize {
-    let v = b.triangles[t].map(|i| &b.vertices[i as usize]);
-    let n = cross(sub(v[1].position, v[0].position), sub(v[2].position, v[0].position));
-    let out: V3 = std::array::from_fn(|k| v.iter().map(|v| v.normal[k]).sum());
-    let n = if dot(n, out) < 0.0 { n.map(|v| -v) } else { n };
+    let n = faces(b, t);
     let faces = |k: usize| dot(n, SIX[k].0) * if k == 0 { AHEAD } else { 1.0 };
     (0..6).max_by(|a, b| faces(*a).total_cmp(&faces(*b)).then(b.cmp(a))).expect("six sides")
 }
@@ -787,14 +809,34 @@ fn flesh(b: &Body, t: usize) -> bool { b.triangles[t].iter().all(|&i| b.vertices
 /// What the painter looks at: the skin before it was reduced, by its parts, last what is made of hats, and what the game draws there.
 struct Seen<'a> {
     dense: Vec<Found<'a>>,
+    /// The same without the flesh at their ends.
+    clad: Vec<Found<'a>>,
     game: [&'a Found<'a>; 2],
     cloth: &'a Found<'a>,
 }
 
+impl<'a> Seen<'a> {
+    fn new(dense: &'a Body, game: [&'a Found<'a>; 2], cloth: &'a Found<'a>) -> Seen<'a> {
+        let is_hat = |t: usize| dense.vertices[dense.triangles[t][0] as usize].texture == HAT;
+        let of = |p: usize, ends: bool| {
+            let all = (0..dense.triangles.len()).filter(|&t| if p == PARTS { is_hat(t) } else { dense.tri_tags[t] as usize == p && !is_hat(t) });
+            Found::new(dense, all.filter(|&t| ends || !flesh(dense, t)).map(|t| dense.triangles[t]).collect(), SMALL_BOX)
+        };
+        Seen { dense: (0..=PARTS).map(|p| of(p, true)).collect(), clad: (0..=PARTS).map(|p| of(p, false)).collect(), game, cloth }
+    }
+
+    /// The place of the full skin of a part that a place of the low one stands for, if there is one near by. None: there is flesh.
+    #[allow(clippy::type_complexity)]
+    fn skin(&self, place: V3, part: usize) -> Option<(&Found<'a>, Option<(u32, [f32; 3])>)> {
+        let full = &self.dense[part];
+        let nearest = full.nearest(place, 15.0);
+        if !nearest.is_some_and(|(t, _)| full.triangles[t as usize].iter().all(|&i| full.body.vertices[i as usize].group == Group::Cap)) { return Some((full, nearest)) }
+        self.clad[part].within(place, RIM[usize::from(part != 0)]).map(|n| (&self.clad[part], Some(n)))
+    }
+}
+
 fn paint(b: &mut Body, dense: &Body, game: [&Found; 2], cloth: &Found, skeleton: &Skeleton, paints: &[Option<Paint>]) -> (Vec<Image>, Vec<f32>, Vec<bool>) {
-    let is_hat = |t: usize| dense.vertices[dense.triangles[t][0] as usize].texture == HAT;
-    let of = |p: usize| (0..dense.triangles.len()).filter(|&t| if p == PARTS { is_hat(t) } else { dense.tri_tags[t] as usize == p && !is_hat(t) }).map(|t| dense.triangles[t]).collect();
-    let seen = Seen { dense: (0..=PARTS).map(|p| Found::new(dense, of(p), SMALL_BOX)).collect(), game, cloth };
+    let seen = Seen::new(dense, game, cloth);
     let bone = |n: &str| skeleton.find(n).map(|b| skeleton.bind[b].translation);
     // Charts: the trunk, arms, legs down to the ankle, feet.
     let mut charts: Vec<Chart> = vec![];
@@ -809,10 +851,22 @@ fn paint(b: &mut Body, dense: &Body, game: [&Found; 2], cloth: &Found, skeleton:
                 let (under, over): (Vec<usize>, Vec<usize>) = seen.iter().partition(|&&t| hidden(b, t, &seen, [right, along, out]));
                 for (triangles, under) in [(over, false), (under, true)] {
                     if triangles.is_empty() { continue }
-                    charts.push(Chart { middle: [0.0; 3], along, side: [right, out], half: [1.0; 2], kind: (part, false), from: 0.0, to: 0.0, goes_on: false, flat: Some(k), under, triangles });
+                    charts.push(Chart { middle: [0.0; 3], along, side: [right, out], half: [1.0; 2], kind: (part, false), from: 0.0, to: 0.0, goes_on: false, flat: Some(k), collar: false, under, triangles });
                 }
             }
             continue;
+        }
+        // A collar.
+        let mut own = own;
+        if let Some(neck) = bone(crate::make::NECK).filter(|_| part == 0) {
+            for (out, right) in [([0.0, 1.0, 1.0], [-1.0, 0.0, 0.0]), ([0.0, -1.0, 1.0], [1.0, 0.0, 0.0])].map(|(o, r)| (unit(o), r)) {
+                let here = |t: &usize| length(sub(place(b, *t), neck)) < COLLAR && { let n = faces(b, *t); dot(n, out) > ASIDE && dot(n, out) >= dot([n[0], -n[1], n[2]], out) };
+                let (triangles, rest): (Vec<usize>, Vec<usize>) = own.into_iter().partition(here);
+                own = rest;
+                if !triangles.is_empty() {
+                    charts.push(Chart { middle: [0.0; 3], along: cross(out, right), side: [right, out], half: [1.0; 2], kind: (part, false), from: 0.0, to: 0.0, goes_on: false, flat: Some(4), collar: true, under: false, triangles });
+                }
+            }
         }
         let ends = match part {
             3 => bone("Bip01 L UpperArm").zip(bone("Bip01 L Hand")),
@@ -833,7 +887,7 @@ fn paint(b: &mut Body, dense: &Body, game: [&Found; 2], cloth: &Found, skeleton:
             let range = |n: V3| points.iter().map(|p| dot(*p, n)).fold((f32::MAX, f32::MIN), |a, v| (a.0.min(v), a.1.max(v)));
             let [s, t, a] = [side[0], side[1], along].map(range);
             let middle: V3 = std::array::from_fn(|k| side[0][k] * (s.0 + s.1) / 2.0 + side[1][k] * (t.0 + t.1) / 2.0);
-            charts.push(Chart { middle, along, side, half: [(s.1 - s.0) / 2.0, (t.1 - t.0) / 2.0].map(|v| v.max(0.5)), kind: (part, along[1] > 0.9 && ends.is_none()), from: a.0, to: a.1, goes_on: along[2] > 0.9, flat: None, under: false, triangles });
+            charts.push(Chart { middle, along, side, half: [(s.1 - s.0) / 2.0, (t.1 - t.0) / 2.0].map(|v| v.max(0.5)), kind: (part, along[1] > 0.9 && ends.is_none()), from: a.0, to: a.1, goes_on: along[2] > 0.9, flat: None, collar: false, under: false, triangles });
         }
     }
     let meat: Vec<usize> = (0..b.triangles.len()).filter(|&t| flesh(b, t)).collect();
@@ -880,8 +934,8 @@ fn paint(b: &mut Body, dense: &Body, game: [&Found; 2], cloth: &Found, skeleton:
     }
     for t in meat { triangles[t] = own(&b.triangles[t].map(|i| b.vertices[i as usize].clone()), [[0.4, 0.4], [0.6, 0.4], [0.4, 0.6]], pictures.len()) }
     (b.vertices, b.triangles) = (vertices, triangles);
-    let mut shares: Vec<f32> = charts.iter().map(|c| c.flat.map_or(if c.kind.0 == 0 { TRUNK } else { 1.0 }, |k| SIX[k].2 * if c.under { UNDER_SHARE } else { 1.0 })).chain([1.0]).collect();
-    let worn = charts.iter().map(|c| c.flat.is_some()).chain([false]).collect();
+    let mut shares: Vec<f32> = charts.iter().map(|c| c.flat.filter(|_| !c.collar).map_or(if c.collar { TRUNK * COLLAR_SHARE } else if c.kind.0 == 0 { TRUNK } else { 1.0 }, |k| SIX[k].2 * if c.under { UNDER_SHARE } else { 1.0 })).chain([1.0]).collect();
+    let worn = charts.iter().map(Chart::worn).chain([false]).collect();
     // Two limbs that look the same need one picture, and the rest gets the texels.
     for (r, l) in left.iter().enumerate().filter_map(|(r, l)| l.map(|l| (r, l))) {
         if unlike(&pictures[l], &pictures[r]) > SAME { continue }
@@ -936,22 +990,21 @@ fn fill(picture: &mut Image, depth: &mut [f32], chart: &Chart, on: [[f32; 2]; 3]
         // From the low skin to the full one, and there to what lies on it.
         // A hat takes its colours from hats, and the hood under it from hoods: whichever is nearest may be the dark side that nobody sees.
         let hat = v[0].texture == HAT;
-        let full = &with.dense[if hat { PARTS } else { part }];
-        let nearest = full.nearest(place, 15.0);
-        if nearest.is_some_and(|(t, _)| full.triangles[t as usize].iter().all(|&i| full.body.vertices[i as usize].group == Group::Cap)) {
+        let Some((full, nearest)) = with.skin(place, if hat { PARTS } else { part }) else {
             *texel = MEAT;
             continue;
-        }
-        let (place, out) = nearest.map_or((place, n), |(t, w)| {
+        };
+        // A collar all from one side: the folds of cloth look every way, and its edges would be ragged.
+        let (place, out) = if chart.collar { (place, chart.side[1]) } else { nearest.map_or((place, n), |(t, w)| {
             let v = full.triangles[t as usize].map(|i| &full.body.vertices[i as usize]);
             let mix = |f: fn(&Vertex) -> V3| -> V3 { std::array::from_fn(|k| (0..3).map(|i| f(v[i])[k] * w[i]).sum()) };
             // Never from right below: under a hem there are only legs.
             let out = mix(|v| v.normal);
             (mix(|v| v.position), unit([out[0], out[1], out[2].max(-0.3)]))
-        });
+        }) };
         // What one sees from there, and not the shadow under a rim that stands out.
-        let out = if chart.flat.is_some() && !chart.under { toward(out) } else { out };
-        *texel = seen(place, out, n, with.game[usize::from(hat)], if hat { None } else { Some(with.cloth) }, paints, if within { 255 } else { 254 }, chart.flat.is_some());
+        let out = if chart.worn() && !chart.under { toward(out) } else { out };
+        *texel = seen(place, out, n, with.game[usize::from(hat)], if hat { None } else { Some(with.cloth) }, paints, if within { 255 } else { 254 }, chart.worn());
     }
 }
 
@@ -1255,6 +1308,97 @@ mod tests {
             }
         }
         assert!(brown > 10 && blue > 0 && red > 0, "{blue} {brown} {red}");
+    }
+
+    /// Every triangle of what was made that `is` asks for, at a few places in it: where it is, and the colour that is painted there.
+    fn painted(made: &Wrapped, is: impl Fn(&[&Vertex; 3], u32) -> bool) -> Vec<(V3, [u8; 4])> {
+        let mut all = vec![];
+        for (t, tag) in made.body.triangles.iter().zip(&made.body.tri_tags) {
+            let v = t.map(|i| &made.body.vertices[i as usize]);
+            if !is(&v, *tag) { continue }
+            let p = &made.pictures[v[0].texture - 2];
+            for w in [[0.8, 0.1, 0.1], [0.1, 0.8, 0.1], [0.1, 0.1, 0.8], [0.34, 0.33, 0.33]] {
+                let mix = |f: &dyn Fn(&Vertex) -> f32| (0..3).map(|i| f(v[i]) * w[i]).sum::<f32>();
+                let [x, y] = [mix(&|v| v.uv[0]) * (p.width - 1) as f32, mix(&|v| v.uv[1]) * (p.height - 1) as f32];
+                all.push((std::array::from_fn(|k| mix(&|v| v.position[k])), p.rgba[y as usize * p.width as usize + x as usize]));
+            }
+        }
+        all
+    }
+
+    fn worn_by(skeleton: &Skeleton, b: &Body) -> Wrapped {
+        let plain = |c: [u8; 4]| Image::from_fn(16, 16, |_, _| c);
+        let (skin, strap) = (plain([200, 150, 100, 255]), plain([20, 30, 200, 255]));
+        let paints = [Some(Paint { image: &skin, skin: false }), Some(Paint { image: &strap, skin: false })];
+        let lid = |t: usize| b.vertices[b.triangles[t][0] as usize].group == Group::Face;
+        wrap(b, &|t| !lid(t), &|_| false, &lid, skeleton, &[vec![Transform::IDENTITY]], 160, 2, &paints, &|v| v.position, false).unwrap()
+    }
+
+    /// 55.30. The ends of a trunk come out at the hips of who sits, with the cloth around them; of what was cut off one sees the end.
+    #[test]
+    fn flesh_is_only_in_the_middle_of_an_end() {
+        // The end of a part, flat at a height of 0, and its side of cloth, which goes down from there.
+        let mut b = Body::default();
+        for (at, normal, group) in [([[0.0, -20.0, 0.0], [0.0, 20.0, 0.0], [-20.0, 0.0, 0.0]], [0.0, 0.0, 1.0], Group::Cap), ([[0.0, -20.0, 0.0], [0.0, 20.0, 0.0], [0.0, 0.0, -20.0]], [1.0, 0.0, 0.0], Group::Rest)] {
+            let first = b.vertices.len() as u32;
+            b.vertices.extend(at.map(|p| Vertex { position: p, drawn: p, normal, uv: [0.5; 2], color: [1.0; 3], texture: 0, holds: vec![(0, 1.0, p)], group, keep: false, shift: [[0.0; 3]; 2], other: None }));
+            b.triangles.push([first, first + 1, first + 2]);
+        }
+        for (part, width) in [(0u32, RIM[0]), (5, RIM[1])] {
+            b.tri_tags = vec![part; 2];
+            let none = Found::new(&b, vec![], BOX);
+            let seen = Seen::new(&b, [&none, &none], &none);
+            let at = |x: f32| seen.skin([-x, 0.0, 0.1], part as usize);
+            let cloth = |x: f32| at(x).is_some_and(|(full, hit)| full.triangles[hit.unwrap().0 as usize][0] == 3);
+            assert!(cloth(0.5) && cloth(width - 0.1), "part {part}: the edge of an end is cloth");
+            assert!(at(width + 0.1).is_none() && at(5.0).is_none(), "part {part}: the middle is flesh");
+        }
+        assert!(RIM[0] > RIM[1], "one sees more of the ends of a trunk");
+        let (b, skeleton) = dressed();
+        let made = worn_by(&skeleton, &b);
+        assert!(painted(&made, |_, tag| tag == 5).iter().any(|(_, c)| *c == MEAT), "a leg that is off has a red end");
+    }
+
+    /// 55.32. One stands before somebody and talks to them: a collar is next to the face.
+    #[test]
+    fn round_a_neck_the_picture_is_finer_and_seen_from_ahead_and_behind() {
+        let (b, mut skeleton) = dressed();
+        let count = |s: &Skeleton| worn_by(s, &b).pictures.len();
+        let before = count(&skeleton);
+        skeleton.names.push("Bip01 Neck1".into());
+        skeleton.parents.push(Some(0));
+        skeleton.locals.push(Transform::IDENTITY);
+        skeleton.bind.push(Transform { translation: [0.0, 0.0, 78.0], ..Transform::IDENTITY });
+        let made = worn_by(&skeleton, &b);
+        assert_eq!(made.pictures.len(), before + 2, "one from ahead and one from behind");
+        // How many dots of its picture, as they are shared out, a unit of the surface gets.
+        let fine = |t: &[u32; 3]| {
+            let v = t.map(|i| &made.body.vertices[i as usize]);
+            let (p, share) = (&made.pictures[v[0].texture - 2], made.shares[v[0].texture - 2]);
+            let on = v.map(|v| [v.uv[0] * p.width as f32, v.uv[1] * p.height as f32]);
+            let dots = ((on[1][0] - on[0][0]) * (on[2][1] - on[0][1]) - (on[1][1] - on[0][1]) * (on[2][0] - on[0][0])).abs();
+            let scale = (p.width * p.height) as f32 / share / extent(&made, v[0].texture);
+            dots / length(cross(sub(v[1].position, v[0].position), sub(v[2].position, v[0].position))).max(1e-3) / scale
+        };
+        let of = |range: std::ops::Range<f32>| {
+            let mut all: Vec<f32> = made.body.triangles.iter().zip(&made.body.tri_tags).filter(|(t, tag)| **tag == 0 && t.iter().all(|&i| { let p = made.body.vertices[i as usize].position; range.contains(&p[2]) && p[0].hypot(p[1]) > 8.0 })).map(|(t, _)| fine(t)).collect();
+            all.sort_by(f32::total_cmp);
+            all
+        };
+        let (near, far) = (of(62.0..90.0), of(40.0..58.0));
+        assert!(near.len() > 4 && far.len() > 4, "{} {}", near.len(), far.len());
+        assert!(near[near.len() / 2] > 1.5 * far[far.len() / 2], "near {near:?} far {far:?}");
+        // What faces neither way is not drawn out to a line.
+        assert!(near[0] > 0.3 * far[far.len() / 2], "{near:?}");
+        // And it shows what is there: the strap's colour at its height, all round.
+        let strap = painted(&made, |v, tag| tag == 0 && v.iter().all(|v| v.position[2] < 72.0));
+        let blue = strap.iter().filter(|(p, c)| (57.5..60.5).contains(&p[2]) && p[0].hypot(p[1]) > 7.0 && !(c[2] > 120 && c[0] < 90)).count();
+        assert_eq!(blue, 0, "places on the strap that are not blue");
+    }
+
+    /// The surface that a picture shows, in square units.
+    fn extent(made: &Wrapped, texture: usize) -> f32 {
+        made.body.triangles.iter().filter(|t| made.body.vertices[t[0] as usize].texture == texture).map(|t| { let p = t.map(|i| made.body.vertices[i as usize].position); length(cross(sub(p[1], p[0]), sub(p[2], p[0]))) / 2.0 }).sum()
     }
 
     /// 55.16 and 55.18. A hood is filled from its top down to its rim, and that is below the chin: the face would be behind it.

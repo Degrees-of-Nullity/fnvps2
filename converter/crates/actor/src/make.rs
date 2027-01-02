@@ -68,7 +68,7 @@ const FEWER_FAR: usize = 20;
 /// How many times larger than it is an eye counts when the picture is shared out.
 const EYE: f32 = 6.0;
 const HEAD: &str = "Bip01 Head";
-const NECK: &str = "Bip01 Neck1";
+pub(crate) const NECK: &str = "Bip01 Neck1";
 const WEAPON: &str = "Weapon";
 const CAMERA: &str = "Camera1st";
 
