@@ -39,7 +39,7 @@ $(OUT)/%.vo: vu1/%.vsm | $(OUT)
 # Aimed fire waits for a person, and the player of code is only there for tests: small before quick.
 $(OUT)/aiming.o $(OUT)/aimed.o $(OUT)/framed.o $(OUT)/behind.o $(OUT)/bot.o $(OUT)/lock_on.o: CXXFLAGS += -Os -fno-inline-small-functions
 # So do the menus and what is put down, and a limb is worked out once for a hit. menu_draw.cpp stays quick: it draws while one plays, too.
-$(patsubst play/%.cpp,$(OUT)/%.o,$(filter-out play/menu_draw.cpp,$(wildcard play/menu*.cpp)) play/limbs.cpp play/lying.cpp): CXXFLAGS += -Os
+$(patsubst play/%.cpp,$(OUT)/%.o,$(filter-out play/menu_draw.cpp,$(wildcard play/menu*.cpp)) play/limbs.cpp play/lying.cpp play/caravan.cpp): CXXFLAGS += -Os
 
 # Large, cold outside a single falling body; keep total R footprint inside the 50 KiB share (#55/#56.3).
 $(OUT)/ragdoll.o: core/ragdoll.cpp Makefile | $(OUT)
