@@ -46,8 +46,8 @@ Because `ChallengeDef` is bucketed by `type`, one kill inspects only types `0`, 
 
 ## 4. What happens during combat, death, and saving
 
-- **No script runs inside a hit or kill**: completing a challenge only increments `pending_rewards` (saturating at `UINT8_MAX`). `challenge_pop_reward` drains one pending reward at a time only while the player is alive (`player_alive == true`), so the reward script executes cleanly at the start of the next rules frame.
-- **No fight is covered by messages**: notices enter an 8-entry queue that coalesces duplicate progress notices for the same challenge. While `in_combat` is true, progress notices are suppressed and queued completion notices are released at most once every `2,500 ms` (`CHALLENGE_COMBAT_COOLDOWN_MS`). Out of combat, queued notices release immediately.
+- **No script runs inside a hit or kill**: completing a challenge only increments `pending_rewards` (saturating at `UINT8_MAX`). `challenge_pop_reward` drains one pending reward at a time in deterministic table order only while the player is alive (`player_alive == true`), so the reward script executes cleanly at the start of the next rules frame. The completion → misc stat `27` cascade carries a `depth == 0` guard, so even a recurring threshold-`0` stat-`27` challenge completes at most once per triggering completion and always terminates.
+- **No fight is covered by messages**: notices enter an 8-entry queue that keeps at most one notice per challenge with the newest number (`form` deduplication, including after a fight). While `in_combat` is true, progress notices are suppressed and queued completion notices are released at most once every `2,500 ms` (`CHALLENGE_COMBAT_COOLDOWN_MS`). Out of combat, queued notices release immediately.
 - **Exact reward delivery across death and save**: `pending_rewards` lives inside `ChallengeState` so saving stores both completion state and unrun rewards together. Loading after death restores the exact snapshot (`given + pending = done`).
 
 ## 5. What was turned down, and why
@@ -66,7 +66,7 @@ Because `ChallengeDef` is bucketed by `type`, one kill inspects only types `0`, 
 | Weapon of a kill | Last-hit weapon, else held weapon, else fists | Marked `[hypothesis]` in `challenges.md`. |
 | Friendly kills | Count if killer is player; player's own death never counts | Marked `[hypothesis]` in `challenges.md`. |
 | Damage accounting (type 8) | Damage dealt after DT, fractional part kept in `frac_milli` (0..999) | Marked `[hypothesis]` in `challenges.md`. |
-| Acquiring items (types 6, 10) | Any item added to player (includes barter and containers) | Marked `[hypothesis]` in `challenges.md`. |
+| Acquiring items (types 6, 10) | Any item added to player (includes barter, containers; putting the same item in a box and taking it out counts each time) | Marked `[hypothesis]` in `challenges.md`. |
 | Threshold `0` | Completes at `1` | Marked `[hypothesis]` in `challenges.md`. |
 | Excess progress in one step | Dropped (does not carry over on recurring challenges) | Marked `[hypothesis]` in `challenges.md`. |
 | `ChallengeLocked` | Returns `1` iff `START_DISABLED && !unlocked` | Marked `[hypothesis]` in `challenges.md`. |
