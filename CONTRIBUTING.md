@@ -36,11 +36,11 @@ Nothing private belongs into a message, a pull request or a file: no mail addres
 
 ## How a change gets into `main`
 
-Nobody pushes to `main`, the author of the project neither. Each change has a branch of its own, named after its kind and what it is about (`fix/voices-of-mods`), and a pull request. It is merged when
+Nobody pushes to `main`, not even the author of the project. Each change has a branch of its own, named after its kind and what it is about (`fix/voices-of-mods`), and a pull request against `main`. It is merged when
 
-- the three checks on GitHub hold: the tests of the PC program, the build of the engine, and the words of the commits;
+- the three checks on GitHub have passed: the tests of the PC program, the build of the engine, and the words of the commits;
 - somebody who did not write it has read it. That may be an AI agent, and the pull request says so then;
-- `python tools/check.py full` held on a PC that has the game, if the change can alter what is on a disc;
+- `python tools/check.py full` has passed on a PC that has the game (the author runs it if you cannot), if the change can alter what is on a disc;
 - it stands on the newest `main`.
 
 It is merged by rebase, so the history is one line, and each commit in it is one that somebody wrote to be read. Put them in order before you open the pull request: one change for each, in the order in which one understands them, and no "wip", no "correct the last commit" and no merges. What has to be mended afterwards gets a commit of its own. If that would leave a mess, a new branch and a new pull request take the place of the old ones.

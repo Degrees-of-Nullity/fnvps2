@@ -39,7 +39,9 @@ same time.
 | all lists on the PC, long ones many times (`chance.py`), and with a save every 60 pictures; in PCSX2; saves; sound | | | x |
 
 ## Before a join
-[A workflow](../.github/workflows/check.yml) runs the tests of each change on GitHub, and the full check is run by hand on a PC that has the game. A hook keeps the branches where the work is joined in order: `dev/...` (the next version) and `release/...` (what is given out).
+[A workflow](../.github/workflows/check.yml) runs the tests of each change on GitHub, and the full check is run by hand on a PC that has the game. Into `main` a change comes by a pull request, merged by rebase: [CONTRIBUTING.md](../CONTRIBUTING.md#how-a-change-gets-into-main).
+
+The rest of this part is for branches in which several changes are joined on one's own PC before that. A hook keeps them in order: `dev/...` (the next version) and `release/...` (what is given out).
 
 `python tools/check.py guard`, once, switches on `tools/hooks` for all copies (they share one git folder); again after a new branch of those was made. From then on git refuses a join into one of them unless `check.py full` held for exactly these sources.
 
