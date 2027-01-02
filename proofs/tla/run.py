@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "weapon_parts": "WeaponParts.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -229,6 +229,17 @@ RUNS = [
     ("H-4", "wait", {"Latched": "TRUE"}, "NoOverlap", "if a new picture appeared at the next field, not at once"),
     ("H-5", "pieces", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
     ("H-6", "beside", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
+
+    ("WP-1", "weapon_parts", {}, None, "weapon parts conservation with mending (law 62.7): two weapons, two part kinds, bag cap 3"),
+    ("WP-2", "weapon_parts", {"Change": '{"attach consumes part"}'}, "Conservation", "attaching a part leaves it in the bag"),
+    ("WP-3", "weapon_parts", {"Change": '{"take checks bag room"}'}, "BagFits", "taking a weapon or part into a full bag exceeds capacity"),
+    ("WP-4", "weapon_parts", {"Change": '{"drop keeps mods"}'}, "Conservation", "dropping a modded weapon strips its attached parts"),
+    ("WP-5", "weapon_parts", {"Change": '{"sell keeps mods"}'}, "Conservation", "selling a modded weapon strips its attached parts"),
+    ("WP-6", "weapon_parts", {"Change": '{"save keeps weapon mods"}'}, "Conservation", "saving drops weapon mod masks and loading loses parts"),
+    ("WP-7", "weapon_parts", {"Change": '{"attach checks slot free"}'}, "Conservation", "attaching into an occupied slot consumes a second part"),
+    ("WP-8", "weapon_parts", {"Change": '{"equip swaps hand"}'}, "OneInHand", "equipping a second weapon leaves the first in hand"),
+    ("WP-9", "weapon_parts", {"Change": '{"mend keeps target mods"}'}, "Conservation", "mending overwrites the target's parts with the donor's"),
+    ("WP-10", "weapon_parts", {"Change": '{"mend drops donor from hand"}'}, "HandInBag", "mending leaves the consumed donor weapon in hand"),
 ]
 
 DEEP = [
