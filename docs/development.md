@@ -167,3 +167,8 @@ Without any kept file, on 31 December (no `--jobs`, an empty cache, looked at ev
 ## The same disc from the same game
 
 `fnvps2 opening` calls `open_base` (`converter/crates/gamedata/src/open.rs`), so it reads only the archives of the base game and ignores add-ons. With them, 15 pieces of the land came out different, because one picture is in a later archive too. Two PCs with the same copy of the game make the same image, byte for byte.
+
+## Naming, versioning, and recorded footage
+- **Project name, unofficial label, and `0.x` versions (`REQ-44`):** `PROJECT = "FNVPS2"` is defined once in `converter/crates/fnvps2/src/args.rs`. `converter/crates/fnvps2/src/style.rs` defines `NAME = "FNVPS2 - unofficial"` and the opening disclaimer pages (`PAGES`), and `converter/crates/fnvps2/src/output.rs` defines `UNOFFICIAL` for disc `README.TXT` files. Releases stay numbered `0.x` from the Cargo package version, which `tools/package.py` writes into `fnvps2-<version>.zip` and `READ ME.txt`.
+- **Recorded footage (`REQ-46`):** gameplay footage is recorded directly from PCSX2 running built discs (such as runs driven by `tools/playthrough.py` and `tools/tour.py`), with no mocked gameplay paths. Artistic framing stays outside gameplay logic and is verified by eye beside the same minute played live.
+
