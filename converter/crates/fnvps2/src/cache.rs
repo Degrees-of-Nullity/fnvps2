@@ -618,6 +618,7 @@ mod tests {
         assert_eq!(std::fs::read(&file).unwrap(), other_beginning);
     }
 
+    /// 59.8: a short file of another program under a cache entry name is never overwritten.
     #[test]
     fn short_file_of_another_program_is_not_overwritten_by_cache() {
         let f = Folder::new("short-stranger");
@@ -634,6 +635,7 @@ mod tests {
         assert_eq!(std::fs::read(&part_file).unwrap(), b"x");
     }
 
+    /// 59.8: a second run on a held cache folder is refused before probing or writing READ ME.txt.
     #[test]
     fn a_second_run_is_refused_without_touching_a_held_cache_folder() {
         let f = Folder::new("open-held");

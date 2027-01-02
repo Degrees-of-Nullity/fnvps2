@@ -319,6 +319,7 @@ mod tests {
         assert!(libraries_in("\"path\" \"").is_empty());
     }
 
+    /// 59.7: VDF comments and empty keys do not desync or add fake Steam library paths.
     #[test]
     fn steam_vdf_ignores_comments_and_empty_keys() {
         let vdf = "// \"ignored\" \"Z:\\\\Fake\"\n\"libraryfolders\" { \"\" \"Y:\\\\EmptyKey\" \"0\" { \"path\" \"C:\\\\Steam\" } }";
