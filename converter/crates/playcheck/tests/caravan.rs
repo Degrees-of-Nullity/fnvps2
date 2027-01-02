@@ -195,11 +195,22 @@ fn caravan_bet_currencies_and_payout() {
     assert_eq!(funds(&pl), 155);
     assert_eq!(funds(&pl) + funds(&oc) + funds(&om), total_before);
 
-    // Overflow protection: huge funds do not wrap bid or pot.
+    // Overflow protection: huge funds do not wrap bid or pot across boundary and out-of-range basis points.
     let huge = purse_with(u32::MAX, &[(100, 100)]);
     assert_eq!(funds(&huge), u32::MAX);
+    for (bp, expected_bid) in [
+        (0u32, 0u32),
+        (1, u32::MAX / 10_000),
+        (9_999, ((u32::MAX as u64 * 9_999) / 10_000) as u32),
+        (10_000, u32::MAX),
+        (50_000, u32::MAX),
+    ] {
+        let hbet = bet_init(&huge, &huge, &huge, bp);
+        assert_eq!(hbet.bid, expected_bid, "bp={bp}");
+        assert!(hbet.bid <= hbet.opp_funds);
+        assert!(hbet.max_ante <= u32::MAX / 2);
+    }
     let hbet = bet_init(&huge, &huge, &huge, 10_000);
-    assert_eq!(hbet.bid, u32::MAX);
     assert_eq!(hbet.max_ante, u32::MAX / 2);
 }
 
@@ -608,4 +619,472 @@ fn caravan_joker_wipes_suit_or_rank() {
     a.side[0].hand[0] = Card::new(130, SUIT_JOKER, RANK_JOKER);
     a.side[0].hand_count = 1;
     assert!(!can_move(&a, &Move::play(0, SIDE_PLAYER, 0, 0)));
+}
+
+/// Independent plain Rust reference model of Caravan rules (laws 60.3 to 60.10), sharing zero code with C++.
+#[derive(Clone, Debug)]
+struct OracleSlot {
+    base: Card,
+    mods: Vec<Card>,
+}
+
+#[derive(Clone, Debug)]
+struct Oracle {
+    tracks: [[Vec<OracleSlot>; TRACKS]; 2],
+    hands: [Vec<Card>; 2],
+    decks: [Vec<Card>; 2],
+    opening_done: [bool; 2],
+    phase: u8,
+    turn: u8,
+    winner: u8,
+    end_reason: u8,
+    sold: [u8; TRACKS],
+    moves: u32,
+}
+
+impl Oracle {
+    fn from_game(g: &Game) -> Self {
+        let copy_track = |t: &Track| -> Vec<OracleSlot> {
+            (0..t.count as usize)
+                .map(|i| {
+                    let s = &t.slots[i];
+                    OracleSlot { base: s.base, mods: s.mods[..s.mod_count as usize].to_vec() }
+                })
+                .collect()
+        };
+        let copy_side_hand = |s: &Side| s.hand[..s.hand_count as usize].to_vec();
+        let copy_side_deck = |s: &Side| s.deck[..s.deck_count as usize].to_vec();
+        Self {
+            tracks: [
+                [copy_track(&g.table.tracks[0][0]), copy_track(&g.table.tracks[0][1]), copy_track(&g.table.tracks[0][2])],
+                [copy_track(&g.table.tracks[1][0]), copy_track(&g.table.tracks[1][1]), copy_track(&g.table.tracks[1][2])],
+            ],
+            hands: [copy_side_hand(&g.side[0]), copy_side_hand(&g.side[1])],
+            decks: [copy_side_deck(&g.side[0]), copy_side_deck(&g.side[1])],
+            opening_done: [g.side[0].opening_done != 0, g.side[1].opening_done != 0],
+            phase: g.phase,
+            turn: g.turn,
+            winner: g.winner,
+            end_reason: g.end_reason,
+            sold: g.sold,
+            moves: g.moves,
+        }
+    }
+
+    fn is_num(c: Card) -> bool {
+        (1..=4).contains(&c.suit) && (1..=10).contains(&c.rank)
+    }
+
+    fn is_face(c: Card) -> bool {
+        ((1..=4).contains(&c.suit) && (12..=14).contains(&c.rank)) || (c.suit == SUIT_JOKER && c.rank == RANK_JOKER)
+    }
+
+    fn track_val(tr: &[OracleSlot]) -> u32 {
+        tr.iter()
+            .map(|s| {
+                let kings = s.mods.iter().filter(|m| m.rank == RANK_KING).count() as u32;
+                (s.base.rank as u32) << kings
+            })
+            .sum()
+    }
+
+    fn track_suit(tr: &[OracleSlot]) -> u8 {
+        let Some(last) = tr.last() else { return 0 };
+        let mut suit = last.base.suit;
+        for m in &last.mods {
+            if m.rank == RANK_QUEEN {
+                suit = m.suit;
+            }
+        }
+        suit
+    }
+
+    fn track_dir(tr: &[OracleSlot]) -> u8 {
+        if tr.len() < 2 {
+            return DIR_NONE;
+        }
+        let prev = tr[tr.len() - 2].base.rank;
+        let last = tr[tr.len() - 1].base.rank;
+        let mut dir = match last.cmp(&prev) {
+            std::cmp::Ordering::Greater => DIR_UP,
+            std::cmp::Ordering::Less => DIR_DOWN,
+            std::cmp::Ordering::Equal => return DIR_NONE,
+        };
+        for m in &tr[tr.len() - 1].mods {
+            if m.rank == RANK_QUEEN {
+                dir = if dir == DIR_UP { DIR_DOWN } else { DIR_UP };
+            }
+        }
+        dir
+    }
+
+    fn track_winner(p: &[OracleSlot], o: &[OracleSlot]) -> u8 {
+        let vp = Self::track_val(p);
+        let vo = Self::track_val(o);
+        let pin = (21..=26).contains(&vp);
+        let oin = (21..=26).contains(&vo);
+        if pin && (!oin || vp > vo) {
+            SIDE_PLAYER
+        } else if oin && (!pin || vo > vp) {
+            SIDE_OPPONENT
+        } else {
+            SIDE_NONE
+        }
+    }
+
+    fn potential(&self) -> u32 {
+        let cards = self.hands[0].len() + self.hands[1].len() + self.decks[0].len() + self.decks[1].len();
+        let base_cards: usize = self.tracks.iter().flat_map(|s| s.iter()).map(Vec::len).sum();
+        (2 * cards + base_cards) as u32
+    }
+
+    fn can_move(&self, m: &Move) -> bool {
+        if self.phase == PHASE_OVER {
+            return false;
+        }
+        let me = self.turn as usize;
+        match m.kind {
+            MOVE_DISCARD_CARD => (m.hand_index as usize) < self.hands[me].len(),
+            MOVE_DISCARD_TRACK => {
+                self.phase == PHASE_WAR
+                    && m.target_side == self.turn
+                    && (m.target_track as usize) < TRACKS
+                    && !self.tracks[me][m.target_track as usize].is_empty()
+            }
+            MOVE_PLAY_CARD => {
+                let hi = m.hand_index as usize;
+                let ts = m.target_side as usize;
+                let tt = m.target_track as usize;
+                if hi >= self.hands[me].len() || ts > 1 || tt >= TRACKS {
+                    return false;
+                }
+                let card = self.hands[me][hi];
+                let tr = &self.tracks[ts][tt];
+                if Self::is_num(card) {
+                    if ts != me || tr.len() >= MAX_TRACK_CARDS {
+                        return false;
+                    }
+                    if !self.opening_done[me] {
+                        return tr.is_empty();
+                    }
+                    if tr.is_empty() {
+                        return true;
+                    }
+                    let last_rank = tr.last().unwrap().base.rank;
+                    if card.rank == last_rank {
+                        return false;
+                    }
+                    if tr.len() == 1 || card.suit == Self::track_suit(tr) {
+                        return true;
+                    }
+                    match Self::track_dir(tr) {
+                        DIR_NONE => true,
+                        DIR_UP => card.rank > last_rank,
+                        _ => card.rank < last_rank,
+                    }
+                } else if Self::is_face(card) {
+                    if self.phase != PHASE_WAR {
+                        return false;
+                    }
+                    let sl = m.target_slot as usize;
+                    if sl >= tr.len() {
+                        return false;
+                    }
+                    if card.rank == RANK_JACK {
+                        return true;
+                    }
+                    if tr[sl].mods.len() >= MAX_MODS {
+                        return false;
+                    }
+                    if card.rank == RANK_QUEEN {
+                        return sl + 1 == tr.len();
+                    }
+                    card.rank == RANK_KING || card.rank == RANK_JOKER
+                } else {
+                    false
+                }
+            }
+            _ => false,
+        }
+    }
+
+    fn legal_moves(&self) -> Vec<Move> {
+        let mut out = Vec::new();
+        if self.phase == PHASE_OVER {
+            return out;
+        }
+        let me = self.turn as usize;
+        for hi in 0..self.hands[me].len() {
+            let c = self.hands[me][hi];
+            if Self::is_num(c) {
+                for tt in 0..TRACKS {
+                    let mv = Move::play(hi as u8, self.turn, tt as u8, 0);
+                    if self.can_move(&mv) {
+                        out.push(mv);
+                    }
+                }
+            } else {
+                for ts in 0..2 {
+                    for tt in 0..TRACKS {
+                        for sl in 0..self.tracks[ts][tt].len() {
+                            let mv = Move::play(hi as u8, ts as u8, tt as u8, sl as u8);
+                            if self.can_move(&mv) {
+                                out.push(mv);
+                            }
+                        }
+                    }
+                }
+            }
+            out.push(Move::discard_card(hi as u8));
+        }
+        for tt in 0..TRACKS {
+            let mv = Move::discard_track(self.turn, tt as u8);
+            if self.can_move(&mv) {
+                out.push(mv);
+            }
+        }
+        out
+    }
+
+    fn apply(&mut self, m: &Move) {
+        assert!(self.can_move(m));
+        let me = self.turn as usize;
+        match m.kind {
+            MOVE_DISCARD_CARD => {
+                self.hands[me].remove(m.hand_index as usize);
+                if let Some(c) = self.decks[me].pop() {
+                    self.hands[me].push(c);
+                }
+            }
+            MOVE_DISCARD_TRACK => {
+                self.tracks[me][m.target_track as usize].clear();
+            }
+            MOVE_PLAY_CARD => {
+                let card = self.hands[me].remove(m.hand_index as usize);
+                let ts = m.target_side as usize;
+                let tt = m.target_track as usize;
+                if Self::is_num(card) {
+                    self.tracks[ts][tt].push(OracleSlot { base: card, mods: Vec::new() });
+                    if !self.opening_done[me] {
+                        if self.tracks[me].iter().all(|t| !t.is_empty()) {
+                            self.opening_done[me] = true;
+                        }
+                    } else if let Some(c) = self.decks[me].pop() {
+                        self.hands[me].push(c);
+                    }
+                } else {
+                    let sl = m.target_slot as usize;
+                    if card.rank == RANK_JACK {
+                        self.tracks[ts][tt].remove(sl);
+                    } else {
+                        self.tracks[ts][tt][sl].mods.push(card);
+                        if card.rank == RANK_JOKER {
+                            let target_base = self.tracks[ts][tt][sl].base;
+                            let by_suit = target_base.rank == RANK_ACE;
+                            for si in 0..2 {
+                                for ti in 0..TRACKS {
+                                    let mut kept = Vec::new();
+                                    for (k, slot) in self.tracks[si][ti].drain(..).enumerate() {
+                                        let is_target = si == ts && ti == tt && k == sl;
+                                        let hit = if by_suit { slot.base.suit == target_base.suit } else { slot.base.rank == target_base.rank };
+                                        if is_target || !hit {
+                                            kept.push(slot);
+                                        }
+                                    }
+                                    self.tracks[si][ti] = kept;
+                                }
+                            }
+                        }
+                    }
+                    if let Some(c) = self.decks[me].pop() {
+                        self.hands[me].push(c);
+                    }
+                }
+            }
+            _ => unreachable!(),
+        }
+        self.moves += 1;
+        let mut p_sold = 0;
+        let mut o_sold = 0;
+        for t in 0..TRACKS {
+            let w = Self::track_winner(&self.tracks[0][t], &self.tracks[1][t]);
+            self.sold[t] = w;
+            if w == SIDE_PLAYER {
+                p_sold += 1;
+            } else if w == SIDE_OPPONENT {
+                o_sold += 1;
+            }
+        }
+        if p_sold + o_sold == TRACKS {
+            self.phase = PHASE_OVER;
+            self.end_reason = END_SOLD;
+            self.winner = if p_sold > o_sold { SIDE_PLAYER } else { SIDE_OPPONENT };
+        } else if self.hands[me].is_empty() && self.decks[me].is_empty() {
+            self.phase = PHASE_OVER;
+            self.end_reason = END_EMPTY;
+            self.winner = 1 - self.turn;
+        } else {
+            if self.phase == PHASE_OPENING && self.tracks.iter().flat_map(|s| s.iter()).all(|t| !t.is_empty()) {
+                self.phase = PHASE_WAR;
+                self.opening_done = [true, true];
+            }
+            self.turn = 1 - self.turn;
+        }
+    }
+
+    fn assert_matches(&self, g: &Game, seed: u32) {
+        assert_eq!(g.phase, self.phase, "seed {seed} move {}", self.moves);
+        assert_eq!(g.turn, self.turn, "seed {seed} move {}", self.moves);
+        assert_eq!(g.winner, self.winner, "seed {seed} move {}", self.moves);
+        assert_eq!(g.end_reason, self.end_reason, "seed {seed} move {}", self.moves);
+        assert_eq!(g.sold, self.sold, "seed {seed} move {}", self.moves);
+        assert_eq!(g.moves, self.moves, "seed {seed} move {}", self.moves);
+        for s in 0..2 {
+            assert_eq!(g.side[s].opening_done != 0, self.opening_done[s], "seed {seed}");
+            assert_eq!(g.side[s].hand_count as usize, self.hands[s].len(), "seed {seed}");
+            assert_eq!(g.side[s].deck_count as usize, self.decks[s].len(), "seed {seed}");
+            assert_eq!(&g.side[s].hand[..g.side[s].hand_count as usize], self.hands[s].as_slice());
+            for t in 0..TRACKS {
+                let ct = &g.table.tracks[s][t];
+                let ot = &self.tracks[s][t];
+                assert_eq!(ct.count as usize, ot.len(), "seed {seed} move {} s={s} t={t}", self.moves);
+                assert_eq!(track_value(ct), Self::track_val(ot), "seed {seed} value s={s} t={t}");
+                assert_eq!(track_suit(ct), Self::track_suit(ot), "seed {seed} suit s={s} t={t}");
+                assert_eq!(track_dir(ct), Self::track_dir(ot), "seed {seed} dir s={s} t={t}");
+                for i in 0..ot.len() {
+                    assert_eq!(ct.slots[i].base, ot[i].base);
+                    assert_eq!(ct.slots[i].mod_count as usize, ot[i].mods.len());
+                    assert_eq!(&ct.slots[i].mods[..ct.slots[i].mod_count as usize], ot[i].mods.as_slice());
+                }
+            }
+        }
+        for t in 0..TRACKS {
+            assert_eq!(track_winner(&g.table.tracks[0][t], &g.table.tracks[1][t]), self.sold[t]);
+        }
+    }
+}
+
+struct TestRng(u64);
+impl TestRng {
+    fn next(&mut self) -> u64 {
+        let mut x = self.0;
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        self.0 = x;
+        x
+    }
+    fn below(&mut self, n: usize) -> usize {
+        (self.next() as usize) % n
+    }
+}
+
+fn random_deck(rng: &mut TestRng, count: usize, face_pct: usize, base_form: u32) -> Vec<Card> {
+    let mut out = Vec::with_capacity(count);
+    for i in 0..count {
+        let form = base_form + i as u32;
+        if rng.below(100) < face_pct {
+            let k = rng.below(14);
+            if k >= 12 {
+                out.push(Card::new(form, SUIT_JOKER, RANK_JOKER));
+            } else {
+                let suit = (rng.below(4) + 1) as u8;
+                let rank = [RANK_JACK, RANK_QUEEN, RANK_KING][k % 3];
+                out.push(Card::new(form, suit, rank));
+            }
+        } else {
+            let suit = (rng.below(4) + 1) as u8;
+            let rank = (rng.below(10) + 1) as u8;
+            out.push(Card::new(form, suit, rank));
+        }
+    }
+    out
+}
+
+/// 60.10, 60.11: 10,000 random games match an independent plain Rust oracle move by move, strictly decrease Phi, and terminate within bounds.
+#[test]
+fn caravan_oracle_ten_thousand_games() {
+    assert_eq!(std::mem::size_of::<Game>(), 9724);
+    assert_eq!(std::mem::size_of::<Table>(), 5208);
+
+    let mut trng = TestRng(0xCAFE_BABE_1234_5678);
+    let mut total_moves = 0u64;
+    for game_idx in 0..10_000u32 {
+        let n0 = 30 + trng.below(51); // 30..=80
+        let n1 = 30 + trng.below(51);
+        let fp0 = if game_idx % 20 == 0 { 60 } else { trng.below(61) };
+        let fp1 = trng.below(61);
+        let d0 = random_deck(&mut trng, n0, fp0, 1);
+        let d1 = random_deck(&mut trng, n1, fp1, 1000);
+        let seed = (trng.next() as u32) | 1;
+        let mut g = start(&d0, &d1, seed).expect("random valid deck starts");
+        let mut oracle = Oracle::from_game(&g);
+        oracle.assert_matches(&g, seed);
+
+        while oracle.phase != PHASE_OVER {
+            let legal = oracle.legal_moves();
+            assert!(!legal.is_empty(), "non-terminal state must have a legal move");
+            assert!(g.side[g.turn as usize].hand_count >= 1);
+            for mv in &legal {
+                assert!(can_move(&g, mv), "seed {seed} move {} legal mismatch: {mv:?}", oracle.moves);
+            }
+            // Probe 3 random possibly-illegal moves and verify parity and no state mutation on rejection.
+            for _ in 0..3 {
+                let probe = Move {
+                    kind: trng.below(4) as u8,
+                    hand_index: trng.below(HAND_SIZE + 2) as u8,
+                    target_side: trng.below(3) as u8,
+                    target_track: trng.below(TRACKS + 1) as u8,
+                    target_slot: trng.below(MAX_TRACK_CARDS + 1) as u8,
+                    pad: [0; 3],
+                };
+                let ok_o = oracle.can_move(&probe);
+                assert_eq!(can_move(&g, &probe), ok_o, "seed {seed} probe {probe:?}");
+                if !ok_o {
+                    let before = digest(&g);
+                    assert!(!apply(&mut g, &probe));
+                    assert_eq!(digest(&g), before);
+                }
+            }
+            let phi_before = oracle.potential();
+            let chosen = legal[trng.below(legal.len())];
+            assert!(apply(&mut g, &chosen));
+            oracle.apply(&chosen);
+            assert!(oracle.potential() < phi_before, "Phi must strictly decrease");
+            oracle.assert_matches(&g, seed);
+            assert!(g.moves <= 2 * g.initial_cards);
+            total_moves += 1;
+        }
+    }
+    assert!(total_moves > 100_000, "unexpectedly few moves: {total_moves}");
+}
+
+/// 60.11: Identical seeds and move sequences produce bit-for-bit identical state and pinned cross-platform digests.
+#[test]
+fn caravan_same_seed_same_game() {
+    let run_fixed = |seed: u32| -> (Game, u64) {
+        let d0 = standard_deck(36, 1);
+        let d1 = standard_deck(42, 100);
+        let mut g = start(&d0, &d1, seed).unwrap();
+        let mut trng = TestRng(u64::from(seed) ^ 0xA5A5_5A5A);
+        for _ in 0..40 {
+            if g.phase == PHASE_OVER {
+                break;
+            }
+            let oracle = Oracle::from_game(&g);
+            let legal = oracle.legal_moves();
+            let mv = legal[trng.below(legal.len())];
+            assert!(apply(&mut g, &mv));
+        }
+        let d = digest(&g);
+        (g, d)
+    };
+    let (g1, d1) = run_fixed(0x1357_2468);
+    let (g2, d2) = run_fixed(0x1357_2468);
+    assert_eq!(g1, g2);
+    assert_eq!(d1, d2);
+    let (_, d3) = run_fixed(0x2468_1357);
+    assert_ne!(d1, d3);
+    assert_eq!(d1, 0x7179_0de8_dba3_73d4);
+    assert_eq!(d3, 0x9164_dadd_66ee_13b1);
 }

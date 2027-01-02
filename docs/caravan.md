@@ -28,7 +28,7 @@ Peak memory during an opponent decision is one `CaravanGame` (9,724 B) plus one 
 
 All rules, betting, random numbers, and AI scoring use pure integer arithmetic with zero floating-point operations:
 
-- `max_bet_bp` is stored in basis points (`0..10000`) instead of a float; the opponent bid is `(funds / 10000) * bp + ((funds % 10000) * bp) / 10000` so intermediate multiplication cannot overflow `uint32_t`.
+- `max_bet_bp` is stored in basis points (`0..10000`) instead of a float; the opponent bid is `uint64_t(funds) * bp / 10000` (at most `UINT32_MAX * 10000 < 2^46`, so it cannot overflow `uint64_t`).
 - Opponent skill is an integer in `0..1000`, mapping face-card share linearly from `0` at `<= 10%` to `1000` at `>= 35%`.
 - Random numbers come from `xorshift32` with `caravan_rng_below(rng, n)` computed as `(uint64_t(x) * n) >> 32`. The same seed and moves produce the exact same state and digest on every PC and console.
 - A track's active suit and direction are always derived on demand from its last two base cards and any Queens attached to the last card. Nothing caches suit or direction, so Jack and Joker removals can never leave stale direction or suit state behind.
@@ -56,6 +56,15 @@ On the 300 MHz PlayStation 2 EE, one 1/30 s picture has 10,000,000 cycles. A typ
 | `CV-4` | `no_track_cap` (`MaxTrack = 1`) | 231 | 6 | violates `TrackBounds` |
 | `CV-5` | `attack_in_opening` | 13 | 3 | violates `NoFaceInOpening` |
 | `CV-6` | `stuck_opening` | 112 | 5 | violates `OpeningGuard` |
+
+Two bounded ESBMC 9.0.3 checks (`--32`, Bitwuzla 0.9.0, each re-run with `-DREACHED` to prove non-vacuity) run via `python3 proofs/esbmc/run.py caravan`:
+
+| Check | Proved | Time | Result |
+|---|---|---:|---|
+| `proofs/esbmc/caravan.cpp` | On two `CaravanTrack` values (`0..3` slots, up to `3` King/Queen modifiers each): `value <= 240`, `suit in 0..4` (`0` iff empty), `dir in 0..2` (`NONE` when `< 2` cards or equal adjacent base ranks), and exact `caravan_track_winner` sale/tie logic (`60.4`, `60.9`, `60.13`) | 3 s | holds |
+| `proofs/esbmc/caravan_bet.cpp` | For arbitrary 32-bit caps purses (`total <= UINT32_MAX`), `bid <= opp_funds`, and `ante <= max_ante`: `pot == 2 * ante`, accepted bets settle, exact per-purse transfers (merchant first, carry remainder; loser pays exact ante), and refused double-settle leaves all purses unchanged (`60.2`) | 5 s | holds |
+
+64-bit nonlinear divisions (`bid64 = uint64_t(of) * bp / 10000` and `bid / 10`) and multi-currency spending across unsorted denominations exceed ESBMC's solver budget and are covered instead by boundary and unit tests in `caravan_bet_currencies_and_payout`. Full-game move legality, phase transitions, and termination across up to `24`-card tracks and `272`-card decks are covered by `Caravan.tla` and the 10,000-game plain Rust oracle (`caravan_oracle_ten_thousand_games`).
 
 ## What was turned down and why
 

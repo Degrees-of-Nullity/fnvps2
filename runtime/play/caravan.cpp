@@ -151,8 +151,7 @@ void caravan_bet_init(CaravanBet &bet, const CaravanPurse &player, const Caravan
     const uint32_t pf = caravan_funds(player);
     const uint32_t of = sat_add_u32(caravan_funds(opp_carry), caravan_funds(opp_merchant));
     const uint32_t bp = u32_min(max_bet_bp, CARAVAN_BET_BP_SCALE);
-    const uint64_t bid64 = (uint64_t(of) / CARAVAN_BET_BP_SCALE) * uint64_t(bp) +
-                           ((uint64_t(of) % CARAVAN_BET_BP_SCALE) * uint64_t(bp)) / CARAVAN_BET_BP_SCALE;
+    const uint64_t bid64 = (uint64_t(of) * uint64_t(bp)) / CARAVAN_BET_BP_SCALE;
     const uint32_t bid = bid64 > UINT32_MAX ? UINT32_MAX : uint32_t(bid64);
     const uint32_t cap_limit = u32_min(u32_min(pf, of), UINT32_MAX / 2u);
     const uint32_t max_ante = sat_add_u64_to_u32(bid, bid / 2u);
