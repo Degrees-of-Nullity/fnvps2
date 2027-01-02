@@ -259,6 +259,8 @@ fn people_who_are_seen_from_near_have_the_net_and_no_triangle_more() {
             let (a, notes, models, _) = actor::beside(&game, &who, &options).unwrap();
             assert!(notes.iter().any(|n| *n == format!("the head is the net of {own} triangles")), "{id}, {triangles}: {notes:?}");
             let body = &models.made;
+            // Without those that close an end when something has come off.
+            let drawn = a.triangle_tags.iter().filter(|t| **t & 24 == 0).count();
             let of = |g: Group| (0..body.triangles.len()).filter(|&i| body.vertices[body.triangles[i][0] as usize].group == g && body.tri_tags.get(i).is_none_or(|t| t & 24 == 0)).map(|i| body.triangles[i]).collect::<Vec<_>>();
             let face = of(Group::Face);
             assert_eq!(face.len(), own, "{id}, {triangles}: the net has lost triangles, or something else is a face too");
@@ -271,17 +273,16 @@ fn people_who_are_seen_from_near_have_the_net_and_no_triangle_more() {
             let moving = |k: usize| a.points.iter().filter(|p| length(p.shift[k]) > 0.05).count();
             if triangles < 800 {
                 assert_eq!((holes, of(Group::Mouth).len(), moving(0)), (3, 0, 0), "{id}: a mouth that never opens needs neither a hole nor what is behind it");
-                // Without a net it had 600 and at most 16 of the closed skin's caps.
-                assert!(a.triangles.len() <= 600, "{id}: {} triangles", a.triangles.len());
-                println!("{id}, {triangles}: {} triangles, {} points", a.triangles.len(), a.points.len());
+                assert!(drawn <= 600, "{id}: {drawn} triangles");
+                println!("{id}, {triangles}: {drawn} triangles, {} points", a.points.len());
                 continue
             }
             assert_eq!(holes, 4, "{id}, {triangles}");
-            // The face's share is 0.35 and 70 more for what moves; what the net leaves of it is not used, and a closed skin gives up 12 more. The caps come on top.
-            let most = triangles - ((triangles as f32 * 0.35) as usize + 70).saturating_sub(own) - if triangles < 1600 { 12 } else { 0 } + 32;
-            assert!(a.triangles.len() <= most, "{id}, {triangles}: {} triangles, {most} at most", a.triangles.len());
+            // The face's share is 0.35 and 70 more for what moves; what the net leaves of it is not used, but for 24 that a closed skin gets.
+            let most = triangles - ((triangles as f32 * 0.35) as usize + 70).saturating_sub(own) + 24;
+            assert!(drawn <= most, "{id}, {triangles}: {drawn} triangles, {most} at most");
             assert!(moving(0) >= 40 && moving(1) >= 6, "{id}, {triangles}: {} points of the mouth and {} of the lids move", moving(0), moving(1));
-            println!("{id}, {triangles}: {} triangles, {} points; {} move with the mouth, {} with the lids", a.triangles.len(), a.points.len(), moving(0), moving(1));
+            println!("{id}, {triangles}: {drawn} triangles, {} points; {} move with the mouth, {} with the lids", a.points.len(), moving(0), moving(1));
         }
     }); });
 }

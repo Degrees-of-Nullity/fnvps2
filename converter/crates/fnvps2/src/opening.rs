@@ -47,7 +47,7 @@ const DRAWN: u32 = 12;
 /// `MAX_BODIES` in runtime/ee/renderer.h.
 const MOST_BODIES: usize = 40;
 /// The player's own body, seen from behind and never from near by.
-const MINE: actor::Options = actor::Options { triangles: actor::PLAYER_TRIANGLES, bones: 40, sheet: [256, 128], colors: gamedata::Grade::NONE.by, crouches: true, closed: false };
+const MINE: actor::Options = actor::Options { triangles: actor::PLAYER_TRIANGLES, bones: 40, sheet: [256, 128], colors: gamedata::Grade::NONE.by, crouches: true, closed: true };
 /// The arms before the player's own eyes, made for every body above. `None`: the weapon there is held by nobody, and all files are what they were
 /// without. The numbers: `docs/hands.md`.
 const HANDS: Option<actor::Options> = Some(actor::Options { triangles: 500, bones: 36, sheet: [128, 128], colors: gamedata::Grade::NONE.by, crouches: false, closed: false });

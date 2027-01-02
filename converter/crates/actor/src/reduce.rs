@@ -231,8 +231,8 @@ impl Body {
     }
 
     /// Reduces each distinct meat-cap partition (`torso_cap` bit 3 / `piece_cap` bit 4) to about `per_cap` triangles
-    /// so caps stay small without being pruned away or charging against the body budget.
-    pub fn lessen_caps(&mut self, per_cap: usize) {
+    /// so caps stay small without being pruned away or charging against the body budget. Those that `may` not be reduced stay as they are.
+    pub fn lessen_caps(&mut self, per_cap: usize, may: impl Fn(u32) -> bool) {
         if self.tri_tags.len() != self.triangles.len() {
             return;
         }
@@ -253,7 +253,7 @@ impl Body {
         let places: Vec<V3> = self.vertices.iter().map(|v| v.position).collect();
         let adapter = VertexDataAdapter::new(meshopt::typed_to_bytes(&places), 12, 0).expect("three floats a point");
         for (tag, tris) in caps {
-            let reduced = if tris.len() > per_cap && per_cap > 0 {
+            let reduced = if tris.len() > per_cap && per_cap > 0 && may(tag) {
                 let mut err = 0.0;
                 let out = meshopt::simplify(tris.as_flattened(), &adapter, per_cap * 3, 1e6, SimplifyOptions::ErrorAbsolute | SimplifyOptions::Permissive, Some(&mut err));
                 let r = out.as_chunks::<3>().0.to_vec();

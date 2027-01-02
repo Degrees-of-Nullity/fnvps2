@@ -78,12 +78,18 @@ fn without_caps(b: &Body) -> Body {
     Body { vertices: b.vertices.clone(), triangles, tri_tags }
 }
 
-/// Of which part a point is. A drawn net has points where the game has none, and all of it is face.
-fn part_of(v: &Vertex, known: &HashMap<Key, usize>) -> usize {
+/// The part that the bone is of which holds most of a point.
+fn by_bone(v: &Vertex, bones: &[String]) -> usize {
+    let bone = v.holds.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or("", |h| &bones[h.0]);
+    PARTS.iter().position(|p| p.1.iter().any(|n| bone.contains(n))).unwrap_or(PARTS.len() - 1)
+}
+
+/// Of which part a point is. A drawn net has points where the game has none, and all of it is face; so has a closed skin, and there its own bone tells.
+fn part_of(v: &Vertex, known: &HashMap<Key, usize>, bones: &[String]) -> usize {
     match v.group {
         Group::Hair => 0,
         Group::Face | Group::Eye | Group::Mouth => HEAD,
-        _ => known.get(&key(v.position)).copied().unwrap_or(PARTS.len() - 1),
+        _ => known.get(&key(v.position)).copied().unwrap_or_else(|| by_bone(v, bones)),
     }
 }
 
@@ -91,11 +97,8 @@ fn part_of(v: &Vertex, known: &HashMap<Key, usize>) -> usize {
 pub fn fits(m: &Models) -> Vec<Fit> {
     let (full, dressed, made) = (without_caps(&m.full), without_caps(&m.dressed), without_caps(&m.made));
     let mut part: HashMap<Key, usize> = HashMap::new();
-    for v in &full.vertices {
-        let bone = v.holds.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or("", |h| &m.bones[h.0]);
-        part.entry(key(v.position)).or_insert_with(|| PARTS.iter().position(|p| p.1.iter().any(|n| bone.contains(n))).unwrap_or(PARTS.len() - 1));
-    }
-    let of = |b: &Body, i: u32| part_of(&b.vertices[i as usize], &part);
+    for v in &full.vertices { part.entry(key(v.position)).or_insert_with(|| by_bone(v, &m.bones)); }
+    let of = |b: &Body, i: u32| part_of(&b.vertices[i as usize], &part, &m.bones);
     let places = |b: &Body| -> Vec<V3> { b.vertices.iter().map(|v| at(&v.holds, &m.still)).collect() };
     let surface = |b: &Body| -> Vec<[V3; 3]> { let p = places(b); b.triangles.iter().map(|t| t.map(|i| p[i as usize])).collect() };
     let far = |p: V3, to: &[[V3; 3]]| to.iter().map(|t| to_triangle(p, t)).fold(f32::MAX, f32::min).sqrt();
@@ -134,7 +137,7 @@ mod tests {
         let v = |group: Group, at: V3| Vertex { position: at, drawn: at, normal: [0.0, 0.0, 1.0], uv: [0.0; 2], color: [1.0; 3], texture: 0, holds: vec![(0, 1.0, at)], group, keep: false, shift: [[0.0; 3]; 2], other: None };
         let (there, elsewhere) = ([1.0, 2.0, 3.0], [9.0, 9.0, 9.0]);
         let known = HashMap::from([(key(there), 2)]);
-        let parts = [Group::Hair, Group::Face, Group::Eye, Group::Mouth, Group::Rest].map(|g| [there, elsewhere].map(|at| PARTS[part_of(&v(g, at), &known)].0));
+        let parts = [Group::Hair, Group::Face, Group::Eye, Group::Mouth, Group::Rest].map(|g| [there, elsewhere].map(|at| PARTS[part_of(&v(g, at), &known, &["Bip01 Spine".into()])].0));
         assert_eq!(parts, [["hair"; 2], ["head"; 2], ["head"; 2], ["head"; 2], ["legs", "trunk"]]);
     }
 

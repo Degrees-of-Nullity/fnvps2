@@ -3,10 +3,11 @@
 use actor::{measure, Options, PLAYER_TRIANGLES};
 use gamedata::{Game, People};
 
-/// A little more than the largest body when this was written, 224,736 bytes.
-const MOST_BYTES: usize = 226_000;
-/// Of each part: the fewest triangles, how far the game's surface may be from ours and ours from the game's, in units, and holes.
-const LIMITS: [(&str, usize, f32, f32, usize); 7] = [("hair", 0, 3.5, 1.5, 3), ("feet", 60, 1.5, 1.5, 0), ("legs", 90, 2.0, 2.0, 0), ("hands", 80, 2.0, 2.0, 0), ("head", 404, 2.0, 1.5, 0), ("arms", 120, 2.6, 2.0, 0), ("trunk", 85, 2.2, 2.0, 0)];
+/// A little more than the largest body when this was written, 227,056 bytes.
+const MOST_BYTES: usize = 230_000;
+/// Of each part: the fewest triangles, how far the game's surface may be from ours and ours from the game's, in units, and holes. A closed skin does not
+/// go into an armpit, between thighs or under a chest: what one sees of somebody is asked by `nothing_large_is_lost_of_anybody`.
+const LIMITS: [(&str, usize, f32, f32, usize); 7] = [("hair", 0, 3.5, 1.5, 3), ("feet", 60, 1.5, 1.5, 0), ("legs", 90, 6.5, 2.0, 0), ("hands", 80, 2.0, 2.0, 0), ("head", 404, 2.0, 1.5, 0), ("arms", 120, 5.5, 2.5, 0), ("trunk", 85, 7.5, 3.8, 0)];
 
 /// 19.15. `FNVPS2_GAME=<folder> cargo test --release -p actor --test player -- --ignored --nocapture`
 #[test]
@@ -25,9 +26,12 @@ fn every_look_of_the_player_is_whole() {
     assert!(wrong.is_empty(), "{} are not good:\n{}", wrong.len(), wrong.join("\n"));
 }
 
+/// Triangles without those that close an end when something has come off.
+fn drawn(a: &actor::Actor) -> usize { a.triangle_tags.iter().filter(|t| **t & 24 == 0).count() }
+
 fn judge(game: &Game, people: &People, options: &Options, (race, woman): (u32, bool)) -> Vec<String> {
     let (actor, _, fits) = measure(game, &gamedata::story::player(people, race, woman).unwrap(), options).unwrap();
-    let (triangles, bytes) = (actor.triangles.len(), actor.write().unwrap().len());
+    let (triangles, bytes) = (drawn(&actor), actor.write().unwrap().len());
     let all = format!("{triangles} triangles, {bytes} bytes");
     let who = format!("{race:08X} {}", if woman { "woman" } else { "man" });
     println!("{who}: {all}\n{}", fits.iter().map(|f| format!("  {f}\n")).collect::<String>());
@@ -42,7 +46,7 @@ fn every_look_of_the_player_has_a_drawn_face() {
     let game = Game::open(std::path::Path::new(&std::env::var("FNVPS2_GAME").expect("FNVPS2_GAME"))).unwrap();
     let people = game.people().unwrap();
     let without: Vec<String> = [0x19, 0x38E5, 0x38E6, 0x424A].into_iter().flat_map(|r| [(r, false), (r, true)]).filter_map(|(race, woman)| {
-        let (_, notes) = actor::make_person(&game, &gamedata::story::player(&people, race, woman).unwrap(), &Options { triangles: PLAYER_TRIANGLES, crouches: true, closed: false, ..Options::default() }).unwrap();
+        let (_, notes) = actor::make_person(&game, &gamedata::story::player(&people, race, woman).unwrap(), &Options { triangles: PLAYER_TRIANGLES, crouches: true, ..Options::default() }).unwrap();
         (!notes.iter().any(|n| n.starts_with("the head is the net of"))).then(|| format!("{race:08X} {woman}: {notes:?}"))
     }).collect();
     assert!(without.is_empty(), "{}", without.join("\n"));
@@ -100,7 +104,7 @@ fn a_player_wearing_00104184_differs_from_bare() {
         let head_pts = a_suit.points.iter().filter(|p| p.first.bone == head || p.second.is_some_and(|s| s.bone == head)).count();
         println!("{race:08X} {woman}: bare h={:.1} t={} b={}, suit h={:.1} t={} head_pts={} b={}", a_bare.height, a_bare.triangles.len(), b_bare.len(), a_suit.height, a_suit.triangles.len(), head_pts, b_suit.len());
         assert_ne!(b_bare, b_suit, "{race:08X} {woman}: actor bytes unchanged");
-        assert!(a_suit.triangles.len() >= 1000 && a_suit.triangles.len() <= options.triangles, "{race:08X} {woman}: suit tris {}", a_suit.triangles.len());
+        assert!(a_suit.triangles.len() >= 1000 && drawn(&a_suit) <= options.triangles, "{race:08X} {woman}: suit tris {}", a_suit.triangles.len());
         assert!(a_suit.height >= a_bare.height - 3.0, "{race:08X} {woman}: suit height {:.1} vs bare {:.1}", a_suit.height, a_bare.height);
         assert!(head_pts >= 100, "{race:08X} {woman}: only {head_pts} points on head bone");
         assert!(!a_suit.textures.is_empty(), "{race:08X} {woman}: no texture sheet");
@@ -124,7 +128,7 @@ fn a_player_wearing_000ee47b_keeps_head_on_all_looks() {
         let head = a_suit.bones.iter().position(|b| b.role == 1).expect("head bone");
         let head_pts = a_suit.points.iter().filter(|p| p.first.bone == head || p.second.is_some_and(|s| s.bone == head)).count();
         println!("{race:08X} {woman}: bare h={:.1}, suit h={:.1} t={} head_pts={} b={}", a_bare.height, a_suit.height, a_suit.triangles.len(), head_pts, b_suit.len());
-        assert!(a_suit.triangles.len() >= 1000 && a_suit.triangles.len() <= options.triangles, "{race:08X} {woman}: suit tris {}", a_suit.triangles.len());
+        assert!(a_suit.triangles.len() >= 1000 && drawn(&a_suit) <= options.triangles, "{race:08X} {woman}: suit tris {}", a_suit.triangles.len());
         assert!(a_suit.height >= a_bare.height - 3.0, "{race:08X} {woman}: suit height {:.1} vs bare {:.1}", a_suit.height, a_bare.height);
         assert!(head_pts >= 100, "{race:08X} {woman}: only {head_pts} points on head bone");
         assert!(b_suit.len() <= MOST_BYTES, "{race:08X} {woman}: suit {} bytes > {MOST_BYTES}", b_suit.len());
@@ -166,7 +170,7 @@ fn a_player_wearing_00075201_keeps_all_kept_parts() {
         let head = a_suit.bones.iter().position(|b| b.role == 1).expect("head bone");
         let head_pts = a_suit.points.iter().filter(|p| p.first.bone == head || p.second.is_some_and(|s| s.bone == head)).count();
         println!("00000019 {woman} 00075201: bare h={:.1}, suit h={:.1} t={} head_pts={} b={}", a_bare.height, a_suit.height, a_suit.triangles.len(), head_pts, b_suit.len());
-        assert!(a_suit.triangles.len() >= 1190 && a_suit.triangles.len() <= options.triangles);
+        assert!(a_suit.triangles.len() >= 1190 && drawn(&a_suit) <= options.triangles);
         assert!(a_suit.height >= a_bare.height - 3.0);
         assert!(head_pts >= 100);
         assert!(b_suit.len() <= MOST_BYTES);

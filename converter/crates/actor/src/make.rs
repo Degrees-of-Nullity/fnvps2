@@ -185,7 +185,7 @@ const FINE: f32 = 0.5;
 /// Of what is seen from near, clothes and all, the way of making it that looks most like the game's from ahead, from behind and from both sides.
 fn build(game: &Game, who: &Person, options: &Options, style: &Style) -> Result<Built, Box<dyn Error>> {
     let first = build_with(game, who, options, style, lining::GAPS[0])?;
-    let closed = options.closed && options.triangles < CLOSED_BELOW && !options.crouches;
+    let closed = options.closed && !who.hands && !who.is_creature();
     if closed || who.hands || who.is_creature() {
         return Ok(first);
     }
@@ -261,7 +261,7 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
     if style.baked_light {
         bake_styled_textures(game, who, &full, &mut uses);
     }
-    let closed = options.closed && options.triangles < CLOSED_BELOW && !whole_seen && !who.is_creature();
+    let closed = options.closed && !who.hands && !who.is_creature();
     let bare = |v: &Vertex| v.group == Group::Rest && uses[v.texture].complexion.is_some();
     let cloth = |v: &Vertex| v.group == Group::Rest && uses[v.texture].complexion.is_none() && !uses[v.texture].cutout;
     let (skin, hidden) = cover::undress(&mut body, &some(3), bare, cloth, |v, pose| facing(v, pose, &skeleton));
@@ -308,8 +308,11 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
     if whole_seen {
         body.keep_neck();
     }
+    let left = options.triangles as f32 * (1.0 - shares.iter().map(|s| s.1).sum::<f32>());
+    body.lessen(Group::Thing, (left * body.share_of_things() * THING) as usize);
     if closed {
-        if !close(game, who, &full, &mut body, &mut uses, &skeleton, &some(1), &fewer, spared > 0, &mut notes) {
+        let all = Options { triangles: (fewer.triangles + if crowd { BACK_FAR } else { BACK }).min(options.triangles), ..options.clone() };
+        if !close(game, who, &full, &mut body, &mut uses, &skeleton, &some(1), &all, spared > 0, &mut notes) {
             // Then the layers, and all as it is for them: the body is gone by now, and the head has fewer triangles.
             let mut layers = build(game, who, &Options { closed: false, ..options.clone() }, style)?;
             layers.0.1.push("no closed skin could be made".into());
@@ -317,8 +320,6 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
         }
         notes.push("one closed skin".into());
     }
-    let left = options.triangles as f32 * (1.0 - shares.iter().map(|s| s.1).sum::<f32>());
-    body.lessen(Group::Thing, (left * body.share_of_things() * THING) as usize);
     let mut keep: Vec<usize> = skeleton.find(HEAD).into_iter().collect();
     let held = skeleton.find(WEAPON).filter(|_| !who.is_creature());
     keep.extend(held);
@@ -347,7 +348,8 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
     let worst = |b: &Body| poses.iter().map(|p| distance(&whole, b, p)).fold((0.0f32, 0.0f32), |a, b| (a.0.max(b.0), a.1.max(b.1)));
     body.two_bones();
     body.weld();
-    body.lessen_caps(4);
+    // The ends that a closed skin is cut at are flat and go round its rim.
+    body.lessen_caps(4, |tag| !closed || tag & 7 == 2);
     let head = skeleton.find(HEAD).filter(|h| bones.contains(h));
     let neck = head.map(|h| skeleton.bind[h].translation);
     let mut larger: Vec<(usize, V3, f32)> = head.zip(neck).map(|(h, n)| (h, n, HEAD_DETAIL)).into_iter().collect();
@@ -363,14 +365,15 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
             larger.extend(both.map(|b| (b, skeleton.bind[b].translation, by)));
         }
     }
-    let error = body.simplify(fewer.triangles, &some(2), |v| std::array::from_fn(|k| {
+    let error = if closed { 0.0 } else { body.simplify(fewer.triangles, &some(2), |v| std::array::from_fn(|k| {
         v.position[k] + larger.iter().map(|(b, from, by)| (v.position[k] - from[k]) * v.holds.iter().filter(|h| h.0 == *b).map(|h| h.1).sum::<f32>() * (by - 1.0)).sum::<f32>()
-    }));
+    })) };
     cover::draw_in(&mut body, &under, &skeleton.bind);
     let whole_skin = closed.then(|| wrap::pieces(&body, |v| uses[v.texture].path == CLOSED));
     if let Some((pieces, open)) = whole_skin { notes.push(format!("skins that hang together: {pieces}; open edges: {open}")) }
     notes.push(format!("{} bones of {} that hold something; {} triangles of {}, moved by {error:.2} units", bones.len(), before.len(), body.triangles.len(), read.0));
-    if body.triangles.len() > options.triangles + if closed { ALL } else { 0 } {
+    // What closes an end is only drawn when something has come off.
+    if body.tri_tags.iter().filter(|t| !closed || **t & CAP_BITS == 0).count() > options.triangles {
         notes.push("the triangle budget cannot be reached".into());
     }
     let off = worst(&body);
@@ -501,16 +504,14 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
 }
 
 /// How many times larger than they are these count when the closed skin gives up triangles.
-const LARGER: [(&str, f32); 3] = [("Hand", 2.0), ("Foot", 1.5), ("Forearm", 1.15)];
+const LARGER: [(&str, f32); 4] = [("Hand", 2.0), ("Foot", 1.5), ("UpperArm", 1.4), ("Forearm", 1.15)];
 /// Extra shoulder weight on crowd bodies (< TALKER) so hand priority does not collapse the shoulder into a spike.
 const LARGER_CROWD_SHOULDER: (&str, f32) = ("Clavicle", 1.5);
-/// What closes a part that comes off was not counted before, and costs nothing here: so many more.
-const ALL: usize = 32;
-/// Crowd bodies (< TALKER) keep total triangles, points, and bytes strictly <= legacy.
-const ALL_CROWD: usize = 12;
 const LARGER_HAT: f32 = 2.0;
-/// With so many triangles the layers hold, and are nearer to the game's.
-const CLOSED_BELOW: usize = 1100;
+/// What a net leaves of the head's share is not used, for its points are less often shared. A closed skin shares all of its own and gets so many back:
+/// near by, and as one of a crowd, but never more than were ordered. What closes an end is not counted: it is only drawn when something has come off.
+const BACK: usize = 24;
+const BACK_FAR: usize = 4;
 /// What a picture of a closed skin is called.
 const CLOSED: &str = "a closed skin";
 /// Who has as many triangles is talked to, and keeps the whole face.
@@ -540,22 +541,26 @@ fn close(game: &Game, who: &Person, full: &Body, body: &mut Body, uses: &mut Vec
     body.triangles.retain(|_| *keep.next().expect("one each"));
     let mut keep = stays.iter();
     body.tri_tags.retain(|_| *keep.next().expect("one each"));
-    // The caps are lessened later, to 4 triangles each.
-    let caps: std::collections::BTreeSet<u32> = body.tri_tags.iter().copied().filter(|t| t & 24 != 0).collect();
-    let heads = body.tri_tags.iter().filter(|t| **t & 24 == 0).count() + 4 * caps.len();
+    let heads = body.tri_tags.iter().filter(|t| **t & CAP_BITS == 0).count();
     let extra_shoulder = (options.triangles < TALKER).then_some(LARGER_CROWD_SHOULDER);
     let larger: Vec<(usize, V3, f32)> = LARGER.iter().copied().chain(extra_shoulder).flat_map(|(n, by)| ["L", "R"].map(|s| (format!("Bip01 {s} {n}"), by))).chain([(HEAD.into(), LARGER_HAT)]).filter_map(|(n, by)| skeleton.find(&n).map(|b| (b, skeleton.bind[b].translation, by))).collect();
     let detail = |v: &Vertex| -> V3 { std::array::from_fn(|k| v.position[k] + larger.iter().map(|(b, from, by)| (v.position[k] - from[k]) * v.holds.iter().filter(|h| h.0 == *b).map(|h| h.1).sum::<f32>() * (by - 1.0)).sum::<f32>()) };
-    let extra = if options.triangles < TALKER { ALL_CROWD } else { ALL };
-    let budget = (options.triangles + extra).saturating_sub(heads);
+    let budget = options.triangles.saturating_sub(heads);
     let Some(made) = wrap::wrap(full, &is_in, &is_hat, &lid, skeleton, poses, budget, uses.len(), &paints, &detail, open) else { return false };
     notes.push(format!("{heads} triangles of head, {} of skin", made.body.triangles.len()));
-    let first = body.vertices.len() as u32;
-    body.vertices.extend(made.body.vertices);
-    body.triangles.extend(made.body.triangles.iter().map(|t| t.map(|i| i + first)));
-    body.tri_tags.extend(made.body.tri_tags);
+    put_on(body, made.body);
     uses.extend(made.pictures.into_iter().zip(made.shares).zip(made.worn).map(|((p, share), worn)| Use { path: CLOSED.into(), cutout: p.rgba.iter().any(|c| c[3] == 0), dye: None, complexion: None, made: Some(p), share, worn, unlit: false, shine: [0.0; 3], glow: None }));
     true
+}
+
+/// The skin in place of the clothes, whose points go: a sheet of it has the same places in the same picture, and would be joined to them, with the light
+/// of whichever side of the cloth came first.
+fn put_on(body: &mut Body, skin: Body) {
+    let first = body.vertices.len() as u32;
+    body.vertices.extend(skin.vertices);
+    body.triangles.extend(skin.triangles.iter().map(|t| t.map(|i| i + first)));
+    body.tri_tags.extend(skin.tri_tags);
+    body.compact();
 }
 
 /// Poses a second for who sits or lies: they hardly move, and the loops are long.
@@ -1414,6 +1419,20 @@ fn mix_keeping_unlit(sheet: &mut Image, colors: &[[f32; 3]; 3], unlit_spots: &[S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 55.38. The two sides of a cloak have their points at the same places of the same picture. The skin keeps one side, and it has to keep its light:
+    /// joined with the clothes' own points it had that of whichever side came first, and bright triangles on its back.
+    #[test]
+    fn a_sheet_of_the_skin_has_its_own_light() {
+        let v = |x: f32, z: f32, y: f32| { let p = [x, -12.0, z]; Vertex { position: p, drawn: p, normal: [0.0, y, 0.0], uv: [x, z], color: [1.0; 3], texture: 0, holds: vec![(0, 1.0, p)], group: Group::Rest, keep: false, shift: [[0.0; 3]; 2], other: None } };
+        let sheet = |y: f32| vec![v(0.0, 0.0, y), v(1.0, 0.0, y), v(0.0, 1.0, y)];
+        // Its clothes are gone, but for their points.
+        let mut body = Body { vertices: sheet(1.0), ..Default::default() };
+        put_on(&mut body, Body { vertices: sheet(-1.0), triangles: vec![[0, 1, 2]], tri_tags: vec![0], ..Default::default() });
+        body.weld();
+        assert_eq!(body.triangles.len(), 1);
+        assert!(body.triangles[0].iter().all(|&i| body.vertices[i as usize].normal[1] == -1.0));
+    }
 
     /// 55.27. What a helmet gets more comes from the chest, not from a face or legs, and all together count what they did.
     #[test]
