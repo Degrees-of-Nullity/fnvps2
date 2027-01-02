@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "keeper": "Keeper.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -211,6 +211,12 @@ RUNS = [
     ("R-9", "rest", rest_without("asked at every hour"), "NoEnemy", "asleep though an enemy has come"),
     ("R-10", "rest", rest_without("an hour is whole"), "Effect", "stopped or saved in the middle of an hour"),
 
+    ("K-1", "keeper", {}, None, "memory-card save, format, swap and read-back (chapter 12)"),
+    ("K-2", "keeper", {"Change": '{"overwrite newest"}'}, "NeverOverwritesNewestGood", "save targets the newest GOOD slot"),
+    ("K-3", "keeper", {"Change": '{"skip raw check"}'}, "NeverFormatsNonEmpty", "formats a raw card without checking it is empty"),
+    ("K-4", "keeper", {"Change": '{"skip still check"}'}, "OnlyReplacesShown", "writes without checking the card is unchanged"),
+    ("K-5", "keeper", {"Change": '{"skip seen check"}'}, "OnlyReplacesShown", "overwrites without showing the player first"),
+    ("K-6", "keeper", {"Change": '{"accept bad prove"}'}, "ProvedMatchesWritten", "reports saved when read-back does not match"),
     ("H-1", "wait", {"Timely": "FALSE"}, "FlipInBlank", "without: from the interrupt to the flip takes less than the blank"),
     ("H-2", "wait", {"Drained": "FALSE"}, "NoOverlap", "as it was, without: the GIF's FIFO is empty before the first frame of a room"),
     ("H-3", "wait", {"Drained": "FALSE", "Change": '{"flusha at begin"}'}, None, "the same with FLUSHA in begin(), as it is"),

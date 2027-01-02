@@ -284,6 +284,22 @@ engine's functions beside a copy of these rules by chance. **Not in the model:**
 | FM-8 | `decode never ends` | `NoStandstill` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
 | FM-9 | `draining ignores queued` | `NoStandstill` and `QueueAlwaysDrained` (liveness; deadlocks with `CHECK_DEADLOCK TRUE`) |
 
+## Memory-card saving
+`proofs/tla/Keeper.tla`, `run.py --only K-`, three seconds. Models one save or format job of `runtime/play/keeper.cpp` on a single card slot with two save places, card removal or swap at any step (tracked by a card generation counter), confirmation before overwriting (`shows`, `agrees`, `agreed`), the raw-card emptiness check before formatting, mid-write failure, and read-back verification (`PROVES`).
+
+`NeverOverwritesNewestGood`: writing to a formatted card never targets its newest `GOOD` slot (laws 12.5, 12.6). `CrashLeavesGoodSave`: a failed write on the same card leaves the previously newest `GOOD` save intact. `NeverFormatsNonEmpty`: formatting never runs on a card with anything on it (laws 12.20, 12.21). `OnlyReplacesShown`: with confirmation on, `WRITES` only replaces the exact shown slot on the same card (laws 12.30, 12.31). `ProvedMatchesWritten`: `DONE` is never reported unless the written save matches on read-back.
+
+| | Rule left out | What breaks |
+|---|---|---|
+| K-1 | none; 1,147 states | nothing |
+| K-2 | save picks the other slot (`overwrite newest`) | `NeverOverwritesNewestGood` (286 states, 7 steps) |
+| K-3 | raw card emptiness check (`skip raw check`) | `NeverFormatsNonEmpty` (86 states, 5 steps) |
+| K-4 | unchanged-card check (`skip still check`) | `OnlyReplacesShown` (797 states, 12 steps) |
+| K-5 | player confirmation (`skip seen check`) | `OnlyReplacesShown` (276 states, 7 steps) |
+| K-6 | read-back match (`accept bad prove`) | `ProvedMatchesWritten` (436 states, 9 steps) |
+
+**Not in the model:** two-slot dual-card iteration (`STILL` retry on card 1 does not reset `k.looked`), `UINT32_MAX` serial wrap, LZ4 payload contents, `LOAD`/`LIST` jobs, and more than one physical card swap per job.
+
 ## Related work
 The nearest is the work on DMA races in programs for the Cell processor, whose cores also move data between main memory and small private ones, with
 double buffering. Donaldson, Kroening and Rümmer turn a C program into one with assertions about the memory flow controller, find races with bounded model
