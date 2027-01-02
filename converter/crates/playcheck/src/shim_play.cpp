@@ -1621,6 +1621,25 @@ void playing_kill_no_ground(Playing *p, Form who, float dt) {
     play::people_step(p->game, dt);
     p->game.room = saved;
 }
+void playing_step_no_ground(Playing *p, Form who, int seen_last, float dt) {
+    const RoomHeader *saved = p->game.room;
+    p->game.room = nullptr;
+    if (play::Corpse *c = const_cast<play::Corpse *>(play::people_corpse(p->game.people, who))) c->seen_last = uint8_t(seen_last != 0);
+    play::people_step(p->game, dt);
+    p->game.room = saved;
+}
+void playing_corpse_slots(const Playing *p, Form who, int *out) {
+    // out: [0]=state, [1]=data_slot, [2]=rest_slot, [3]=rest_used_count, [4]=data_used_count
+    int rest_used = 0, data_used = 0;
+    for (uint8_t u : p->game.people.rest_used) rest_used += u != 0;
+    for (uint8_t u : p->game.people.corpse_data_used) data_used += u != 0;
+    out[0] = 0, out[1] = -1, out[2] = -1, out[3] = rest_used, out[4] = data_used;
+    const play::Corpse *c = play::people_corpse(p->game.people, who);
+    if (!c) return;
+    out[0] = int(c->state);
+    out[1] = c->data_slot == 0xff ? -1 : int(c->data_slot);
+    out[2] = c->rest_slot == 0xff ? -1 : int(c->rest_slot);
+}
 // 24.6: target lock probes and standalone LockOn transition stepper.
 int32_t playing_lock_option(Playing *p, int32_t set, int32_t val) {
     if (set) p->game.menus.options.lock = val != 0;

@@ -1737,9 +1737,15 @@ void people_step(Game &g, float dt) {
             if (c.state == Corpse::FALLING && c.slot < RAGDOLL_SLOTS) {
                 RagdollSlot &sl = p.ragdolls[c.slot];
                 if (!g.room || w->waits) {
-                    finish_ragdoll_slot(g, sl, c, *w);
-                    c.state = c.seen_last ? Corpse::BLEND_D1 : Corpse::D1;
-                    c.blend = 0.0f;
+                    sl = {};
+                    c.slot = 0xff;
+                    if (c.seen_last && c.data_slot < CORPSE_DATA_SLOTS) {
+                        c.state = Corpse::BLEND_D1;
+                        c.blend = 0.0f;
+                    } else {
+                        c.state = Corpse::D1;
+                        release_corpse_data(p, c);
+                    }
                     continue;
                 }
                 if (sl.started) {

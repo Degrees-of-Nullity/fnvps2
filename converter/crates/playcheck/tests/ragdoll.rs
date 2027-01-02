@@ -360,6 +360,47 @@ fn fallbacks_for_pre_dead_loaded_save_and_unloaded_ground() {
     assert_eq!(p3.ragdoll_state(potter3).3, 0);
 }
 
+/// When ground unloads on the frame a ragdoll finished settling (deferred `finish_ragdoll_slot`),
+/// no `rest_used` slot may leak and `BLEND_D1` must keep a valid `data_slot`.
+#[test]
+fn unloaded_ground_on_settled_ragdoll_releases_slots_cleanly() {
+    for seen_last in [true, false] {
+        let mut t = tale::make();
+        t.story.known.start_quest = 0;
+        let potter = t.story.known_form(id::POTTER).unwrap();
+        let (files, _) = files_of(t);
+        let mut p = Playing::new(&files, &[], None);
+        while p.walker(potter).is_none() {
+            p.step_no_show(PICTURE);
+        }
+        p.kill(potter);
+        let mut settled = false;
+        for _ in 0..300 {
+            p.step_no_show(PICTURE);
+            if let Some((bits, ..)) = p.ragdoll_slot_probe(potter) {
+                if bits[0] != 0 {
+                    settled = true;
+                    break;
+                }
+            } else {
+                break;
+            }
+        }
+        assert!(settled, "ragdoll should settle with deferred finish on next picture");
+        p.step_no_ground(potter, seen_last, PICTURE);
+        let (state, data_slot, rest_slot, rest_used, data_used) = p.corpse_slots(potter);
+        assert_eq!(p.ragdoll_state(potter).3, 0, "ragdoll slot released (seen={seen_last})");
+        assert_eq!((rest_slot, rest_used), (-1, 0), "no rest_used slot leaked (seen={seen_last})");
+        if seen_last {
+            assert_eq!(state, STATE_BLEND_D1, "seen body blends to D1");
+            assert!(data_slot >= 0 && data_used == 1, "BLEND_D1 must keep its data_slot: data_slot={data_slot} data_used={data_used}");
+        } else {
+            assert_eq!(state, STATE_D1, "unseen body snaps to D1");
+            assert_eq!((data_slot, data_used), (-1, 0), "D1 must release data_slot");
+        }
+    }
+}
+
 /// When !ragdoll_good(r) triggers fallback, seen bodies blend smoothly over >= 0.5 s; unseen switch immediately.
 #[test]
 fn fallback_blends_smoothly_when_seen_and_snaps_when_unseen() {
