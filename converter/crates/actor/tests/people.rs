@@ -150,3 +150,37 @@ fn opening_headgear_builds_small_and_aligns_with_head() {
     println!("headgear totals: hide_hair={hide}, keep_hair={keep}, max_err={max_err:.4}");
     assert_eq!((hide, keep), (5, 5));
 }
+
+/// 55.31. Where a weapon is in the hands of somebody, for each kind: a pistol before the eyes, a rifle across the chest, a blade beside them.
+/// `FNVPS2_GAME=<folder> cargo test --release -p actor --test people -- --ignored --nocapture hold_each`
+#[test]
+#[ignore = "needs the game"]
+fn people_hold_each_kind_of_weapon_in_its_own_way() {
+    let game = gamedata::Game::open(std::path::Path::new(&std::env::var("FNVPS2_GAME").expect("FNVPS2_GAME"))).unwrap();
+    let people = game.people().unwrap();
+    let all = [gamedata::story::player(&people, 0x19, false).unwrap(), gamedata::story::player(&people, 0x19, true).unwrap(), people.who("00104C6F").unwrap()];
+    for who in &all {
+        let (a, notes) = actor::make_person(&game, who, &Options { triangles: 600, sheet: [128, 64], ..Options::default() }).unwrap();
+        let roles: Vec<u32> = a.animations.iter().map(|m| m.role).collect();
+        assert!((0..10).all(|k| roles.contains(&(actor::HOLD + k))) && !roles.contains(&3), "{:08X}: {roles:?}, {notes:?}", who.id);
+        let weapon = a.bones.iter().position(|b| b.role == 2).expect("a hand for the weapon");
+        let hand = |kind: u32| {
+            let pose = &a.animations.iter().find(|m| m.role == actor::HOLD + kind - 1).unwrap().poses[0];
+            let (mut at, mut b) = ([0.0; 3], Some(weapon));
+            while let Some(i) = b {
+                let (q, w) = ([pose[i].0[0], pose[i].0[1], pose[i].0[2]], pose[i].0[3]);
+                let once = actor::maths::cross(q, at).map(|x| 2.0 * x);
+                let twice = actor::maths::cross(q, once);
+                let t: [f32; 3] = std::array::from_fn(|k| at[k] + w * once[k] + twice[k]);
+                at = std::array::from_fn(|k| t[k] + pose[i].1[k]);
+                b = a.bones[i].parent;
+            }
+            at
+        };
+        let places: Vec<[f32; 3]> = (1..=10).map(hand).collect();
+        println!("{:08X}: {} poses, {} bytes; {places:.0?}", who.id, a.animations.iter().map(|m| m.poses.len()).sum::<usize>(), a.write().unwrap().len());
+        let far = |a: usize, b: usize| (0..3).map(|k| (places[a - 1][k] - places[b - 1][k]).powi(2)).sum::<f32>().sqrt();
+        // Blade, long blade, pistol, launcher and what is thrown are each somewhere else than a rifle.
+        for kind in [2, 3, 4, 8, 9] { assert!(far(kind, 5) > 6.0, "{:08X}: kind {kind} is held as a rifle, {:.1} units from it", who.id, far(kind, 5)) }
+    }
+}

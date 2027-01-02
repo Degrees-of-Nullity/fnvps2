@@ -237,6 +237,7 @@ extern "C" {
     fn playing_seen_yaw(p: *const Raw, who: Form) -> f32;
     fn playing_gait_probe(p: *const Raw, who: Form, out: *mut f32, flags: *mut c_int);
     fn playing_air_pose(p: *const Raw, who: Form, out: *mut [f32; 8]) -> c_int;
+    fn playing_role_bone(p: *const Raw, who: Form, role: u32, at: c_int, out: *mut f32) -> c_int;
     fn playing_aim_bone(p: *const Raw, who: Form, at: c_int, out: *mut f32) -> c_int;
     fn playing_gait_sizes(out: *mut u32);
     fn playing_body_probe(p: *const Raw, who: Form, out: *mut f32, flags: *mut i32) -> c_int;
@@ -842,6 +843,12 @@ impl<'a> Playing<'a> {
         let n = unsafe { playing_air_pose(self.raw, who, out.as_mut_ptr()) };
         out.truncate(n as usize);
         out
+    }
+    /// The same bone from the movement with this role, if the body has one, at the walker's time, seen feet and yaw.
+    #[must_use]
+    pub fn role_bone(&self, who: Form, role: u32, at: i32) -> Option<[f32; 16]> {
+        let mut out = [0.0; 16];
+        unsafe { playing_role_bone(self.raw, who, role, at, out.as_mut_ptr()) != 0 }.then_some(out)
     }
     /// The same bone from AIM at the walker's time, at the walker's seen feet and yaw.
     #[must_use]

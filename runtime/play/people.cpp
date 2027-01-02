@@ -606,9 +606,14 @@ void act(Game &g, Walker &w, float dt) {
     if (w.look && !w.moves && !mind.seat && s.is(w.look, Kind::PLACED)) face(w, w.look == me ? g.me.feet : s.placed_now(w.look).at, dt);
 }
 
+static bool is_loco(uint8_t role) { return role == ANIMATION_WALK || role == ANIMATION_RUN || role == ANIMATION_CREEP; }
+
 void animate(Walker &w, uint8_t role, float dt) {
+    // From one weapon to another of another kind the hands go as from one movement to another; on the way the legs go on.
+    const uint8_t was = w.held & 15u;
+    const bool kind = w.role == role && was && was != w.holds, other = kind && role == ANIMATION_AIM, upper = kind && is_loco(role) && w.gait_mix > 0.0f;
     // What decides goes on as with the switch off: forward, BLEND, the old before.
-    if (w.role != role) {
+    if (w.role != role || other) {
         w.game_before = role;
         w.game_time_before = w.game_time;
         w.game_time = w.game_mix = 0.0f;
@@ -619,14 +624,17 @@ void animate(Walker &w, uint8_t role, float dt) {
         w.game_mix = fminf(w.game_mix + dt / BLEND, 1.0f);
     }
     // What is seen follows the new gait.
-    if (w.role != role) {
+    w.held = uint8_t((w.held & 0xf0u) | w.holds);
+    if (w.role != role || other || upper) {
         // In the new gait an interrupted blend starts from the stronger of the two poses it had, never from far away.
         const bool keep_before = GAIT_ON && w.mix < 0.5f && (w.gait_flags & (GAIT_WANT | GAIT_ACTIVE | GAIT_ARMED));
         if (!keep_before) {
             w.before = role;
             w.time_before = w.time;
+            w.held = uint8_t(w.holds | was << 4);
         }
-        w.time = w.mix = 0.0f;
+        w.mix = 0.0f;
+        if (!upper) w.time = 0.0f;
     }
     if (w.down >= 1.0f) return; // it does not breathe
     const float blend = GAIT_ON && (w.gait_flags & (GAIT_WANT | GAIT_ACTIVE | GAIT_ARMED)) ? 0.30f : BLEND;
@@ -1328,7 +1336,7 @@ void start_corpse_ragdoll(Game &g, const Walker &w, float dt, bool from_seat, co
 
     Joint *pose_now = scr_pose[0], *pose_prev = scr_pose[1];
     Bone *bn_now = scr_bones[0], *bn_prev = scr_bones[1];
-    const ActorAnimation *anim = actor_animation(w.file, from_seat ? ANIMATION_SIT : AnimationRole(w.role));
+    const ActorAnimation *anim = people_movement(w, from_seat ? uint8_t(ANIMATION_SIT) : w.role);
     if (!anim) anim = actor_animation(w.file, ANIMATION_IDLE);
     if (!anim) {
         g.people.corpse_data_used[data_slot] = 0;
@@ -2013,12 +2021,12 @@ static void lean(const Walker &w, Joint *pose, float how) {
 
 static bool pose_of_clock(const Walker &w, float time, float time_before, float mix, uint8_t before_role, Joint *pose) {
     Joint *other = scr_pose[1];
-    const ActorAnimation *now = actor_animation(w.file, AnimationRole(w.role));
+    const ActorAnimation *now = people_movement(w, w.role);
     if (!now) now = actor_animation(w.file, ANIMATION_IDLE);
     if (!now) return false;
     actor_sample(w.file, now, time, pose);
     if (mix < 1.0f)
-        if (const ActorAnimation *before = actor_animation(w.file, AnimationRole(before_role))) {
+        if (const ActorAnimation *before = people_movement(w, before_role, true)) {
             actor_sample(w.file, before, time_before, other);
             actor_blend(w.file, pose, other, 1.0f - mix);
         }
@@ -2056,13 +2064,11 @@ static bool pose_of_decided(const Walker &w, Joint *pose) {
     return pose_of_clock(w, w.game_time, w.game_time_before, w.game_mix, w.game_before, pose);
 }
 
-static bool is_loco(uint8_t role) { return role == ANIMATION_WALK || role == ANIMATION_RUN || role == ANIMATION_CREEP; }
-
-static bool gait_split_sample(const Walker &w, AnimationRole role, float aim_seconds, float loco_seconds, float mix, const Joint *shared_upper, Joint *out) {
+static bool gait_split_sample(const Walker &w, AnimationRole role, float aim_seconds, float loco_seconds, float mix, const Joint *shared_upper, Joint *out, bool before = false) {
     const ActorAnimation *loco = actor_animation(w.file, role);
     if (!loco) return false;
     actor_sample(w.file, loco, loco_seconds, out);
-    const ActorAnimation *aim = actor_animation(w.file, ANIMATION_AIM);
+    const ActorAnimation *aim = people_movement(w, ANIMATION_AIM, before);
     if (!aim || !(mix > 0.0f)) return true;
     Joint lower[ACTOR_BONES], upper[ACTOR_BONES], joined[ACTOR_BONES];
     memcpy(lower, out, sizeof(Joint) * w.file->bones);
@@ -2087,14 +2093,14 @@ static bool pose_of(const Walker &w, Joint *pose) {
     const bool cur_loco = is_loco(w.role), bef_loco = w.mix < 1.0f && is_loco(w.before);
     const bool air = w.gait_air > 0.0f && w.gait_air_time >= 0.0f;
     if (!air && !(split && (cur_loco || bef_loco))) return pose_of_old(w, pose);
-    const ActorAnimation *now = actor_animation(w.file, AnimationRole(w.role));
+    const ActorAnimation *now = people_movement(w, w.role);
     if (!now) now = actor_animation(w.file, ANIMATION_IDLE);
     if (!now) return false;
     Joint cur_upper[ACTOR_BONES];
     bool have_cur_upper = false;
     if (split && cur_loco) {
         if (air) {
-            if (const ActorAnimation *aim = actor_animation(w.file, ANIMATION_AIM)) {
+            if (const ActorAnimation *aim = people_movement(w, ANIMATION_AIM)) {
                 actor_sample(w.file, aim, w.time, cur_upper);
                 have_cur_upper = true;
             }
@@ -2104,10 +2110,10 @@ static bool pose_of(const Walker &w, Joint *pose) {
         actor_sample(w.file, now, w.time, pose);
     }
     if (w.mix < 1.0f) {
-        if (const ActorAnimation *before = actor_animation(w.file, AnimationRole(w.before))) {
+        if (const ActorAnimation *before = people_movement(w, w.before, true)) {
             Joint other[ACTOR_BONES];
             if (split && bef_loco) {
-                if (!gait_split_sample(w, AnimationRole(w.before), w.time_before, w.time_before, w.gait_mix, air && have_cur_upper ? cur_upper : nullptr, other)) return false;
+                if (!gait_split_sample(w, AnimationRole(w.before), w.time_before, w.time_before, w.gait_mix, have_cur_upper && w.held >> 4 == (w.held & 15) ? cur_upper : nullptr, other, true)) return false;
             } else {
                 actor_sample(w.file, before, w.time_before, other);
             }
@@ -2132,11 +2138,11 @@ static bool pose_of(const Walker &w, Joint *pose) {
 
 bool people_box(const Walker &w, float low[3], float high[3]) {
     if (w.down > 0) return false;
-    const ActorAnimation *now = actor_animation(w.file, AnimationRole(w.role));
+    const ActorAnimation *now = people_movement(w, w.role);
     if (!now) now = actor_animation(w.file, ANIMATION_IDLE);
     for (int i = 0; i < 3; ++i) low[i] = 1e9f, high[i] = -1e9f;
     if (!now || !actor_box(w.file, now, w.game_time, low, high)) return false;
-    const ActorAnimation *before = w.game_mix < 1.0f ? actor_animation(w.file, AnimationRole(w.game_before)) : nullptr;
+    const ActorAnimation *before = w.game_mix < 1.0f ? people_movement(w, w.game_before, true) : nullptr;
     if (!before) return true;
     const auto low_down = [](uint8_t role) { return role == ANIMATION_SIT || role == ANIMATION_LIE; };
     if (low_down(w.role) != low_down(w.game_before) || !actor_box(w.file, before, w.game_time_before, low, high)) return false;
@@ -2156,11 +2162,11 @@ bool people_box_visual(const Walker &w, float low[3], float high[3]) {
         for (int i = 0; i < 3; ++i) low[i] -= 0.5f, high[i] += 0.5f;
         return true;
     }
-    const ActorAnimation *now = actor_animation(w.file, AnimationRole(w.role));
+    const ActorAnimation *now = people_movement(w, w.role);
     if (!now) now = actor_animation(w.file, ANIMATION_IDLE);
     for (int i = 0; i < 3; ++i) low[i] = 1e9f, high[i] = -1e9f;
     if (!now || !actor_box(w.file, now, w.time, low, high)) return false;
-    const ActorAnimation *before = w.mix < 1.0f ? actor_animation(w.file, AnimationRole(w.before)) : nullptr;
+    const ActorAnimation *before = w.mix < 1.0f ? people_movement(w, w.before, true) : nullptr;
     if (!before) return true;
     const auto low_down = [](uint8_t role) { return role == ANIMATION_SIT || role == ANIMATION_LIE; };
     if (low_down(w.role) != low_down(w.before) || !actor_box(w.file, before, w.time_before, low, high)) return false;
@@ -2206,6 +2212,15 @@ void people_face(const Walker &w, float out[3]) {
     const ActorBone *b = actor_table<ActorBone>(w.file, w.file->bone_offset);
     for (uint32_t i = 0; i < w.file->bones; ++i)
         if (b[i].role == BONE_HEAD) memcpy(out, bones[i].column[3], sizeof w.body.feet);
+}
+
+// Each kind of weapon is held in its own way (law 55.31). Whoever has no such movements has one for them all, or only that of a rifle.
+const ActorAnimation *people_movement(const Walker &w, uint8_t role, bool before) {
+    if (role == ANIMATION_AIM) {
+        const uint32_t known = before ? w.held >> 4 : w.held & 15u, kind = known ? known : uint32_t(story::WEAPON_RIFLE);
+        if (const ActorAnimation *own = actor_animation(w.file, AnimationRole(uint32_t(ANIMATION_HOLD) + kind - uint32_t(story::WEAPON_HANDS)))) return own;
+    }
+    return actor_animation(w.file, AnimationRole(role));
 }
 
 void people_animate(Walker &w, uint8_t before, float dt, float rate) {

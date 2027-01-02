@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 
 const USAGE: &str = "usage: fnvactor --game <dir> --actor <editor id or form id> --out <file.actor> [--preview <picture.png>] [--faces <picture.png>] [--triangles n] [--bones n] [--sheet 256x128] [--crouches] [--layers] [--hands]\n       with --look <race>:<0 man, 1 woman> in place of --actor: the player so, and how near each part is to the game's\n       with --hands: of --look only the arms before the own eyes, a picture for each way to hold a weapon\n       with --list <text>: people and creatures whose editor id contains it\n       with --files <text>: files of the game whose path contains it";
 
-const ROLES: [&str; 10] = ["idle", "walk", "run", "aim", "sit", "lie", "strike", "hit", "crouch", "creep"];
+/// By role; from 10 on with a weapon out, by its kind.
+const ROLES: [&str; 20] = ["idle", "walk", "run", "aim", "sit", "lie", "strike", "hit", "crouch", "creep", "fists", "a blade", "a long blade", "a pistol", "a rifle", "a repeater", "a heavy gun", "a launcher", "something to throw", "a mine"];
 
 fn main() {
     if let Err(e) = run() {

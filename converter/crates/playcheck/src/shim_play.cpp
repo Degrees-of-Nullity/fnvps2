@@ -398,10 +398,24 @@ int playing_air_pose(const Playing *p, Form who, float (*out)[8]) {
     memcpy(out, pose, w->file->bones * sizeof(Joint));
     return int(w->file->bones);
 }
+// Where a bone is in the movement with this role, at the walker's time.
+int playing_role_bone(const Playing *p, Form who, uint32_t role, int32_t at, float out[16]) {
+    const play::Walker *w = gait_walker(p, who);
+    const ActorAnimation *moves = w && w->file ? actor_animation(w->file, AnimationRole(role)) : nullptr;
+    if (!moves || at < 0 || uint32_t(at) >= w->file->bones) return 0;
+    Joint pose[ACTOR_BONES];
+    actor_sample(w->file, moves, w->time, pose);
+    float seen[4];
+    play::people_seen_visual(*w, seen);
+    Bone bones[ACTOR_BONES];
+    actor_bones(w->file, pose, actor_place(seen, seen[3]), bones);
+    memcpy(out, bones[at].column, 16 * sizeof(float));
+    return 1;
+}
 int playing_aim_bone(const Playing *p, Form who, int32_t at, float out[16]) {
     const play::Walker *w = gait_walker(p, who);
     if (!w || !w->file || at < 0 || uint32_t(at) >= w->file->bones) return 0;
-    const ActorAnimation *aim = actor_animation(w->file, ANIMATION_AIM);
+    const ActorAnimation *aim = play::people_movement(*w, ANIMATION_AIM);
     if (!aim) return 0;
     Joint pose[ACTOR_BONES];
     actor_sample(w->file, aim, w->time, pose);

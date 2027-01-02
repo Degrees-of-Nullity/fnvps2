@@ -408,7 +408,9 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
         actor.animations.push(Animation { role: 0, loops: false, rate: 1.0, travel: [0.0; 2], poses });
     }
     let mut grows = 0.0f32;
-    for c in clips.iter().filter(|_| !who.hands) {
+    let raised = if who.hands { vec![] } else { raised(game, &skeleton, who, &mut notes) };
+    let one_for_all = raised.is_empty();
+    for c in clips.iter().filter(|c| !who.hands && (c.role != 3 || one_for_all)).chain(&raised) {
         // A round of a loop ends where it starts, so its last pose is not kept.
         let wanted = match c.role {
             4 | 5 | 8 if whole_seen => STILL_RATE_WHOLE,
@@ -416,7 +418,10 @@ fn build_with(game: &Game, who: &Person, options: &Options, style: &Style, gap: 
             6 | 7 => FIGHT_RATE,
             _ => RATE,
         };
-        let steps = ((c.length * wanted).round() as usize).max(1);
+        let steps = match c.role.checked_sub(HOLD) {
+            Some(kind) => HOLD_POSES[kind as usize],
+            None => ((c.length * wanted).round() as usize).max(1),
+        };
         let count = if c.loops { steps } else { steps + 1 };
         let rate = if c.length > 0.0 { steps as f32 / c.length } else { wanted };
         let poses = (0..count).map(|i| {
@@ -559,6 +564,18 @@ const STILL_RATE: f32 = 5.0;
 const STILL_RATE_WHOLE: f32 = 4.0;
 /// For blows and hits, which everybody has and few are seen in.
 const FIGHT_RATE: f32 = 10.0;
+
+/// With a weapon raised the body hardly moves. So many poses are enough that no joint is ever more than a unit from where the game has it; bare fists
+/// and long blades swing more and have eight, with which a joint is up to four units off for a moment.
+pub const HOLD_POSES: [usize; 10] = [8, 6, 8, 2, 2, 2, 2, 2, 6, 6];
+/// The role of the first of them, as `ANIMATION_HOLD` in `runtime/core/skin.h`.
+pub const HOLD: u32 = 10;
+
+/// How a body holds each kind of weapon, in place of the one movement for all.
+fn raised(game: &Game, skeleton: &Skeleton, who: &Person, notes: &mut Vec<String>) -> Vec<Clip> {
+    let all: Result<Vec<Clip>, String> = (HOLD..).zip(game.moves(who).holds).map(|(role, path)| Ok(Clip::new(role, game.motion(&path).map_err(|e| format!("{path}: {e}"))?, skeleton))).collect();
+    all.unwrap_or_else(|e| { notes.push(format!("every weapon is held as a rifle: {e}")); vec![] })
+}
 
 /// The ways to hold a weapon before the own eyes: all of them, or the place of a pose would say nothing.
 fn holds(game: &Game, skeleton: &Skeleton) -> Result<Vec<Clip>, String> {
@@ -1670,6 +1687,31 @@ mod tests {
             println!("{id}: tris {}->{} pts {}->{} B {}->{} os ({base_o},{base_s})->({now_o},{now_s}) notes={}", base_a.triangles.len(), a.triangles.len(), base_a.points.len(), a.points.len(), base_bytes.len(), bytes.len(), notes.iter().filter(|n| n.contains("shared") || n.contains("sheet")).cloned().collect::<Vec<_>>().join(" | "));
             if base_o > 0 { assert!(now_o > 0, "{id}: mouth stopped moving!"); }
             if base_s > 0 { assert!(now_s > 0, "{id}: eyelids stopped moving!"); }
+        }
+    }
+
+    /// 55.31. `FNVPS2_GAME=<folder> cargo test --release -p actor --lib -- --ignored few_poses`
+    #[test]
+    #[ignore = "needs the game"]
+    fn few_poses_are_enough_to_hold_a_weapon() {
+        let game = Game::open(std::path::Path::new(&std::env::var("FNVPS2_GAME").expect("FNVPS2_GAME"))).unwrap();
+        let skeleton = game.skeleton("meshes\\characters\\_male\\skeleton.nif").unwrap();
+        let people = game.people().unwrap();
+        let clips = raised(&game, &skeleton, &gamedata::story::player(&people, 0x19, false).unwrap(), &mut vec![]);
+        assert_eq!(clips.len(), HOLD_POSES.len());
+        let bind = &skeleton.bind;
+        let rest: Vec<Transform> = (0..bind.len()).map(|b| skeleton.parents[b].map_or(bind[b], |p| bind[p].inverse().after(&bind[b]))).collect();
+        for (c, n) in clips.iter().zip(HOLD_POSES) {
+            assert!(c.loops);
+            let joints = |t: f32| world(&skeleton, &c.locals(t * c.length, &rest), &base(1.0)).iter().map(|t| t.translation).collect::<Vec<V3>>();
+            let worst = (0..60).map(|i| {
+                let t = i as f32 / 60.0 * n as f32;
+                let (a, b, all) = (joints(t.floor() / n as f32), joints((t.floor() + 1.0) / n as f32), joints(t / n as f32));
+                let far = |j: usize| length(std::array::from_fn(|k| a[j][k] + (b[j][k] - a[j][k]) * t.fract() - all[j][k]));
+                (0..all.len()).filter(|&j| skeleton.names[j].starts_with("Bip01")).map(far).fold(0.0, f32::max)
+            }).fold(0.0, f32::max);
+            println!("kind {}: {n} poses in {:.2} s, {worst:.2} units off", c.role - HOLD + 1, c.length);
+            assert!(worst < if n == 8 { 4.2 } else { 1.0 }, "kind {}: {worst:.2} units off", c.role - HOLD + 1);
         }
     }
 }

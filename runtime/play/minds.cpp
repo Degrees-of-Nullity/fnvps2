@@ -641,6 +641,7 @@ bool minds_lead(Game &g, Walker &w, float dt) {
         w.gait_view = angle(w.gait_view + clamp(angle(to - w.gait_view), -7.0f * dt, 7.0f * dt));
     }
     const story::Weapon &with = *g.story.weapon(f.weapon);
+    w.holds = with.kind;
     const auto go = [&](const float *to, float within, bool runs) {
         const Walk how = people_walk(g, w, to, within, runs, dt);
         if (how == Walk::STUCK) w.stuck = 0;
@@ -678,7 +679,7 @@ bool minds_lead(Game &g, Walker &w, float dt) {
             w.role = ANIMATION_STRIKE, w.time = 0, w.game_time = 0;
             happens(g, Cue::ATTACKS, is_creature(g, w.who) && own ? number_of_body(g, w.who) : number_of(g, with.item), me);
         }
-        if (f.strike < beat && !w.moves) w.role = ANIMATION_STRIKE; // to its end
+        if (!w.moves && (f.strike < beat || !w.creature)) w.role = uint8_t(f.strike < beat ? ANIMATION_STRIKE : ANIMATION_AIM); // to its end, then ready for the next
         return true;
     }
     case Foe::THROWS: {

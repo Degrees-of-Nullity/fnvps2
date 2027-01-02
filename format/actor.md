@@ -120,7 +120,7 @@ the neck the body keeps the head's points, or there is a gap that no number abov
 
 | Offset | Type | Animation (48 bytes) |
 |---|---|---|
-| 0 | u32 | role: 0 idle, 1 walk, 2 run, 3 aim, 4 sit, 5 lie, 6 strike, 7 be hit; 8 crouch, 9 go crouched: only of the player |
+| 0 | u32 | role: 0 idle, 1 walk, 2 run, 3 aim, 4 sit, 5 lie, 6 strike, 7 be hit; 8 crouch, 9 go crouched: only of the player; 10 to 19 with a weapon out, one for each kind from `WEAPON_HANDS` to `WEAPON_MINE` of `runtime/story/file.h`: people have these ten and no 3, others one for all, 3 |
 | 4 | u32 | number of poses |
 | 8 | u32 | 1: after the last pose comes the first again; 0: the last pose stays |
 | 12 | f32 | poses a second, about 15; 5 for sit, lie and crouch, 10 for strike and be hit |
