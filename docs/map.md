@@ -71,7 +71,7 @@ small things; counting what a level leaves out as wrong for its share of the sur
 poles is now in the levels too (`levels_of_a_pole_keep_what_hangs_on_it`), and whoever changes the levels looks at the pictures, not only at the number.
 
 M4 takes music before shapes when less than 1.6 s of it is left; `reads.h` of today takes it last, after 0.4 s of quiet. When people speak is made up. The layout was chosen on 200 walks and measured on 400 others.
-The models of the same page (`Store.tla`, rows M-1 to M-8 of `proofs/tla/run.py`) hold S1 to S5 with three blocks, two pictures, three places and shapes; each rule left out breaks one of them.
+The store models (`Store.tla`, rows M-1 to M-14 of `proofs/tla/run.py`, and `StoreAny.tla`) are summarised below.
 
 M4 counts most: nobody can tell from the outside, and it is what a console may still refute.
 
@@ -154,14 +154,14 @@ What a place needs of the memory is counted as the engine takes it, before a dis
 
 ## The store, as a model before it is code
 One thread asks, the drive reads, the unpacker writes, two pictures are on their way to the graphics chip, and all use the same memory. This is where a design goes wrong without anyone seeing it, so it is a
-TLA+ model first (`proofs/tla/Store.tla`), with a small world: 3 shapes of 2 levels, 4 blocks of memory, 2 pictures. What must hold:
+TLA+ model first (`proofs/tla/Store.tla`). The base check (`M-1` to `M-8`) uses a small world of 3 shapes of 2 levels, 3 blocks of memory, 3 places and 2 pictures (16,470 situations in `M-1`). A second, directional check (`M-9` to `M-14`) uses 5 places of 1 shape, 2 blocks and 1 picture (128,200 situations in `M-9`) so two steps ahead differs from two steps back and `Of(place) U Ahead` stays strictly smaller than all places; it adds two-step `Ahead`, the `finishing` table hold (way 5, with release when a table cannot finish), and the `aim` hold (way 6, with release on turning round or standing still). `StoreAny.tla` checks arbitrary lists and `Ahead` sets at size 4 with Apalache. What must hold:
 - **S1** no block is written while a picture that is still being drawn refers to it;
 - **S2** nothing is drawn that has not come whole;
 - **S3** for everything on the present list some level is there;
 - **S4** whoever stands still sees the wanted levels at last, whatever was asked before;
 - **S5** a block is never lost: free, being read, there, or waiting for a picture to end.
 
-Each rule of the store is left out once, and TLC has to show what breaks. Then the code, its functions named after the model's actions, and a test on the PC that replays walks of both.
+Eleven rules are left out one by one (`M-2` to `M-7`, `M-10` to `M-14`; `M-8` removes the spare block rather than a rule), and TLC has to show what breaks. What these small sizes do not show: building a place table in 150-item slices across several frames while new units arrive, variable unit sizes and fragmentation of the 6 MiB pool between small shapes and 140 KiB place lists (law 57.18), and forward sector order on the disc or sharing the drive queue with speech and music (law 57.9). Then the code, its functions named after the model's actions, and a test on the PC that replays walks of both.
 
 ## The rest of the game: what holds it back, and what would help
 | Limit | Today | Helps, in this order |
