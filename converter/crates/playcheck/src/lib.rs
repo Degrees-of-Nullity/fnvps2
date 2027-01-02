@@ -1,6 +1,7 @@
 //! What joins the engine's parts (`runtime/play`), driven from Rust.
 
 pub mod aimed;
+pub mod caravan;
 pub mod console;
 pub mod fight;
 pub mod fighters;
