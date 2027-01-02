@@ -11,11 +11,11 @@ All records are flat, fixed-size plain data with `alignof <= 4` so layouts match
 | Data | Layout | Purpose |
 |---|---|---|
 | `WeatherPoint` | `float x, y;` (8 B) | One polygon vertex in world units |
-| `WeatherRegion` | `Form form; Form worldspace; uint16_t priority; uint8_t flags; uint8_t entry_count; uint16_t point_offset; uint16_t point_count; uint16_t entry_offset; uint16_t pad;` (20 B) | Overriding region (`RDAT` type 3, bit 0 = override) and its outline slice |
+| `WeatherRegion` | `Form form; Form worldspace; uint16_t priority; uint8_t flags; uint8_t entry_count; uint16_t point_offset; uint16_t point_count; uint16_t entry_offset; uint16_t pad;` (16 B) | Overriding region (`RDAT` type 3, bit 0 = override) and its outline slice |
 | `WeatherEntry` | `Form weather; Form global; int32_t chance;` (8 B) | One `WLST`/`RDWT` list entry |
 | `WeatherClimate` | `Form form; uint8_t sunrise_begin; uint8_t sunrise_end; uint8_t sunset_begin; uint8_t sunset_end; uint8_t volatility; uint8_t entry_count; uint16_t entry_offset; uint16_t pad;` (12 B) | Worldspace climate (`CLMT`); times are 10-minute units (`value / 6.0` hours) |
-| `WeatherDef` | `Form form; uint8_t trans_delta; uint8_t sun_glare; uint8_t flags; uint8_t has_six_times; float fog_day_near, fog_day_far, fog_night_near, fog_night_far, fog_day_power, fog_night_power; uint8_t sky_upper[6][3], sky_lower[6][3], horizon[6][3], fog[6][3], ambient[6][3], sunlight[6][3]; uint8_t pad[2];` (140 B) | One `WTHR` record: fade byte, classification bits (`1` Pleasant, `2` Cloudy, `4` Rainy, `8` Snow), fog ranges/powers, and 6-time RGB colors |
-| `WeatherSave` | `Form current, prev, last_list_pick, sampled_region; int16_t sampled_cell_x, sampled_cell_y; float fade, override_seconds; uint64_t rng_state; uint8_t held, script_active, has_sample, pad; int32_t last_hour_int;` (40 B) | Exact save/load snapshot inside the save file |
+| `WeatherDef` | `Form form; uint8_t trans_delta; uint8_t sun_glare; uint8_t flags; uint8_t has_six_times; uint8_t pad[2]; float fog_day_near, fog_day_far, fog_night_near, fog_night_far, fog_day_power, fog_night_power; uint8_t sky_upper[6][3], sky_lower[6][3], horizon[6][3], fog[6][3], ambient[6][3], sunlight[6][3];` (140 B) | One `WTHR` record: fade byte, classification bits (`1` Pleasant, `2` Cloudy, `4` Rainy, `8` Snow), fog ranges/powers, and 6-time RGB colors |
+| `WeatherSave` | `Form current, prev, last_list_pick, sampled_region; int16_t sampled_cell_x, sampled_cell_y; float fade, override_seconds; uint32_t rng_lo, rng_hi; uint8_t held, script_active, has_sample, pad; int32_t last_hour_int;` (36 B) | Exact save/load snapshot inside the save file |
 
 ### Static table size budget (base game scale)
 
@@ -25,13 +25,13 @@ Based on the spec notes (~31 regions with weather blocks, ~98 weather records ac
 |---|---|---|
 | `WeatherDef` (98 weathers) | 98 × 140 B | **13,720 B** |
 | `WeatherClimate` (20 climates) | 20 × 12 B | **240 B** |
-| `WeatherRegion` (31 regions) | 31 × 20 B | **620 B** |
+| `WeatherRegion` (31 regions) | 31 × 16 B | **496 B** |
 | `WeatherEntry` (~120 list entries) | 120 × 8 B | **960 B** |
 | `WeatherPoint` (~400 vertices) | 400 × 8 B | **3,200 B** |
-| `WeatherState` / `WeatherSave` | 1 instance | **~48 B** |
-| **Total main RAM overhead** | — | **~18.8 KiB** |
+| `WeatherState` / `WeatherSave` | 1 instance | **44 B / 36 B** |
+| **Total main RAM overhead** | — | **~18.7 KiB** |
 
-On the PlayStation 2's 32 MiB RAM, 18.8 KiB is negligible.
+On the PlayStation 2's 32 MiB RAM, 18.7 KiB is negligible.
 
 ## 2. How a fade fits inside 4 MiB of PS2 video memory
 
