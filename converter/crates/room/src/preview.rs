@@ -159,7 +159,8 @@ fn fill(t: [Corner; 3], tex: &crate::Indexed, lens: Lens, n: usize, color: &mut 
                     Alpha::Add => (behind + light * part).min(255.0),
                     _ => light,
                 } as u8;
-                color[at * 3 + k] = if n > 1 { v } else { v & 0xf8 | v >> 5 };
+                // 5 bits, and as light as before on the average: the console does so in rooms (law 1.19). Outdoors it is darker by up to 4.
+                color[at * 3 + k] = if n > 1 { v } else { v.saturating_add(4) & 0xf8 };
             }
             hit = true;
         }

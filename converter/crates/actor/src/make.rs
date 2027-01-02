@@ -871,12 +871,13 @@ fn paint(game: &Game, who: &Person, worn: &[Worn], head: usize, style: &Style) -
     let slope_fn = if style.baked_light { slope_room } else { slope };
     let mut picture = face::paint_over(&of_head, &over, &shells, &eyes, bumps.as_ref(), slope_fn);
     if style.baked_light {
+        let (strength, reach, floor) = SHADE_OF_FACE;
         let occluders: Vec<[V3; 3]> = worn.iter().flat_map(|w| w.shape.triangles.iter().map(|t| t.map(|i| w.hung.positions[i as usize]))).collect();
         if !eyes.is_empty() {
             let mouth_mask = mouth_mask(&eyes);
-            face::bake_ao_and_bump_masked(&mut picture, &worn[head].hung.positions, &worn[head].hung.normals, &worn[head].shape.uvs, &worn[head].shape.triangles, &occluders, None, None, 0.42, 10.0, 0.60, Some(&mouth_mask));
+            face::bake_ao_and_bump_masked(&mut picture, &worn[head].hung.positions, &worn[head].hung.normals, &worn[head].shape.uvs, &worn[head].shape.triangles, &occluders, None, None, strength, reach, floor, Some(&mouth_mask));
         } else {
-            face::bake_ao_and_bump(&mut picture, &worn[head].hung.positions, &worn[head].hung.normals, &worn[head].shape.uvs, &worn[head].shape.triangles, &occluders, None, None, 0.42, 10.0, 0.60);
+            face::bake_ao_and_bump(&mut picture, &worn[head].hung.positions, &worn[head].hung.normals, &worn[head].shape.uvs, &worn[head].shape.triangles, &occluders, None, None, strength, reach, floor);
         }
     }
     let features = face::features(&of_head, &eyes);
@@ -903,6 +904,11 @@ pub fn slope_room(bent: V3, n: V3) -> f32 {
     (light(bent) / light(n)).clamp(0.60, 1.35)
 }
 
+/// The shade that people in rooms have in folds and under a chin: how strong, from how far away, and what is left of the light at least. The game has
+/// none, and with twice as much they were darker than it by up to 18 of 255 and less like it.
+const SHADE_OF_FACE: (f32, f32, f32) = (0.20, 10.0, 0.80);
+const SHADE_OF_CLOTH: (f32, f32, f32) = (0.25, 12.0, 0.75);
+
 /// Applies `_n.dds` bump relief and gentle geometric AO to non-head textures (skipping unlit and head already painted).
 fn bake_styled_textures(game: &Game, who: &Person, full: &Body, uses: &mut [Use]) {
     let occluders: Vec<[V3; 3]> = full.triangles.iter().map(|t| t.map(|i| full.vertices[i as usize].position)).collect();
@@ -922,7 +928,8 @@ fn bake_styled_textures(game: &Game, who: &Person, full: &Body, uses: &mut [Use]
             .then(|| u.path.strip_suffix(".dds").and_then(|p| game.picture(&format!("{p}_n.dds"), 512).ok()))
             .flatten()
             .map(|Picture { width, height, rgba }| Image { width, height, rgba });
-        let (strength, reach, floor) = if u.cutout { (0.30, 8.0, 0.72) } else { (0.45, 12.0, 0.58) };
+        // Strands of hair would shade each other, and the more the more there are: nothing is left of its colour.
+        let (strength, reach, floor) = if u.cutout { (0.0, 0.0, 1.0) } else { SHADE_OF_CLOTH };
         let slope_ref: Option<&dyn Fn(V3, V3) -> f32> = bumps.as_ref().map(|_| &slope_room as &dyn Fn(V3, V3) -> f32);
         face::bake_ao_and_bump(&mut img, &positions, &normals, &uvs, &tris, &occluders, bumps.as_ref(), slope_ref, strength, reach, floor);
         u.made = Some(img);

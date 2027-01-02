@@ -206,11 +206,20 @@ void layer(Writer &w, uint32_t layers, bool haze) {
     w.close();
 }
 
+// A colour is cut to 5 bits, and before that the GS adds -4 to 3 to it: all would be darker by 4 of 255, and of black hair or a cellar half would be
+// gone. So in a room its fog mixes that much white into what is solid, at no cost; outdoors, where it is light, the fog is the haze. What is mixed
+// with the picture is mixed with what has been lifted already.
+constexpr uint64_t LIFT = 251, SOLID_LIFTED = 1 << 3 | 1 << 4 | 1 << 5;
+constexpr uint32_t MODE_REGISTERS = 5;
+
 // From here on, things are drawn over the picture: covering it or adding light, tested against the
 // depth or not, and leaving the depth alone or not.
-void mode(Writer &w, const Stage &g, uint64_t alpha, uint64_t test, bool keep_depth) {
+// `lift`: what is drawn now is solid again, and lifted.
+void mode(Writer &w, const Stage &g, uint64_t alpha, uint64_t test, bool keep_depth, bool lift = false) {
     w.open();
-    w.registers(3);
+    w.registers(MODE_REGISTERS);
+    w.reg(PRMODECONT, !lift);
+    w.reg(PRMODE, SOLID_LIFTED);
     w.reg(ALPHA_1, alpha);
     w.reg(TEST_1, test);
     w.reg(ZBUF_1, g.depth_address / 2048 | uint64_t{PSM_16} << 24 | uint64_t{keep_depth} << 32);
@@ -220,7 +229,7 @@ void mode(Writer &w, const Stage &g, uint64_t alpha, uint64_t test, bool keep_de
 // Cleared in columns, each as wide as half a page of the frame buffer: across a wider one the GS
 // may have to change pages on every pair of lines (docs/cost-model.md).
 constexpr int CLEAR_WIDTH = 32;
-constexpr uint32_t BEGIN_REGISTERS = 14 + 2 * (SCREEN_WIDTH / CLEAR_WIDTH);
+constexpr uint32_t BEGIN_REGISTERS = 18 + 2 * (SCREEN_WIDTH / CLEAR_WIDTH);
 static_assert(SCREEN_WIDTH % CLEAR_WIDTH == 0);
 
 // What the GS adds to a dot before it cuts the colour to 5 bits, by the dot's place in 4 x 4: -4 to 3, each twice, and never two alike side by side.
@@ -235,9 +244,9 @@ constexpr uint64_t dither() {
 constexpr uint64_t DITHER = dither();
 
 constexpr uint8_t BARE[3] = {16, 12, 8};
-void begin(Writer &w, const Stage &g, uint32_t frame_address, bool bare, const uint8_t *bg) {
+void begin(Writer &w, const Stage &g, uint32_t frame_address, bool bare, bool lift, const uint8_t *bg) {
     w.open();
-    w.registers(BEGIN_REGISTERS, VIF_FLUSHA); // the end of a texture may still be in the GIF
+    w.registers(BEGIN_REGISTERS - !lift, VIF_FLUSHA); // the end of a texture may still be in the GIF
     w.reg(PRMODECONT, 1);
     w.reg(FRAME_1, frame_address / 2048 | uint64_t{SCREEN_WIDTH / 64} << 16 | uint64_t{PSM_16} << 24);
     w.reg(ZBUF_1, g.depth_address / 2048 | uint64_t{PSM_16} << 24);
@@ -249,7 +258,9 @@ void begin(Writer &w, const Stage &g, uint32_t frame_address, bool bare, const u
     w.reg(CLAMP_1, 0);
     w.reg(TEX1_1, 1 << 5 | 1 << 6); // bilinear
     w.reg(TEST_1, TEST_ALWAYS);
-    w.reg(PRIM, 6);
+    if (lift) w.reg(FOGCOL, 0xffffff);
+    w.reg(FOG, LIFT << 56);
+    w.reg(PRIM, 6 | uint64_t{lift} << 5);
     const uint8_t *const ground = bare ? BARE : bg ? bg : g.room->background;
     w.reg(RGBAQ, uint32_t{ground[0]} | uint32_t{ground[1]} << 8 | uint32_t{ground[2]} << 16 | 0x80000000);
     for (int x = 0; x < SCREEN_WIDTH; x += CLEAR_WIDTH) {
@@ -257,6 +268,8 @@ void begin(Writer &w, const Stage &g, uint32_t frame_address, bool bare, const u
         w.reg(XYZ2, screen_at(x + CLEAR_WIDTH, SCREEN_HEIGHT));
     }
     w.reg(TEST_1, TEST_WORLD);
+    w.reg(PRMODECONT, !lift); // 0: what the packets say of fog and mixing does not count, but this
+    w.reg(PRMODE, SOLID_LIFTED); // only counts when it comes after
     w.close();
 }
 
@@ -1034,11 +1047,11 @@ uint32_t chain_words(const Stage &g, const RoomLoad &most) {
     // Two triangles, a packet and a texture for each sprite is the worst; mostly they share them.
     words += MAX_SPRITES * (batch_words(6) + registers_words(1));
     // begin(), constants() for what is covered and what is blended, mode() four times, FINISH, plus day/night/haze slack outdoors only.
-    const uint32_t day_words = g.outdoors ? (4 + 4) * CONSTANTS_WORDS + 4 * haze_extra + (DAY_MAX_SKY_TEX + 1) * registers_words(1) + 8 * registers_words(3) + DAY_BAND_MAX_BATCHES * batch_words(BATCH_VERTICES) : 0;
+    const uint32_t day_words = g.outdoors ? (4 + 4) * CONSTANTS_WORDS + 4 * haze_extra + (DAY_MAX_SKY_TEX + 1) * registers_words(1) + 8 * registers_words(MODE_REGISTERS) + DAY_BAND_MAX_BATCHES * batch_words(BATCH_VERTICES) : 0;
     const uint32_t haze_words = g.outdoors ? (g.with_land ? 0 : MAX_HAZE_SPLITS * HAZE_BATCH_EXTRA) + 5 * registers_words(1) : 0;
     // 2 constants below (held etc.) may also be hazed outdoors.
     if (g.with_land) words += REF_WORDS + (FADES + 3) * registers_words(5) + (FADES + 11) * (CONSTANTS_WORDS + haze_extra) + LAND_LIGHT_WORDS;
-    return words + day_words + haze_words + registers_words(BEGIN_REGISTERS) + 2 * (CONSTANTS_WORDS + haze_extra) + 4 * registers_words(3) + quads_words() + registers_words(1) + END_WORDS;
+    return words + day_words + haze_words + registers_words(BEGIN_REGISTERS) + 2 * (CONSTANTS_WORDS + haze_extra) + 4 * registers_words(MODE_REGISTERS) + quads_words() + registers_words(1) + END_WORDS;
 }
 
 uint32_t *chain_build(uint32_t *at, const Stage &g, const Scene &scene, uint32_t frame_address, FrameStats &stats) {
@@ -1056,7 +1069,8 @@ uint32_t *chain_build(uint32_t *at, const Stage &g, const Scene &scene, uint32_t
     const bool haze = scene.haze_active;
     static const uint8_t black[3] = {0, 0, 0};
     Writer w(at);
-    begin(w, g, frame_address, scene.bare, day ? scene.day_bg : nullptr);
+    const bool lift = !haze && !g.land && !scene.bare;
+    begin(w, g, frame_address, scene.bare, lift, day ? scene.day_bg : nullptr);
     if (haze) fogcol(w, scene.haze_color);
     Cutter cut{w, stats, limits, {}, g.with_land ? g.open : CUT_BATCHES * batch_words(BATCH_VERTICES), {}};
     Drawing d{w, g, stats, cut, view, camera.eye, screen, limits};
@@ -1180,7 +1194,7 @@ uint32_t *chain_build(uint32_t *at, const Stage &g, const Scene &scene, uint32_t
     }
 
     if (scene.has_held) {
-        mode(w, g, ALPHA_OVER, TEST_WORLD, false);
+        mode(w, g, ALPHA_OVER, TEST_WORLD, false, lift);
         d.part(scene.held_came ? g.things : g.models, scene.held, true);
         if (scene.has_other) {
             Placed other = scene.other;
@@ -1189,7 +1203,7 @@ uint32_t *chain_build(uint32_t *at, const Stage &g, const Scene &scene, uint32_t
         }
     }
     if (scene.has_hands && scene.hands.who < g.cast_count && !(drawn >> scene.hands.who & 1)) {
-        if (!scene.has_held) mode(w, g, ALPHA_OVER, TEST_WORLD, false);
+        if (!scene.has_held) mode(w, g, ALPHA_OVER, TEST_WORLD, false, lift);
         const View own = forward(view);
         view_screen(own, ORIGIN, screen);
         view_safe(own, ORIGIN, limits);

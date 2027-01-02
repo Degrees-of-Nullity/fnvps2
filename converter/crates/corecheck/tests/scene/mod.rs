@@ -275,6 +275,9 @@ pub struct Use {
     pub haze_q5w: u32,
     pub haze_q6: [u32; 4],
     pub haze_tag: [u32; 8],
+    pub solid: u32,
+    pub lifted: u32,
+    pub white: u32,
 }
 
 #[repr(C)]
