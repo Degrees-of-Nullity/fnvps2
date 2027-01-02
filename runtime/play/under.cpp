@@ -73,7 +73,7 @@ uint32_t under_wants(const Game &g, const Under &u, uint16_t out[UNDER_AT_ONCE])
         float far = 0;
         for (int k = 0; k < 3; ++k) far += (at[k] - g.me.feet[k]) * (at[k] - g.me.feet[k]);
         for (uint32_t i = 0; i < u.count; ++i)
-            if (u.read[i].entry == entry) far = -1; // it stays
+            if (u.read[i].entry == entry) far = u.read[i].body ? -1.0f : 1e30f; // what fits stays; what did not sits last
         uint32_t k = 0;
         while (k < n && need[k].entry != entry) ++k;
         if (k < n && need[k].far <= far) return;
@@ -88,7 +88,7 @@ uint32_t under_wants(const Game &g, const Under &u, uint16_t out[UNDER_AT_ONCE])
     for (uint32_t i = 0; i < n; ++i) out[i] = need[i].entry;
     // Room that nobody needs goes to those that were there: who walks away from somebody and comes back does not wait for the disc again.
     for (uint32_t i = 0; i < u.count && n < UNDER_AT_ONCE; ++i)
-        if (!listed(out, n, u.read[i].entry) && int(entries(u)[u.read[i].entry].place) == g.number) out[n++] = u.read[i].entry;
+        if (u.read[i].body && !listed(out, n, u.read[i].entry) && int(entries(u)[u.read[i].entry].place) == g.number) out[n++] = u.read[i].entry;
     return n;
 }
 

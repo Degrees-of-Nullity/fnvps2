@@ -628,8 +628,10 @@ const char *game_run(const void *story, u32 size, const StyleHeader &style) {
             const u32 since = cycles();
             if (const char *problem = load(style, true)) return problem;
             report.load_us = (cycles() - since) / EE_MHZ;
-        } else if (!title_loaded && !title_vram_only && (looks_new() || play::under_turn(game, under))) {
-            if (const char *problem = dress()) return problem;
+        } else if (!title_loaded && !title_vram_only) {
+            const bool looked = looks_new();
+            if (play::under_turn(game, under) || looked)
+                if (const char *problem = dress()) return problem;
         }
         if (report.place) {
             for (int i = 0; i < 3; ++i) game.me.feet[i] = report.at[i];
