@@ -116,6 +116,7 @@ mod tests {
         h
     }
 
+    /// 59.3: step headers, counted progress lines, and the ready line (including renamed paths) are understood.
     #[test]
     fn it_understands_what_the_program_says() {
         let h = hear(&["Game: games\\Game (only read)", "Step 3 of 8: the land outdoors. The first time this takes the longest, half an hour or more"]);
@@ -131,6 +132,7 @@ mod tests {
         assert_eq!(hear(&["Ready after 1 h 5 min: out\\my (shown as) discs: all\\a (2).iso (shown as 4000 MB)"]).made.as_deref(), Some("out\\my (shown as) discs: all\\a (2).iso"));
     }
 
+    /// 59.3: unrelated or malformed lines never push progress out of 0..=1000 or mark completion.
     #[test]
     fn nothing_that_it_says_besides_is_taken_for_progress() {
         for odd in ["", "Note: 730 MB from another version", "  Note: the opening film will have no words", "Step by step", "Step 1 of it: no", "  200 % of it", "Step 9 of 8: what", "  (56 %)"] {
@@ -140,6 +142,7 @@ mod tests {
         }
     }
 
+    /// 59.3: across all eight steps and their lists, progress never goes back and ends at 1000.
     #[test]
     fn the_bar_never_goes_back_and_ends_full() {
         let mut h = Heard::default();
@@ -160,6 +163,35 @@ mod tests {
         assert_eq!(SHARES.len(), crate::opening::STEPS);
     }
 
+    /// 59.3: progress stays within 0..=1000 and never moves backward even on out-of-order steps, repeated drops or trailing lines after completion.
+    #[test]
+    fn progress_never_goes_back_across_steps_or_malformed_lines() {
+        let mut h = Heard::default();
+        assert_eq!((h.step(), h.far(), h.ready), ("It begins".into(), 0, false));
+        let script = [
+            "Step 4 of 8: the land as drawn",
+            "  50 of 100 places (50 %), about 5 min left",
+            "Step 2 of 8: out of order step",
+            "  10 of 100 rooms (10 %), about 1 min left",
+            "Step 5 of 8: people",
+            "  80 of 100 people (80 %), about 4 min left",
+            "  0 of 100 clothes (0 %), about 4 min left",
+            "  50 of 100 clothes (50 %), about 2 min left",
+            "  0 of 100 extra (0 %), about 1 min left",
+            "Step 99 of 8: nonsense",
+            "Ready after 12 min: out\\opening.iso (shown as 4000 MB)",
+            "  10 of 100 late (10 %), about 1 min left",
+        ];
+        let mut best = 0;
+        for line in script {
+            h.line(line);
+            assert!(h.far() >= best && h.far() <= 1000, "{line}: {} after {best}", h.far());
+            best = h.far();
+        }
+        assert!(h.ready && h.far() == 1000 && h.made.as_deref() == Some("out\\opening.iso"));
+    }
+
+    /// 59.1: the window builds a command accepted by `fnvps2 opening` with the chosen game, output and thread limit.
     #[test]
     fn the_command_is_one_that_the_program_takes() {
         use crate::args::{parse, Command};
@@ -171,6 +203,73 @@ mod tests {
         }
     }
 
+    /// 59.1: every pace choice (gently, fast, or any thread count) on 1, 4 or 16 threads makes an accepted `opening` command with the exact thread limit.
+    #[test]
+    fn every_pace_choice_makes_a_valid_opening_command() {
+        use crate::args::{parse, Command};
+        use crate::pc::Pace;
+        let game = Path::new("games/My Fallout NV");
+        let out = Path::new("discs/FNVPS2 opening.iso");
+        for there in [1usize, 4, 16] {
+            let cases = [
+                (Pace::Gently, Some((there / 2).max(1))),
+                (Pace::Fast, None),
+                (Pace::Threads(0), Some(1)),
+                (Pace::Threads(1), if there == 1 { None } else { Some(1) }),
+                (Pace::Threads(there), None),
+                (Pace::Threads(there + 2), None),
+            ];
+            for (pace, expected) in cases {
+                let threads = pace.threads(there);
+                assert_eq!(threads, expected, "there={there}, pace={pace:?}");
+                let words: Vec<String> = command(game, out, threads).into_iter().map(|w| w.into_string().unwrap()).collect();
+                let Ok(Command::Opening(o)) = parse(&words) else { panic!("there={there}, pace={pace:?}, words={words:?}") };
+                assert_eq!((o.game.as_deref(), o.out.as_path(), o.threads, o.jobs, o.cache), (Some(game), out, expected, None, None));
+            }
+        }
+    }
+
+    /// 59.4: stopping under one pace and resuming under another uses the same cache folder and key, removes our incomplete `.new` files, keeps completed entries and leaves stranger files alone.
+    #[test]
+    fn stopping_with_one_pace_and_resuming_with_another_reuses_the_same_cache() {
+        use crate::args::{parse, Command};
+        use crate::cache::{self, Cache};
+        use crate::pc::Pace;
+        use crate::testing::Folder;
+        let f = Folder::new("window-resume");
+        let game = f.path("Game");
+        crate::testing::game(&game);
+        let out = f.path("opening.iso");
+        let parse_pace = |pace: Pace| {
+            let words: Vec<String> = command(&game, &out, pace.threads(16)).into_iter().map(|w| w.into_string().unwrap()).collect();
+            let Ok(Command::Opening(o)) = parse(&words) else { panic!("{words:?}") };
+            o
+        };
+        let first = parse_pace(Pace::Gently);
+        let second = parse_pace(Pace::Fast);
+        assert_ne!(first.threads, second.threads);
+        let dir1 = cache::place(first.cache.as_deref(), &first.out);
+        let dir2 = cache::place(second.cache.as_deref(), &second.out);
+        assert_eq!(dir1, dir2, "both paces use the same cache folder");
+        let desc1 = cache::describe(first.game.as_deref().unwrap(), &(), "v1");
+        let desc2 = cache::describe(second.game.as_deref().unwrap(), &(), "v1");
+        assert_eq!(desc1, desc2, "the cache key does not depend on threads");
+        let lock = cache::hold(&dir1).unwrap();
+        let c1 = Cache::open(&dir1, &desc1).unwrap();
+        c1.put_part("land", b"ready").unwrap();
+        let half = dir1.join("00000001-00000000000000ab.9999.new");
+        std::fs::write(&half, b"FNVPS2R1half").unwrap();
+        let stranger = dir1.join("notes.new");
+        std::fs::write(&stranger, b"theirs").unwrap();
+        drop(lock); // stopped
+        let _lock2 = cache::hold(&dir2).unwrap();
+        assert!(!half.exists(), "incomplete file from the stopped run is removed");
+        assert_eq!(std::fs::read(&stranger).unwrap(), b"theirs", "other files are untouched");
+        let c2 = Cache::open(&dir2, &desc2).unwrap();
+        assert_eq!(c2.get_part("land").as_deref(), Some(&b"ready"[..]), "completed work is reused");
+    }
+
+    /// 59.3: dialog messages have Windows CRLF line endings and no repeated apology prefix.
     #[test]
     fn a_message_has_the_ends_of_lines_of_windows() {
         assert_eq!(in_a_box("\nSorry, this did not work.\nOne.\nTwo.\n"), "One.\r\nTwo.");
