@@ -16,7 +16,8 @@ FIRST = re.compile(rf"(?:{'|'.join(TYPES)})(?:\([a-z0-9-]+\))?!?: \S")
 BY_GIT = re.compile(r'Merge |Revert "|fixup! |squash! ')
 LONGEST = 100
 PRIVATE = {
-    "a link to a talk with an assistant": r"(?:claude\.ai|chatgpt\.com|chat\.openai\.com|gemini\.google\.com|grok\.com|chat\.z\.ai)/(?:code/|chat|share|c/|app/|g/|s/)\S*|^Claude-Session:.*",
+    "a link to a talk with an assistant": r"(?:claude\.ai|chatgpt\.com|chat\.openai\.com|gemini\.google\.com|grok\.com|chat\.z\.ai)/(?:code/|chat|share|c/|app/|g/|s/)\S*|^Claude-Session:.*"
+                                          r"|(?:jules|antigravity)\.google(?:\.com)?/(?!docs\b|blog\b)\w\S*",
     "somebody's mail address": r"\b[\w.+-]+@(?!(?:[\w-]+\.)*(?:example\.\w+|noreply\.github\.com)\b)[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b",
     "a folder of somebody's PC": r"\b[a-z]:[\\/]+users[\\/]+\w+|(?<![\w.])/(?:home|Users)/\w+",
     "a key": r"\b(?:gh[pousr]_\w{20,}|github_pat_\w{20,}|sk-[\w-]{20,}|AKIA[A-Z0-9]{16})\b",
