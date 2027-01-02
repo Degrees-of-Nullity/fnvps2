@@ -148,3 +148,26 @@ Now each looks about once in a round of thoughts and chooses as NVForever does (
 | the same, waiting | 0.9 / 46.8 / 2.7 / 32.2% | 1.1 / **58.9** / 2.7 / **49.1%** |
 
 F3 and F6 are worse for who waits in the town: those who come have more than one to look at now, and stand in the open for it. The player lives longer all the same.
+
+## Severed and exploded limbs
+`runtime/play/sever.{h,cpp}` handles six severable body parts (`SEVER_TORSO`, `SEVER_HEAD`, `SEVER_L_ARM`, `SEVER_R_ARM`, `SEVER_L_LEG`, `SEVER_R_LEG`), mapped to hit-location codes `{0, 1, 3, 5, 7, 10}` via `PART_LOC`, `sever_part_location`, and `sever_location_to_part`. `sever_chances` and `sever_decide` determine whether a blow cuts or bursts a part using a dedicated PRNG (`SeverState::random`) so visual dismemberment never consumes `chance(g.battle)` (law 21.37).
+
+`sever_from_limb_hit` and `sever_before_death` run synchronously before `OnDeath` and update the 6-bit gone mask in `PersonNow::zero[0]` (setting all six bits plus `story::LIMB_WHOLE_FROM_TORSO` on a torso burst) and record the killing hit location in `PersonNow::zero[1]` bits 0..3 (`sever_record_killing_limb`, `sever_mask`, `sever_gone`, `sever_apply_aim_mask`). Living actors with health above zero are refused by `sever_hit` (law 21.30).
+
+To keep memory and physics bounded without heap allocation, `SeverState` holds a single static `SeverPiece` slot (`sizeof(SeverPiece) <= 160` bytes). A detached head uses 1 Verlet point (`HEAD_RADIUS = 8.5`, `HEAD_LAUNCH_SPEED = 200.0`); an arm or leg uses a 3-point stick chain solved in `LIMB_STICK_ROUNDS = 4` iterations (`LIMB_RADIUS = 5.5`, `LIMB_LAUNCH_SPEED = 180.0`). `sever_step` sweeps points with `sweep_point` at `SUBSTEP = 1/60 s` and settles after `CALM_HOLD = 0.75 s` of low motion or `SEVER_MAX_TIME = 5.0 s`. `sever_show` draws the piece alongside the pre-built stump and cap meshes described in `format/actor.md`.
+
+## Hold-L1 target lock
+`runtime/play/lock_on.cpp` splits hold-L1 targeting into a pure state machine (`lock_update(Lock &, const LockIn &)`) and a thin world adapter (`lock_step`). The adapter gathers candidate enemies via `build_slots` (reusing `aiming_gather` angles and reach, using horizontal angle alone inside `CLOSE_SQ = 150^2` and a 20-degree half-cone `TAN_CONE = 0.36397023` beyond it), verifies line of sight lazily in `mark_best_seen` so only chosen candidates pay raycast cost, and refreshes the locked target through `fill_locked_slot`.
+
+Only living enemies within reach can be locked (no friendlies, corpses, or non-hostiles). Right-stick flicks call `pick_best` with `flick = true` to cycle left or right during an active lock or within the world-drop grace window (`lock_tune::WORLD_GRACE`), never from free aim or after a hard drop (`lock_drop_hard`). Releasing L1 clears the lock immediately so manual camera control returns cleanly; loading resets it via `lock_drop_load`. `proofs/tla/LockOn.tla` checks these transitions across flicks, target loss, VATS entry, and loading.
+
+## Five difficulty levels
+`runtime/play/fight.cpp` defines five damage multiplier rows (`level_deals`: `{2.0, 1.5, 1.0, 0.75, 0.5}` for damage dealt by the player; `level_bears`: `{0.5, 0.75, 1.0, 1.5, 2.0}` for damage borne by the player), following NVForever's `difficulty.rs` estimates because game data files do not store them. Any out-of-range index returns `1.0`.
+
+`Options::level` (`runtime/play/menu.h`, `menu.cpp`) defaults to `story::USUAL_LEVEL` (Normal) and is clamped to `0..story::LEVELS - 1`. `level_of` (`runtime/play/strike.cpp`) applies the multiplier once per damage event (weapon hits, blasts, and falls in `runtime/play/play.cpp`). The choice persists with options and is unchanged by death.
+
+## Blasts: fire, smoke, dust and knockback
+`runtime/play/blast.cpp` runs projectile flight and detonation (`blast_throw`, `blast_step`, `blast_at`, `blast_show`, `blast_waits`), calling `fireball_at` (`runtime/play/fireball.cpp`) for the visual burst and `people_push_death` (`runtime/play/people.cpp`) -> `ragdoll_toss` for knockback. The upward impulse scales with blast force and fades linearly toward the blast radius so thrown bodies follow normal ragdoll and falling physics.
+
+Visual bursts use a fixed 2-slot ring (`Battle::fireballs`, `FIREBALLS = 2`, lasting `FIREBALL_LASTS = 3.2 s`): `fireball_at` fills an empty slot or evicts the oldest one. Each burst produces up to `FIRE_SPRITES = 34` sprites (`2` glow flashes, `10` fire, `8` smoke, `8` dust, `6` embers) computed purely from `(f.which, f.age, f.size)` with a local LCG (`Dice`), so blasts consume no game RNG, need no save state, and render identically regardless of timestep subdivision. `fireballs_show` draws the younger blast first, and `Shower::put` drops any sprite whose screen area exceeds the remaining `FIRE_COVERS = 7` fill-rate budget.
+

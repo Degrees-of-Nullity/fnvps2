@@ -501,3 +501,11 @@ Limits in `outdoors/src/pieces.rs`: `BUDGET = 19,100` triangles (`MOST = 27,000 
 | 249 | (11,17) | 10,370 | 37,727 / 68,173 | 4.13 | 1,212 | - | room_left |
 | 250 | (12,17) | 11,104 | 35,171 / 69,045 | 3.74 | 1,063 | - | room_left |
 | 251 | (13,17) | 11,277 | 26,932 / 70,996 | 3.12 | 983 | - | room_left |
+
+## The sky
+`converter/crates/outdoors/src/sky.rs` bakes the atmosphere and cloud layers into `HALVES = 2` textures of `SIZE = (256, 128)` spanning `-6` to `90` degrees elevation (`LOW` to `HIGH`). Splitting the sky around the horizon keeps each texture within the PS2's 256-pixel width limit while providing 512 palette colours across the two halves. The first and last columns of each half duplicate the neighbour's edge to hide the vertical seam.
+
+`dome` builds the mesh drawn around the eye at `FAR = 90_000.0` with `AROUND = 6` segments per half across five elevation rings (`[-6.0, 8.0, 28.0, 56.0, 90.0]`), omitting redundant degenerate triangles at the zenith ring for 84 triangles total across both halves. `picture` samples `meshes\sky\atmosphere.nif` via `weights` and `between`, then composites visible layers from `meshes\sky\clouds.nif` via `cloud`, applying `day.grade.of`. At runtime, `day_find_sky` (`runtime/core/daylight.cpp`) picks the sky texture for the current room, and `runtime/ee/renderer.cpp` places it on the stage.
+
+To prevent pole pinching or pie-slice seams when looking straight up, `towards` computes every texel's view direction by inverting the barycentric coordinates of the exact `dome` triangles it will be drawn onto. For the unused half of the topmost row of texels, it extends the nearest triangle so bilinear filtering blends cleanly across the pole. Cloud rays are also rotated aside by `ASIDE = 0.0094` radians so rays do not slip between edges of the source mesh.
+

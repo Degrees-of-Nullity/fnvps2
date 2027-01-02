@@ -199,3 +199,21 @@ The game's name for this port stands once, in `NAME` of `fnvps2/src/style.rs`. T
 - The early mock-ups drew by their own code, not by the engine's: the places were right, the letters' edges only nearly.
 - The mock-ups show a short note and nobody who speaks in passing. With the longest note and a speaker on a plate they would cover as much as today: it is I7 that saves, not the style.
 - The mock-ups count what differs by more than 34 of 255, today's pages by more than 14, as their background is smoother.
+
+## 9. In-fight control hints
+`runtime/play/hints.{h,cpp}` drives six contextual prompts (`RULES[FIGHT_HINTS]`): drawing a weapon (`R1`), holding target lock (`L1`), flicking the right stick to switch targets, opening VATS (`L2`), waiting outside combat (down on the d-pad), and sleeping in a bed. Each row carries its own wait time, prerequisite flags (`needs_lock`, `needs_lock_learned`), `calm` flag, and repeat cap (`HINT_MOST = 3`, or `1` for waiting).
+
+`hints_step` keeps one clock per row and enforces shared timings: `HINT_SHOW = 6.0 s` on screen, `HINT_GAP = 20.0 s` cooldown after hiding, `HINT_FORGET = 1200.0 s` before reminding about a learned combat hint once per fight, and `HINT_FIGHT_END = 5.0 s` of calm before clearing fight counters via `hints_clear_fight`. `allowed_row` gates lock-dependent rows on `h.lock_enabled` and requires the prior row's learned bit before showing VATS. `options.hints` toggles display globally, and learned bits persist across saves. In `runtime/play/play.cpp`, L2 only marks the VATS hint learned when no menu is open (`!busy`), so scrolling a menu does not silence it. `fight_hint_shown` (`runtime/play/menu_draw.cpp`) owns HUD placement.
+
+## 10. Sneak indicator
+`minds_sneak` (`runtime/play/minds.cpp`) computes the sneak state (`enum class Sneak` in `runtime/play/battle.h`) directly from existing AI state on each frame: no parallel sneak state machine is stored or saved.
+
+It scans `g.people.list` and pairs each entry with `g.battle.foes[i]`. Invisible actors, dead/ghost/asleep flags, and zero-HP actors are skipped. For remaining actors, priority follows `DANGER` (an active enemy targeting the player, unless waiting without sight/attack) over `CAUTION` (an enemy searching for the player, or a non-mate/non-held actor wary of the player) over `DETECTED` (a non-mate/non-held actor with `mind->knows == story::KNOWS`) over `HIDDEN`. Because it is a stateless projection over `minds` state, it cannot drift from AI awareness across loads or reloads. `runtime/play/menu_draw.cpp` draws the indicator when `hud.sneak && p.m.options.hints`, yielding to active pages and hints.
+
+## 11. Quick keys on the d-pad
+`runtime/play/quick.{h,cpp}` binds up to `QUICK = 5` weapons to d-pad left/right and one healing or aid item (`aid`) to d-pad up. The player assigns and clears slots manually in the bag (`quick_choose`, `R2`); nothing auto-fills, and a slot keeps its assignment even while the item is missing or broken.
+
+`quick_goes` steps left (`-1`) or right (`+1`) from the currently held weapon's slot (`quick_at`), or from `last` when holding something outside the ring, picking the first slot passing `quick_usable` (owned and unbroken). `quick_book` updates `last` when a bound weapon is equipped from the bag. `quick_right` sanitizes saves by dropping wrong kinds, duplicates, or out-of-range indices (`format/save.md`), and bindings survive both reload and death.
+
+The `told` bitfield tracks one-time bag hints separately for weapons (`QUICK_TOLD_WEAPON`), aid (`QUICK_TOLD_AID`), current visibility (`QUICK_SEES`), and hurt prompts (`QUICK_TOLD_HURT`). `runtime/play/menu_book.cpp` prints the `R2` instruction once per kind. In `runtime/play/menu_words.cpp`, the Up quick-aid HUD sign checks active doses while ignoring `story::DOSE_COUNTS` addiction counters so an addiction clock does not hide the sign after a chem wears off. `proofs/tla/Quick.tla` verifies the 5-slot ring and `last` index transitions; the single `aid` slot has no multi-slot cycling or eviction and is covered by unit tests.
+

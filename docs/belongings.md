@@ -120,3 +120,16 @@ a test of `gamedata`); the page under random presses; the two sellers of the ope
 - `tools/locks.errands` plays a key, a pin and a door, 25 errands. The player of code learns other skills than this one, so locks from level 25 on are tried in the tests only.
 - The file grew by 5 KiB for the placed things and 6 KiB for the texts of notes and terminals. Nothing is worked out while no lock is open.
 - A press or a push that is still held when the page comes does nothing until it is let go, nor does a button that is still held after a pin broke.
+
+## 5. Carry weight and falls
+Carry capacity is computed in `runtime/story/run.cpp` as `CARRY_BASE + STRENGTH * CARRY_PER_STRENGTH` (`CARRY_WEIGHT`). `Story::burdened` (`runtime/story/trade.cpp`) compares `floorf(carried(who))` against that limit; items marked `NEEDED` and ammo outside hardcore mode weigh zero.
+
+Rather than re-summing every inventory entry each frame, `runtime/play/play.cpp` tracks a `0.5 s` timer (`weighed_in`). When it expires, `g.heavy` is refreshed from `g.story.burdened(player(g))`, and on the rising edge `menus_heavy` queues a single notification (`NOTE_HEAVY`). Movement applies `slowness(g)`, which caps speed to `PLAYER_WALKS / PLAYER_SPEED` without double-slowing the walk toggle or crippled legs. The inventory page displays the same weight and cap via `carry_text` (`runtime/play/menu_book.cpp`).
+
+Falls track their deepest drop from the highest airborne point in `runtime/core/player.cpp`: while grounded, `p.drop > PLAYER_STEP` latches into `p.landed`, resetting `p.drop` and `p.spared`. On landing, `runtime/play/play.cpp` calls `fall_hurts` (`runtime/play/fight.cpp`), which applies `FALL_TIMES * powf(deep - FALL_FROM, FALL_POWER)` for drops deeper than `FALL_FROM`, with no armour reduction. The result is scaled once by `level_of(g, 0, who)` so the difficulty setting governs fall damage too. Deep falls also injure the legs through `runtime/play/limbs.cpp`.
+
+## 6. Quest items
+A task-required item carries the static `NEEDED = 0x8000` flag in `Item::sold_as` (`runtime/story/file.h`), assigned at conversion time. `Story::needed` (`runtime/story/trade.cpp`) checks that single bit.
+
+Because the flag is static on the item definition rather than recomputed across quest stages, every player-initiated removal path needs only one guard: `Story::needed` returns zero weight in `weight_of` (`runtime/story/trade.cpp`), barter refuses items with `NEEDED`, `runtime/story/laid.cpp` refuses dropping or placing them into containers, and `runtime/story/wear.cpp` refuses consuming them as repair material. Story scripts remain free to add or remove them through normal script commands. This avoids per-frame quest scans and keeps quest items safe across saves without extra save state.
+
