@@ -28,7 +28,7 @@ TLC_SHA256 = "31fe0a81bb10c68f42b1a3fbfb9b3134122e866bfe6191869291b4d41a55191c"
 TLC_URL = f"https://github.com/tlaplus/tlaplus/releases/download/v{TLC_VERSION}/tla2tools.jar"
 JAR = ROOT / "build" / "tools" / f"tla-{TLC_VERSION}" / "tla2tools.jar"
 
-MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla"}  # by configuration; the others are of Frame.tla
+MODULES = {"store": "Store.tla", "locked": "LockedIn.tla", "aim": "Aim.tla", "LockOn": "LockOn.tla", "lockon_live": "LockOn.tla", "film": "Film.tla", "bodies": "Bodies.tla", "drop": "Drop.tla", "mapload": "MapLoad.tla", "dayfade": "DayFade.tla", "quick": "Quick.tla", "rest": "Rest.tla", "weather": "Weather.tla"}  # by configuration; the others are of Frame.tla
 LATER = {"INVARIANTS": "TypeOK LaterNoOverlap Coherent StartedOnce RightInput RightOutput InOrder RightRegisters FlipInBlank LaterWhole Window"}
 
 
@@ -229,6 +229,16 @@ RUNS = [
     ("H-4", "wait", {"Latched": "TRUE"}, "NoOverlap", "if a new picture appeared at the next field, not at once"),
     ("H-5", "pieces", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
     ("H-6", "beside", {"Latched": "TRUE", "VIEW": None}, "NoOverlap", "the same"),
+
+    ("WE-1", "weather", {}, None, "weather fading, borders, orders, doors, save/load (law 64.7)"),
+    ("WE-2", "weather", {"Change": '{"fade clears prev"}'}, "SettledConsistent", "fade reaches 1 without clearing prev"),
+    ("WE-3", "weather", {"Change": '{"fade advances"}'}, "AlwaysArrives", "fade stops advancing and stays between two skies"),
+    ("WE-4", "weather", {"Change": '{"walk fades"}'}, "WalkStartsSmooth", "walking over a region border snaps instead of fading"),
+    ("WE-5", "weather", {"Change": '{"held survives door"}'}, "HeldSurvivesDoor", "a door drops a held script override"),
+    ("WE-6", "weather", {"Change": '{"save keeps held"}'}, "SaveLoadExact", "saving drops the held override flag"),
+    ("WE-7", "weather", {"Change": '{"release noop unheld"}'}, "ReleaseNoOpUnheld", "releasing when not held disturbs the sky"),
+    ("WE-8", "weather", {"Change": '{"set during fade resets"}'}, "SettledConsistent", "a second SetWeather during a fade clears prev with fade 0"),
+    ("WE-9", "weather", {"Change": '{"force clears prev"}'}, "SettledConsistent", "ForceWeather snaps fade to 1 without clearing prev"),
 ]
 
 DEEP = [
